@@ -187,6 +187,7 @@ ALTER TABLE expenses
   ADD COLUMN IF NOT EXISTS cancelled_at    timestamptz,
   ADD COLUMN IF NOT EXISTS cancel_reason   text,
   ADD COLUMN IF NOT EXISTS document_url    text,
+  ADD COLUMN IF NOT EXISTS notes           text,
   ADD COLUMN IF NOT EXISTS updated_by      uuid REFERENCES users(id) ON DELETE SET NULL;
 
 CREATE UNIQUE INDEX IF NOT EXISTS expenses_company_number_uniq
