@@ -99,6 +99,7 @@ export default function DocumentForm({
   const [discountType, setDiscountType] = useState<DiscountType>('none')
   const [discountValue, setDiscountValue] = useState('')
   const [discountCode, setDiscountCode] = useState('')
+  const [codeKind, setCodeKind] = useState<'percent' | 'amount'>('amount')
   const [date, setDate] = useState(today())
   const [validUntil, setValidUntil] = useState(inDays(14))
   const [category, setCategory] = useState('other')
@@ -160,6 +161,7 @@ export default function DocumentForm({
     setDiscountType('none')
     setDiscountValue('')
     setDiscountCode('')
+    setCodeKind('amount')
     setDate(today())
     setValidUntil(inDays(14))
     setCategory('other')
@@ -167,16 +169,18 @@ export default function DocumentForm({
   }, [open, editing, isInvoice])
 
   const taxMode: TaxMode = taxEnabled ? 'exclusive' : 'inclusive'
+  const appliedDiscount: DiscountType =
+    discountType === 'code' ? codeKind : discountType
   const totals = useMemo(
     () =>
       computeTotals({
         lines,
         charges,
         taxMode,
-        discountType,
+        discountType: appliedDiscount,
         discountValue: discountType === 'none' ? 0 : Number(discountValue || 0),
       }),
-    [lines, charges, taxMode, discountType, discountValue]
+    [lines, charges, taxMode, appliedDiscount, discountType, discountValue]
   )
 
   const updateLine = (key: string, patch: Partial<LineDraft>) =>
@@ -228,6 +232,7 @@ export default function DocumentForm({
     const match = discounts.find((d) => d.code.toLowerCase() === code.trim().toLowerCase())
     if (match) {
       setDiscountValue(String(match.value))
+      setCodeKind(match.kind === 'percent' ? 'percent' : 'amount')
       setDiscountType('code')
     }
   }
@@ -332,7 +337,7 @@ export default function DocumentForm({
         tax_rate: 18,
         others,
         others_total: totals.chargesTotal,
-        discount_type: discountType,
+        discount_type: appliedDiscount,
         discount_value: Number(discountValue || 0),
         discount_amount: totals.discount,
         discount_code: discountType === 'code' ? discountCode.trim().toUpperCase() || null : null,
@@ -417,6 +422,17 @@ export default function DocumentForm({
         }
       }
 
+      if (discountType === 'code' && discountCode.trim()) {
+        const code = discountCode.trim().toUpperCase()
+        const known = discounts.some((row) => row.code.toUpperCase() === code)
+        const value = Number(discountValue || 0)
+        if (!known && value > 0) {
+          await supabase
+            .from('finance_discounts')
+            .insert({ company_id: companyId, code, kind: codeKind, value, created_by: userId })
+        }
+      }
+
       if (issue && documentId) {
         const result = await apiJson<{ ok: boolean; error?: string }>('/api/finance/send', {
           method: 'POST',
@@ -456,7 +472,7 @@ export default function DocumentForm({
       footer={
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="text-sm">
-            <span className="text-muted-foreground">{taxEnabled ? `VAT ${taxMode === 'inclusive' ? 'included' : 'added'}` : 'No VAT'}</span>
+            <span className="text-muted-foreground">{taxEnabled ? 'VAT added' : 'VAT included'}</span>
             <span className="mx-2 text-muted-foreground/40">/</span>
             <span className="font-semibold tabular-nums">{formatMoney(totals.total, company.currency)}</span>
           </div>
@@ -682,6 +698,23 @@ export default function DocumentForm({
                 />
               )}
             </div>
+            {discountType === 'code' ? (
+              <div className="grid grid-cols-2 gap-2">
+                <Input
+                  inputMode="decimal"
+                  value={discountValue}
+                  onChange={(event) => setDiscountValue(event.target.value)}
+                />
+                <select
+                  className="form-select"
+                  value={codeKind}
+                  onChange={(event) => setCodeKind(event.target.value as 'percent' | 'amount')}
+                >
+                  <option value="percent">Percent</option>
+                  <option value="amount">Amount</option>
+                </select>
+              </div>
+            ) : null}
             <datalist id="finance-discounts">
               {discounts.map((discount) => (
                 <option key={discount.id} value={discount.code} />

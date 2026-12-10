@@ -549,3 +549,14 @@ See `.openhands/memory/2026-11-13.md` for detail. Key durable facts:
   scoping live in `legal.css`; reveal/back-to-top hooks are `lg-in` and body
   `lg-scrolled-far`; a parallax layer sits on the hero itself
   (`widget.slides.php`, scale 1.1) because the CTA-band one is data-gated.
+
+## Office finance documents (Dec 10) — see `.openhands/memory/2026-12-10.md`
+- Module: `lib/finance/` (types, money, numbering, ledger, documents, postings, actions), `components/finance/` (primitives, document-form, payment-form, use-setup), `app/api/finance/send/route.ts`, pages `app/app/accounting/{invoices,credit-notes,expenses,debit-notes}`. Migration: `scripts/finance-documents-v1.sql` (idempotent, already applied live).
+- Statuses: `draft` → `approved` (sent) → `partially_paid`/`paid`, plus `cancelled`. A DB trigger blocks any document leaving draft from returning to draft; drafts are the only deletable rows.
+- Numbers come from `jo_finance_next_number(company, kind)` + `document_sequences` and are rendered bare (`000001`). `document_sequences.doc_prefix` was widened to `varchar(32)`; kinds are `invoice`, `credit_note`, `debit_note`, `expense`, `receipt`.
+- `credit_notes`/`debit_notes` have no `updated_by` column, only `created_by`; a PostgREST update that includes it fails silently unless you log the error.
+- Payments (credit notes) count only when `status='approved'`; `sync_invoice_financials`/`sync_expense_financials` recompute paid/outstanding and are called by the send route after issue and cancel.
+- Ledger postings are guarded by an existing `ledger_entries` row for the same `source_module` + `source_id`, so a retried issue never double-posts; cancels post a `<kind>_reversal` entry.
+- Hub `/api/v1/notify` accepts `document.eyebrow/status/status_tone/parties`, so PDFs reuse the education document look. `lib/lic/client.ts` types now include them.
+- UI: `BlurDialog` (backdrop blur) with a sticky header and footer; the shared `DialogContent` close button needs `z-20` or the sticky header covers it.
+- E2E recipe without sending real mail: mock hub on 127.0.0.1:4599 returning `{api_status:'200',data:{document:{url}}}`, `next dev` with real Supabase env and `LIC_API_URL` pointing at the mock, a throwaway Supabase user mirrored into `public.users` plus a `company_employees` row, then call `/api/finance/send` with the user's access token.
