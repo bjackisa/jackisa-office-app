@@ -72,3 +72,29 @@ export function formatMoney(value: number | string | null | undefined, currency 
 export function lineAmount(line: LineLike): number {
   return round(num(line.quantity) * num(line.unit_price))
 }
+
+export interface ReceiptSettlementInput {
+  parentTotal: number
+  otherCollected: number
+  amount: number
+  action: 'issue' | 'resend' | 'cancel'
+}
+
+export interface ReceiptSettlement {
+  collected: number
+  balance: number
+}
+
+/**
+ * Where a receipt leaves its parent document. A receipt counts from the moment
+ * it is issued, so the balance printed on it already nets the receipt itself.
+ * A cancelled receipt stops counting, so its own copy shows the reopened
+ * balance.
+ */
+export function receiptSettlement(input: ReceiptSettlementInput): ReceiptSettlement {
+  const counted = input.action === 'cancel' ? input.otherCollected : round(input.otherCollected + input.amount)
+  return {
+    collected: counted,
+    balance: round(Math.max(input.parentTotal - counted, 0)),
+  }
+}

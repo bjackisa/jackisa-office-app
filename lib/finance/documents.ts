@@ -48,6 +48,7 @@ export interface DocTotals {
   total: number
   paid?: number
   balance?: number
+  parentTotal?: number | null
 }
 
 export interface FinanceDocInput {
@@ -185,7 +186,39 @@ function chargeRows(input: FinanceDocInput): Array<Array<string | number>> {
   return input.charges.map((charge) => [charge.title, money(charge.amount, input.currency)])
 }
 
+const isReceipt = (kind: FinanceKind) => kind === 'credit_note' || kind === 'debit_note'
+
+interface SummaryRow {
+  label: string
+  value: string
+  strong?: boolean
+}
+
+/**
+ * A receipt settles part of one document, so its summary leads with what the
+ * document was worth, what this receipt moved, and what is left.
+ */
+function settlementRows(input: FinanceDocInput): SummaryRow[] {
+  const t = input.totals
+  const rows: SummaryRow[] = []
+  if (t.parentTotal) {
+    rows.push({
+      label: input.kind === 'credit_note' ? 'Invoice total' : 'Expense total',
+      value: money(t.parentTotal, input.currency),
+    })
+  }
+  rows.push({
+    label: input.kind === 'credit_note' ? 'Amount received' : 'Amount paid',
+    value: money(t.total, input.currency),
+    strong: true,
+  })
+  rows.push({ label: 'Balance', value: money(t.balance ?? 0, input.currency) })
+  return rows
+}
+
 function totalsRows(input: FinanceDocInput): DocumentSpec['totals'] {
+  if (isReceipt(input.kind)) return settlementRows(input)
+
   const t = input.totals
   const rows: NonNullable<DocumentSpec['totals']> = [
     { label: 'Subtotal', value: money(t.subtotal, input.currency) },
@@ -203,12 +236,6 @@ function totalsRows(input: FinanceDocInput): DocumentSpec['totals'] {
       label: t.discountCode ? `Discount ${t.discountCode}` : 'Discount',
       value: `-${money(t.discount, input.currency)}`,
     })
-  }
-
-  if (input.kind === 'credit_note' || input.kind === 'debit_note') {
-    rows.push({ label: 'Amount received', value: money(t.total, input.currency), strong: true })
-    rows.push({ label: 'Balance', value: money(t.balance ?? 0, input.currency) })
-    return rows
   }
 
   rows.push({ label: 'Total', value: money(t.total, input.currency), strong: true })
@@ -278,16 +305,22 @@ export function buildFinanceDocument(input: FinanceDocInput): DocumentSpec {
 
 function summaryTable(input: FinanceDocInput): string {
   const t = input.totals
-  const rows = [
-    `<tr><td style="padding:6px 0;color:#94a3b8;font-size:13px">Total</td><td style="padding:6px 0;text-align:right;font-size:13px"><strong>${esc(money(t.total, input.currency))}</strong></td></tr>`,
-  ]
-  if ((t.paid || 0) > 0) {
-    rows.push(`<tr><td style="padding:6px 0;color:#94a3b8;font-size:13px">Paid</td><td style="padding:6px 0;text-align:right;font-size:13px">${esc(money(t.paid, input.currency))}</td></tr>`)
-  }
-  if ((t.balance || 0) > 0) {
-    rows.push(`<tr><td style="padding:6px 0;color:#94a3b8;font-size:13px">Balance</td><td style="padding:6px 0;text-align:right;font-size:13px"><strong>${esc(money(t.balance, input.currency))}</strong></td></tr>`)
-  }
-  return `<table style="width:100%;border-collapse:collapse;margin:12px 0">${rows.join('')}</table>`
+  const rows: SummaryRow[] = isReceipt(input.kind)
+    ? settlementRows(input)
+    : [
+        { label: 'Total', value: money(t.total, input.currency), strong: true },
+        ...((t.paid || 0) > 0 ? [{ label: 'Paid', value: money(t.paid, input.currency) }] : []),
+        ...((t.balance || 0) > 0 ? [{ label: 'Balance', value: money(t.balance, input.currency) }] : []),
+      ]
+  const html = rows
+    .map(
+      (row) =>
+        `<tr><td style="padding:6px 0;color:#94a3b8;font-size:13px">${esc(row.label)}</td><td style="padding:6px 0;text-align:right;font-size:13px">${
+          row.strong ? `<strong>${esc(row.value)}</strong>` : esc(row.value)
+        }</td></tr>`
+    )
+    .join('')
+  return `<table style="width:100%;border-collapse:collapse;margin:12px 0">${html}</table>`
 }
 
 /** Email and WhatsApp copy that travels with the PDF. */
@@ -312,13 +345,21 @@ export function buildFinanceMessage(input: FinanceDocInput): { subject: string; 
     const subject = `Payment receipt ${input.number} from ${input.company.name}`
     const html =
       p(`Dear ${who},`) +
-      p(`We have received <strong>${amount}</strong> against ${esc(input.reference || 'your account')}.`) +
+      p(
+        `We have received <strong>${amount}</strong> against ${
+          input.reference
+            ? `${input.kind === 'credit_note' ? 'invoice' : 'expense'} <strong>${esc(input.reference)}</strong>`
+            : 'your account'
+        }.`
+      ) +
       summaryTable(input) +
       p('The receipt is attached as a PDF.')
     return {
       subject,
       html,
-      text: `Receipt ${input.number} from ${input.company.name}: ${money(input.totals.total, input.currency)} received against ${input.reference || 'your account'}. Balance ${money(input.totals.balance ?? 0, input.currency)}.`,
+      text: `Receipt ${input.number} from ${input.company.name}: ${money(input.totals.total, input.currency)} received against ${
+        input.reference ? `${input.kind === 'credit_note' ? 'invoice' : 'expense'} ${input.reference}` : 'your account'
+      }. Balance ${money(input.totals.balance ?? 0, input.currency)}.`,
     }
   }
 

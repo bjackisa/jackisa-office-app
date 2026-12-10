@@ -4,6 +4,7 @@ import { getCaller, getMembership } from '@/lib/lic/serverAuth'
 import { hit } from '@/lib/security/rate-limit'
 import { notifyEvent, type NotifyEvent } from '@/lib/notify/events'
 import { buildFinanceDocument, buildFinanceMessage, type FinanceDocInput, type DocLine } from '@/lib/finance/documents'
+import { receiptSettlement } from '@/lib/finance/money'
 import { postLines, reversePostings } from '@/lib/finance/postings'
 
 export const dynamic = 'force-dynamic'
@@ -47,6 +48,7 @@ interface Loaded {
   status: string
   total: number
   paid: number
+  balance?: number
   email: string | null
   phone: string | null
   category?: string | null
@@ -230,12 +232,26 @@ async function loadCreditNote(db: any, id: string, action: Action): Promise<Load
   const company = await loadCompany(db, note.company_id)
   const amount = num(note.amount)
   const invoiceNumber = invoice?.invoice_number || note.invoice_number || null
-  const balance = invoice ? Math.max(num(invoice.total_amount) - num(invoice.paid_amount), 0) : num(note.balance_after)
+  const parentTotal = invoice ? num(invoice.total_amount) : null
+
+  // The invoice is only re-synced after delivery, so its paid amount is one
+  // receipt behind here. Count the approved receipts directly instead.
+  const { data: siblings } = note.invoice_id
+    ? await db.from('credit_notes').select('id, amount, status').eq('invoice_id', note.invoice_id)
+    : { data: [] }
+  const otherCollected = ((siblings || []) as any[])
+    .filter((row) => row.id !== note.id && row.status === 'approved')
+    .reduce((sum, row) => sum + num(row.amount), 0)
+  const balance =
+    parentTotal === null
+      ? num(note.balance_after)
+      : receiptSettlement({ parentTotal, otherCollected, amount, action }).balance
 
   return {
     status: String(note.status || 'approved'),
     total: amount,
     paid: amount,
+    balance,
     email: customer?.email || invoice?.customer_email || null,
     phone: customer?.phone || null,
     parentId: note.invoice_id || null,
@@ -277,6 +293,7 @@ async function loadCreditNote(db: any, id: string, action: Action): Promise<Load
         total: amount,
         paid: amount,
         balance,
+        parentTotal,
       },
       notes: note.reason || null,
       status: String(note.status || 'approved') as FinanceDocInput['status'],
@@ -298,12 +315,24 @@ async function loadDebitNote(db: any, id: string, action: Action): Promise<Loade
   const company = await loadCompany(db, note.company_id)
   const amount = num(note.amount)
   const expenseNumber = expense?.expense_number || note.expense_number || null
-  const balance = expense ? Math.max(num(expense.amount) - num(expense.paid_amount), 0) : num(note.balance_after)
+  const parentTotal = expense ? num(expense.amount) : null
+
+  const { data: siblings } = note.expense_id
+    ? await db.from('debit_notes').select('id, amount, status').eq('expense_id', note.expense_id)
+    : { data: [] }
+  const otherCollected = ((siblings || []) as any[])
+    .filter((row) => row.id !== note.id && row.status === 'approved')
+    .reduce((sum, row) => sum + num(row.amount), 0)
+  const balance =
+    parentTotal === null
+      ? num(note.balance_after)
+      : receiptSettlement({ parentTotal, otherCollected, amount, action }).balance
 
   return {
     status: String(note.status || 'approved'),
     total: amount,
     paid: amount,
+    balance,
     email: vendor?.email || expense?.payee_email || note.payee_email || null,
     phone: vendor?.phone || expense?.payee_phone || note.payee_phone || null,
     parentId: note.expense_id || null,
@@ -346,6 +375,7 @@ async function loadDebitNote(db: any, id: string, action: Action): Promise<Loade
         total: amount,
         paid: amount,
         balance,
+        parentTotal,
       },
       notes: note.reason || null,
       status: String(note.status || 'approved') as FinanceDocInput['status'],
@@ -468,6 +498,7 @@ export async function POST(req: NextRequest) {
     patch.cancel_reason = reason
   }
   if (kind === 'invoice' || kind === 'expense') patch.updated_by = caller.id
+  if (loaded.balance !== undefined) patch.balance_after = loaded.balance
 
   const { error: updateError } = await db.from(TABLE[kind]).update(patch).eq('id', id)
   if (updateError) {
