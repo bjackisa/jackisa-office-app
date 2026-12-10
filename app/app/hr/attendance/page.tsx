@@ -217,8 +217,8 @@ export default function AttendancePage() {
                 <tr key={record.id} className="group">
                   <td className="text-xs text-muted-foreground whitespace-nowrap">{record.attendance_date}</td>
                   <td className="font-medium text-foreground">{getEmployeeName(record) || 'Unknown'}</td>
-                  <td className="text-muted-foreground font-mono text-xs">{record.clock_in || '—'}</td>
-                  <td className="text-muted-foreground font-mono text-xs">{record.clock_out || '—'}</td>
+                  <td className="text-muted-foreground font-mono text-xs">{record.clock_in || '-'}</td>
+                  <td className="text-muted-foreground font-mono text-xs">{record.clock_out || '-'}</td>
                   <td>
                     <span className={`badge ${
                       record.status === 'present' ? 'badge-success' :

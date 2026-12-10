@@ -119,7 +119,7 @@ export default function BuyUnitsPage() {
     <div className="p-6 lg:p-8 max-w-[900px] mx-auto animate-fade-in space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-foreground tracking-tight">Buy Units</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Invest in {fund.fund_name} — enter the amount you want to contribute</p>
+        <p className="text-sm text-muted-foreground mt-0.5">Invest in {fund.fund_name}, enter the amount you want to contribute</p>
       </div>
 
       {/* Current NAV info */}

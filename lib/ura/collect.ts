@@ -112,7 +112,7 @@ export async function collectIncomeTax(args: CollectArgs): Promise<UraIncomeTaxD
 
   // A credit note reduces income.
   const creditLines: UraLine[] = (creditNotes || []).map((c: any) => ({
-    section: 'Income', date: c.credit_date, reference: c.credit_note_number, description: `Credit note — ${c.reason || ''}`.trim(), amount: -Math.abs(Number(c.amount || 0)),
+    section: 'Income', date: c.credit_date, reference: c.credit_note_number, description: `Credit note, ${c.reason || ''}`.trim(), amount: -Math.abs(Number(c.amount || 0)),
   }))
 
   const expenseLines: UraLine[] = (expenses || [])
@@ -120,7 +120,7 @@ export async function collectIncomeTax(args: CollectArgs): Promise<UraIncomeTaxD
     .map((e: any) => ({ section: 'Expense', date: e.expense_date, reference: '', description: `${e.category || ''} ${e.description || ''}`.trim(), amount: Number(e.amount || 0), status: e.status }))
 
   const debitLines: UraLine[] = (debitNotes || []).map((d: any) => ({
-    section: 'Expense', date: d.debit_date, reference: d.debit_note_number, description: `Debit note — ${d.reason || ''}`.trim(), amount: Math.abs(Number(d.amount || 0)),
+    section: 'Expense', date: d.debit_date, reference: d.debit_note_number, description: `Debit note, ${d.reason || ''}`.trim(), amount: Math.abs(Number(d.amount || 0)),
   }))
 
   const grossIncome = round2(

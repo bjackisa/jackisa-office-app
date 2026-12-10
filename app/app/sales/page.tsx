@@ -15,10 +15,10 @@ export default function SalesDashboard() {
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6 stagger-children">
         {[
-          { label: 'Total Sales', value: '—', icon: ShoppingCart, gradient: 'from-emerald-500 to-green-600' },
-          { label: 'Orders', value: '—', icon: ClipboardList, gradient: 'from-blue-500 to-blue-600' },
-          { label: 'Commissions', value: '—', icon: Users, gradient: 'from-violet-500 to-purple-600' },
-          { label: 'Revenue', value: '—', icon: DollarSign, gradient: 'from-amber-500 to-orange-500' },
+          { label: 'Total Sales', value: '-', icon: ShoppingCart, gradient: 'from-emerald-500 to-green-600' },
+          { label: 'Orders', value: '-', icon: ClipboardList, gradient: 'from-blue-500 to-blue-600' },
+          { label: 'Commissions', value: '-', icon: Users, gradient: 'from-violet-500 to-purple-600' },
+          { label: 'Revenue', value: '-', icon: DollarSign, gradient: 'from-amber-500 to-orange-500' },
         ].map((stat) => (
           <Card key={stat.label} className="stat-card p-4">
             <div className="flex items-center gap-3">

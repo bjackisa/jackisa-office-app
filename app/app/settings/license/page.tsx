@@ -153,19 +153,19 @@ export default function LicensePage() {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 text-sm">
                 <div>
                   <p className="text-[11px] text-muted-foreground">Starts</p>
-                  <p className="font-medium text-foreground">{company?.created_at ? new Date(company.created_at).toLocaleDateString() : '—'}</p>
+                  <p className="font-medium text-foreground">{company?.created_at ? new Date(company.created_at).toLocaleDateString() : '-'}</p>
                 </div>
                 <div>
                   <p className="text-[11px] text-muted-foreground">Expires</p>
-                  <p className="font-medium text-foreground">{license.expiresAt ? new Date(license.expiresAt).toLocaleDateString() : '—'}</p>
+                  <p className="font-medium text-foreground">{license.expiresAt ? new Date(license.expiresAt).toLocaleDateString() : '-'}</p>
                 </div>
                 <div>
                   <p className="text-[11px] text-muted-foreground">Days left</p>
-                  <p className="font-medium text-foreground">{license.daysRemaining ?? '—'}</p>
+                  <p className="font-medium text-foreground">{license.daysRemaining ?? '-'}</p>
                 </div>
                 <div>
                   <p className="text-[11px] text-muted-foreground">Plan</p>
-                  <p className="font-medium text-foreground">{license.planCode || '—'}</p>
+                  <p className="font-medium text-foreground">{license.planCode || '-'}</p>
                 </div>
               </div>
             </div>
@@ -191,12 +191,12 @@ export default function LicensePage() {
         </Card>
       </div>
 
-      {/* Jackisa One — cross-platform benefits */}
+      {/* Jackisa One, cross-platform benefits */}
       <Card className="overflow-hidden">
         <div className="px-5 py-4 border-b border-border/30 flex items-center justify-between">
           <div>
             <h2 className="text-sm font-semibold text-foreground">Jackisa One benefits</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">What your plan unlocks on jackisa.com — your courses, store, and live minutes carry across.</p>
+            <p className="text-xs text-muted-foreground mt-0.5">What your plan unlocks on jackisa.com, your courses, store, and live minutes carry across.</p>
           </div>
           {jackisa?.entitlement?.tier && (
             <span className="text-xs font-semibold capitalize px-2.5 py-1 rounded-full bg-primary/10 text-primary">{jackisa.entitlement.tier}</span>

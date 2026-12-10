@@ -447,7 +447,7 @@ export default function DashboardPage() {
               </div>
               <p className="text-[11px] text-muted-foreground/50">
                 {stats.storageLimit > 0
-                  ? `${((stats.storageUsed / stats.storageLimit) * 100).toFixed(0)}% used — ${(stats.storageLimit - stats.storageUsed).toFixed(1)} GB remaining`
+                  ? `${((stats.storageUsed / stats.storageLimit) * 100).toFixed(0)}% used, ${(stats.storageLimit - stats.storageUsed).toFixed(1)} GB remaining`
                   : 'No storage allocated'}
               </p>
             </div>

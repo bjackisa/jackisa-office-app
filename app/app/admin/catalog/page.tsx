@@ -39,7 +39,7 @@ async function authedFetch(body: any) {
 }
 
 /**
- * Package manager. Super-admin only — this is where new plans and features are
+ * Package manager. Super-admin only, this is where new plans and features are
  * created for the whole platform, exactly like jackisa.com's package screen.
  */
 export default function CatalogConsolePage() {
@@ -112,7 +112,7 @@ export default function CatalogConsolePage() {
             <Package className="w-6 h-6 text-primary" /> Package Manager
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Create plans and feature flags for the whole platform. Changes go live on the next sync — no deploy.
+            Create plans and feature flags for the whole platform. Changes go live on the next sync, no deploy.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={load} disabled={loading || busy}>
@@ -171,7 +171,7 @@ export default function CatalogConsolePage() {
                 <div>
                   <p className="text-sm font-semibold text-foreground">{p.name} <span className="text-muted-foreground font-normal">· {p.code}</span></p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    {p.tier} · {p.interval_months}m · {p.currency} {Number(p.price).toLocaleString()} · {p.max_employees || '∞'} emp · {p.max_students || '—'} students · {p.storage_gb} GB
+                    {p.tier} · {p.interval_months}m · {p.currency} {Number(p.price).toLocaleString()} · {p.max_employees || '∞'} emp · {p.max_students || '-'} students · {p.storage_gb} GB
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

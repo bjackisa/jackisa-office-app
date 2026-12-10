@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
   const { bundle, validation, summary, workbook } = prepared
   const isPaye = bundle.returnType === 'paye'
   const returnName = isPaye ? 'PAYE Return (DT2008)' : 'Income Tax Return (DT20002)'
-  const subject = `${returnName} for ${bundle.period.label} — ${bundle.taxpayer.name}`
+  const subject = `${returnName} for ${bundle.period.label}, ${bundle.taxpayer.name}`
   const filename = `ura-${isPaye ? 'paye' : 'income-tax'}-${bundle.period.start}-to-${bundle.period.end}.xlsx`
 
   const taxLine = isPaye
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
       Open the official URA template for this return, copy these figures in, press <strong>VALIDATE</strong>,
       then upload the generated file at <strong>ura.go.ug</strong> under e-Returns.</p>
       <table style="width:100%;border-collapse:collapse;font-size:14px;margin:12px 0">
-        <tr><td style="padding:6px 0;color:#94a3b8">TIN</td><td style="text-align:right">${bundle.taxpayer.tin || '—'}</td></tr>
+        <tr><td style="padding:6px 0;color:#94a3b8">TIN</td><td style="text-align:right">${bundle.taxpayer.tin || '-'}</td></tr>
         <tr><td style="padding:6px 0;color:#94a3b8">Period</td><td style="text-align:right">${bundle.period.start} to ${bundle.period.end}</td></tr>
         ${taxLine}
         <tr><td style="padding:6px 0;color:#94a3b8">Validation</td><td style="text-align:right">${validation.ok ? 'Passed' : `${validation.errors} error(s)`}</td></tr>
@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
     </div>`
 
   const text =
-    `${returnName} — ${bundle.taxpayer.name}\n` +
+    `${returnName}, ${bundle.taxpayer.name}\n` +
     `Period: ${bundle.period.label}\n` +
     (isPaye ? `PAYE payable: ${ugx(summary.taxPayable)}\n` : `Chargeable income: ${ugx(summary.chargeableIncome)}\nTax payable: ${ugx(summary.taxPayable)}\n`) +
     `Validation: ${validation.ok ? 'Passed' : `${validation.errors} error(s)`}\n` +

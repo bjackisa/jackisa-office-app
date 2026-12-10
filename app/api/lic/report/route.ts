@@ -4,7 +4,7 @@ import { adminClient, adminAvailable, verifyLicSignature } from '@/lib/lic/peer'
 export const dynamic = 'force-dynamic'
 
 /**
- * POST /api/lic/report — called BY lic.jackisa.com (signed).
+ * POST /api/lic/report, called BY lic.jackisa.com (signed).
  * Body: { tenant_id, kind: 'tax' | 'fund' }
  *
  * Gives lic the raw figures it needs to compute a Uganda income-tax snapshot or

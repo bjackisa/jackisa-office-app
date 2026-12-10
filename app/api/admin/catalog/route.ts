@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic'
  *
  * The package manager. Super-admin only. Proxies to the licence hub's
  * /api/v1/admin/* catalogue so a new plan (tier + price + caps + feature flags)
- * or a new feature can be added to Jackisa Office from the web UI — no code
+ * or a new feature can be added to Jackisa Office from the web UI, no code
  * change, no deploy. Every peer picks the change up on the next sync.
  */
 export async function POST(req: NextRequest) {

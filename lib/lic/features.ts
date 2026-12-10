@@ -84,7 +84,7 @@ export interface GateContext {
    * The kind implied by the company's industry (e.g. "Education" -> institution).
    * Workspaces created before company kinds existed carry the generic `company`
    * default, so the kind bound to a feature must match either the stored kind or
-   * the industry-implied kind — otherwise a school on the education industry
+   * the industry-implied kind, otherwise a school on the education industry
    * would never unlock the education modules.
    */
   industryKind?: string | null

@@ -60,7 +60,7 @@ export function htmlToText(html: string, options: HtmlToTextOptions = {}): strin
 function decodeEntities(input: string): string {
   const named: Record<string, string> = {
     amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
-    mdash: '—', ndash: '–', hellip: '…', rsquo: '’', lsquo: '‘',
+    mdash: '-', ndash: '–', hellip: '…', rsquo: '’', lsquo: '‘',
     ldquo: '“', rdquo: '”', middot: '·', copy: '©',
   }
   return input

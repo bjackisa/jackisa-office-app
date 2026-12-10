@@ -1,8 +1,8 @@
 /**
  * JPesa-only collections.
  *
- * Every inbound payment in Jackisa Office — licence/subscription, invoice and
- * sales collections, unit-trust subscriptions, student fees, top-ups — is
+ * Every inbound payment in Jackisa Office, licence/subscription, invoice and
+ * sales collections, unit-trust subscriptions, student fees, top-ups, is
  * collected by JPesa. The office never holds provider credentials and never
  * talks to a payment provider directly; it asks the licence hub
  * (lic.jackisa.com /api/v1/jpesa-payments) to start the charge, and mirrors the

@@ -2,7 +2,7 @@
  * Server-side feature gate for route handlers.
  *
  * The client `useLicense().can()` hides UI, but a hidden screen is not a
- * security boundary — a signed-in member could call the API directly. This
+ * security boundary, a signed-in member could call the API directly. This
  * guard repeats the same three checks (tier, company kind/override, role grant)
  * on the server so a gated module is refused at the data layer too.
  */

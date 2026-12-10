@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
 
   const caller = await getCaller(req)
   if (!caller) return NextResponse.json({ ok: false, error: 'Not signed in' }, { status: 401 })
-  // The caller must belong to the workspace the trial is for — otherwise a
+  // The caller must belong to the workspace the trial is for, otherwise a
   // signed-in user could start, inspect or cancel another company's trial.
   const guard = await requireMember(req, companyId)
   if ('error' in guard) return NextResponse.json({ ok: false, error: guard.error }, { status: guard.status })

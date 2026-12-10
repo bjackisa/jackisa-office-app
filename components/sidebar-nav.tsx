@@ -309,7 +309,7 @@ interface SidebarNavProps {
   userAvatar?: string | null
   companies?: { id: string; name: string; logo_url: string | null }[]
   onSwitchCompany?: (id: string) => void
-  /** Platform owner — unlocks the package manager console. */
+  /** Platform owner, unlocks the package manager console. */
   isSuperAdmin?: boolean
 }
 

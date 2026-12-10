@@ -174,9 +174,9 @@ export default function BookkeepingPage() {
                 <tr key={entry.id} className="align-top">
                   <td className="text-muted-foreground text-xs whitespace-nowrap">{entry.entry_date}</td>
                   <td className="font-medium text-foreground">{entry.description}</td>
-                  <td className="text-muted-foreground">{entry.reference_number || '—'}</td>
+                  <td className="text-muted-foreground">{entry.reference_number || '-'}</td>
                   <td>
-                    {(entry.journal_entries || []).length === 0 ? '—' : (
+                    {(entry.journal_entries || []).length === 0 ? '-' : (
                       <div className="space-y-1.5">
                         {(entry.journal_entries || []).map((journal: any) => (
                           <div key={journal.id} className="text-xs text-muted-foreground bg-muted/30 rounded-lg px-2.5 py-1.5 flex items-center gap-2 flex-wrap">

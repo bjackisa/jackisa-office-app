@@ -78,7 +78,7 @@ export const buildTerminationLetterHtml = (data: TerminationLetterData) => {
       ? `<ol class="reason-list">${data.reasons
           .map(
             (reason) =>
-              `<li><strong>${safe(reason.title)}</strong>${reason.detail ? ` — ${safe(reason.detail)}` : ''}${
+              `<li><strong>${safe(reason.title)}</strong>${reason.detail ? `, ${safe(reason.detail)}` : ''}${
                 reason.points != null ? ` <em>(${reason.points} pts)</em>` : ''
               }${reason.date ? ` <span class="muted">[${safe(reason.date)}]</span>` : ''}</li>`
           )
@@ -90,7 +90,7 @@ export const buildTerminationLetterHtml = (data: TerminationLetterData) => {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Termination Letter — ${safe(data.companyName)}</title>
+  <title>Termination Letter, ${safe(data.companyName)}</title>
   <style>
     :root { --ink:#1a1a2e; --rule:#b08c5a; --paper:#faf8f4; --meta:#6b6b6b; --danger:#8b1a1a; }
     body { background:#e8e4dc; font-family: Georgia, serif; color:var(--ink); padding:2rem 1rem; }

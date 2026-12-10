@@ -101,7 +101,7 @@ export async function requireMember(req: NextRequest, companyId: string): Promis
 
 /**
  * Require a platform super-admin. Used for the package/feature catalogue, which
- * changes what every tenant can buy — deliberately narrower than a company admin.
+ * changes what every tenant can buy, deliberately narrower than a company admin.
  * A super-admin is a row in `users` with role = 'super_admin' (the enum value),
  * which is how the platform owner account is flagged.
  */

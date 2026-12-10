@@ -6,7 +6,7 @@ import { requireCompanyAdmin, requireMember } from '@/lib/lic/serverAuth'
 export const dynamic = 'force-dynamic'
 
 /**
- * /api/jackisa — Jackisa One, the cross-platform benefits surface.
+ * /api/jackisa, Jackisa One, the cross-platform benefits surface.
  *
  * The office app never talks to jackisa.com directly; every action goes through
  * the licence hub, which owns the bridge secret and signs the call. This route

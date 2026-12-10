@@ -155,7 +155,7 @@ function JoinInner() {
         })
         if (signErr) throw signErr
         if (!data.session) {
-          // Email confirmation required — remember the invite so they finish later.
+          // Email confirmation required, remember the invite so they finish later.
           localStorage.setItem('pendingInvite', JSON.stringify({ inviteToken, studentToken, fullName }))
           setDone({ status: 'pending' })
           return

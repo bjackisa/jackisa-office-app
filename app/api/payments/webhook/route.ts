@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
         .maybeSingle()
 
       if (!paymentByRef) {
-        // Orphan transaction — log as exception
+        // Orphan transaction, log as exception
         await supabaseAdmin.from('processed_webhooks').insert({
           relworx_internal_ref: internal_reference,
           status: 'orphan',
@@ -139,7 +139,7 @@ export async function POST(req: NextRequest) {
         },
       })
 
-      // 8. Confirm the payment automatically — WhatsApp to the payer, email to
+      // 8. Confirm the payment automatically, WhatsApp to the payer, email to
       // the company's admins. Best-effort; never fails the webhook.
       try {
         const { raise } = await import('@/lib/notify/raise')

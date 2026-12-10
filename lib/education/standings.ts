@@ -3,15 +3,15 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 /**
  * Student standings.
  *
- * Pure computation over the education tables — no I/O beyond the reads the
- * caller passes in — so the same numbers drive the Grades screen, the marks
+ * Pure computation over the education tables, no I/O beyond the reads the
+ * caller passes in, so the same numbers drive the Grades screen, the marks
  * notification and the report card. Coursework and the final exam each carry 50%
  * of a module and the module total is their sum. Keep this in step with the
  * Grades screen (app/app/education/grades/page.tsx), which is the reference.
  *
  * Retakes: the first exam mark entered for a student on a module is the Exam;
  * any later entry is a Retake. When a retake exists the module total is
- * 50% coursework + 50% of the (latest) retake — the original exam is still
+ * 50% coursework + 50% of the (latest) retake, the original exam is still
  * reported, it just no longer counts.
  */
 
@@ -32,7 +32,7 @@ export interface ModuleStanding {
   exam: number | null
   /** The latest retake's contribution (0–50), or null when there was no retake. */
   retake: number | null
-  /** Module total out of 100 — coursework + retake when retaken, else coursework + exam. */
+  /** Module total out of 100, coursework + retake when retaken, else coursework + exam. */
   total: number | null
   grade: string
   missed_days: number
@@ -98,7 +98,7 @@ export function examAndRetake(attempts: ExamAttempt[]): { exam: number | null; r
 export function totalFor(coursework: number | null, exam: number | null): number | null {
   if (coursework === null && exam === null) return null
   // A module assessed on one component only is graded on that component alone,
-  // scaled to 100 — an exam-only module scores the exam percentage.
+  // scaled to 100, an exam-only module scores the exam percentage.
   if (coursework === null) return round1((exam as number) * 2)
   if (exam === null) return round1((coursework as number) * 2)
   return round1(coursework + exam)
@@ -125,7 +125,7 @@ export function computeStanding(input: {
     const days = courseworkDays.filter((d) => d.module_id === mod.id)
     const modExams = exams.filter((e) => e.module_id === mod.id)
 
-    // Sum every coursework row the student has for this module's days — a
+    // Sum every coursework row the student has for this module's days, a
     // retake adds another row and both count, exactly as the Grades screen does.
     const dayById = new Map(days.map((d) => [d.id, d]))
     const graded = courseworkGrades.filter((g) => dayById.has(g.coursework_day_id))
@@ -140,7 +140,7 @@ export function computeStanding(input: {
     missedTotal += missed
 
     // Coursework half: raw marks scaled to 50 points, or null when nothing was
-    // graded — an ungraded module shows dashes and NA, not a zero.
+    // graded, an ungraded module shows dashes and NA, not a zero.
     const coursework = cwMax > 0
       ? round1(Math.min((cwSum / cwMax) * COURSEWORK_POINTS, COURSEWORK_POINTS))
       : null

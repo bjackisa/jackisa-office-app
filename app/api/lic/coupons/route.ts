@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic'
  * Body: { action: 'available' | 'validate' | 'quote', companyId, ... }
  *
  * Coupons for the signed-in company's billing page. Eligibility and pricing are
- * decided by the licence hub — this route only forwards the caller's company and
+ * decided by the licence hub, this route only forwards the caller's company and
  * the plan selection, so the client can never fabricate a discount. The caller
  * must be an admin of the company (they are the one paying).
  */

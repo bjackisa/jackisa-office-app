@@ -84,7 +84,7 @@ export default function PaymentsPage() {
 
   const formatUGX = (n: number) => `UGX ${n.toLocaleString()}`
   const formatTime = (d: string) => {
-    if (!d) return '—'
+    if (!d) return '-'
     const dt = new Date(d)
     return dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }) + ' ' + dt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
   }
@@ -105,7 +105,7 @@ export default function PaymentsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-bold text-foreground tracking-tight">Payments Hub</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">All transactions across every module — Cash &amp; Jackisa Pay</p>
+          <p className="text-sm text-muted-foreground mt-0.5">All transactions across every module: Cash &amp; Jackisa Pay</p>
         </div>
         <Button variant="outline" size="sm" onClick={exportCsv}><Download className="w-4 h-4 mr-1.5" />Export CSV</Button>
       </div>
@@ -202,10 +202,10 @@ export default function PaymentsPage() {
                         {methodLabel[p.payment_method] || p.payment_method}
                       </span>
                     </td>
-                    <td className="font-mono text-xs text-muted-foreground">{p.msisdn || p.our_reference?.slice(0, 8) || '—'}</td>
+                    <td className="font-mono text-xs text-muted-foreground">{p.msisdn || p.our_reference?.slice(0, 8) || '-'}</td>
                     <td className="text-right font-mono font-bold tabular-nums">{p.currency} {Number(p.gross_amount || 0).toLocaleString()}</td>
                     <td><span className={`badge ${sb.cls}`}>{sb.label}</span></td>
-                    <td className="text-xs text-muted-foreground max-w-[200px] truncate">{p.description || '—'}</td>
+                    <td className="text-xs text-muted-foreground max-w-[200px] truncate">{p.description || '-'}</td>
                   </tr>
                 )
               })}

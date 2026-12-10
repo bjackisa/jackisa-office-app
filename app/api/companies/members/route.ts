@@ -270,7 +270,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-/** GET /api/companies/members?companyId=...&invite=token — public invite lookup */
+/** GET /api/companies/members?companyId=...&invite=token, public invite lookup */
 export async function GET(req: NextRequest) {
   if (!adminAvailable()) return NextResponse.json({ ok: false, error: 'Not configured' }, { status: 500 })
   const url = new URL(req.url)

@@ -215,7 +215,7 @@ export default function HRPointsPage() {
 
       if (error) throw error
 
-      // Notify the employee automatically — no manual "send" step. Recipients
+      // Notify the employee automatically, no manual "send" step. Recipients
       // and the PDF are resolved server-side from the employee's user record.
       void notifyPointsEvent()
 
@@ -699,7 +699,7 @@ export default function HRPointsPage() {
 
                     return (
                       <tr key={b.id} className={isTerminated ? 'bg-rose-50/40' : 'hover:bg-muted/30'}>
-                        <td className="font-medium text-foreground">{b.company_employees?.users?.full_name || '—'}</td>
+                        <td className="font-medium text-foreground">{b.company_employees?.users?.full_name || '-'}</td>
                         <td className="text-muted-foreground">
                           {b.period_month}/{b.period_year}
                         </td>
@@ -773,13 +773,13 @@ export default function HRPointsPage() {
                 ) : (
                   transactions.map((t: any) => (
                     <tr key={t.id} className="group">
-                      <td className="font-medium text-foreground">{t.company_employees?.users?.full_name || '—'}</td>
+                      <td className="font-medium text-foreground">{t.company_employees?.users?.full_name || '-'}</td>
                       <td className="px-5 py-3 text-sm">{t.action_type === 'gain' ? 'Gain' : 'Loss'}</td>
                       <td className={`px-5 py-3 text-sm font-bold text-right font-mono ${t.action_type === 'gain' ? 'text-emerald-600' : 'text-red-500'}`}>
                         {t.action_type === 'gain' ? '+' : '-'}
                         {t.points}
                       </td>
-                      <td className="text-muted-foreground">{t.point_rules?.indicator || t.reason || '—'}</td>
+                      <td className="text-muted-foreground">{t.point_rules?.indicator || t.reason || '-'}</td>
                       <td className="px-5 py-3 text-xs text-muted-foreground/60">{new Date(t.recorded_date).toLocaleDateString()}</td>
                     </tr>
                   ))

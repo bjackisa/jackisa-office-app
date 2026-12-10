@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
  * Server-side licence cap enforcement.
  *
  * Caps come from the current licence row and are enforced at the point where a
- * company grows — admitting an employee or enrolling a student — rather than
+ * company grows, admitting an employee or enrolling a student, rather than
  * only in the UI, so an over-cap company cannot keep adding members.
  * A cap of 0 means unlimited.
  */

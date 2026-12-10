@@ -55,7 +55,7 @@ export default function ExamsPage() {
     if (!userId || !form.module_id || !form.student_id || !form.exam_date || form.marks_obtained === '') return
 
     // Reuse the module's paper for this date, but never one this student already
-    // has a mark on — a retake is always its own sitting and never overwrites the exam.
+    // has a mark on, a retake is always its own sitting and never overwrites the exam.
     const satExamIds = new Set(priorAttempts.map((a) => a.grade.final_exam_id))
     let finalExamId: string | null = exams.find(
       (exam) => exam.module_id === form.module_id && exam.exam_date === form.exam_date && !satExamIds.has(exam.id),

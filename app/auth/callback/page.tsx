@@ -79,7 +79,7 @@ function CallbackInner() {
         }
       } catch {}
 
-      // A brand-new SSO user with no company yet needs to pick one — send them
+      // A brand-new SSO user with no company yet needs to pick one, send them
       // to finish setting up rather than into an empty workspace.
       const { data: employee } = await supabase
         .from('company_employees')

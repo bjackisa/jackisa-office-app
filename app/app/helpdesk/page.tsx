@@ -148,7 +148,7 @@ export default function HelpdeskPage() {
                       t.priority === 'medium' ? 'badge-info' : 'badge-neutral'
                     }`}>{t.priority}</span>
                   </td>
-                  <td className="text-muted-foreground">{t.company_employees?.users?.full_name || '—'}</td>
+                  <td className="text-muted-foreground">{t.company_employees?.users?.full_name || '-'}</td>
                   <td>
                     <span className={`badge ${
                       t.status === 'open' ? 'badge-info' :

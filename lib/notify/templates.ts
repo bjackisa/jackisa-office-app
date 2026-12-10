@@ -2,7 +2,7 @@
  * Server-side message templates for the notification engine.
  *
  * The office API route (`/api/notify/event`) builds every message here from a
- * small, typed set of facts — it never renders client-supplied HTML. That keeps
+ * small, typed set of facts, it never renders client-supplied HTML. That keeps
  * the rail safe: a member cannot use it to send arbitrary mail to arbitrary
  * people, and every notification carries the same branding and the same
  * attachment shape.
@@ -25,7 +25,7 @@ export interface TemplateOutput {
 }
 
 const money = (v: any, currency = 'UGX') => `${currency} ${Number(v || 0).toLocaleString()}`
-const s = (v: any, fallback = '—') => escapeHtml(v === null || v === undefined || v === '' ? fallback : String(v))
+const s = (v: any, fallback = '-') => escapeHtml(v === null || v === undefined || v === '' ? fallback : String(v))
 
 function row(label: string, value: string): string {
   return `<tr><td style="padding:6px 0;color:#94a3b8;font-size:13px">${escapeHtml(label)}</td><td style="padding:6px 0;text-align:right;font-size:13px">${value}</td></tr>`
@@ -70,7 +70,7 @@ const builders: Record<string, Builder> = {
           rows: [
             ['Action', gain ? 'Award' : 'Deduction'],
             ['Points', `${gain ? '+' : '-'}${points}`],
-            ['Reason', String(data.reason || '—')],
+            ['Reason', String(data.reason || '-')],
             [{ text: 'New balance', strong: true }, { text: String(balance), strong: true }],
           ],
         },
@@ -186,7 +186,7 @@ const builders: Record<string, Builder> = {
   }),
 
   'payment.received': ({ companyName, data }) => ({
-    subject: `Payment received — ${money(data.amount, data.currency || 'UGX')}`,
+    subject: `Payment received, ${money(data.amount, data.currency || 'UGX')}`,
     html:
       p(`We received a payment for <strong>${s(companyName)}</strong>.`) +
       table(row('Amount', `<strong>${money(data.amount, data.currency || 'UGX')}</strong>`) + (data.reference ? row('Reference', s(data.reference)) : '') + (data.purpose ? row('Purpose', s(data.purpose)) : '')),
@@ -229,7 +229,7 @@ const builders: Record<string, Builder> = {
   }),
 
   'dividend.declared': ({ companyName, data }) => ({
-    subject: `Dividend declared — ${money(data.amount, data.currency || 'UGX')}`,
+    subject: `Dividend declared, ${money(data.amount, data.currency || 'UGX')}`,
     html:
       p(`Hello ${s(data.employeeName || data.memberName)},`) +
       p(`A dividend of <strong>${money(data.amount, data.currency || 'UGX')}</strong> has been declared for you by <strong>${s(companyName)}</strong>.`) +
@@ -324,7 +324,7 @@ const builders: Record<string, Builder> = {
     const tax = money(data.taxPayable, 'UGX')
     const validation = data.validationOk ? 'Passed validation' : 'Needs attention'
     return {
-      subject: `${returnName} for ${s(period)} — ready to file`,
+      subject: `${returnName} for ${s(period)}, ready to file`,
       html:
         p(`Hello,`) +
         p(`The <strong>${s(returnName)}</strong> for <strong>${s(companyName)}</strong> covering <strong>${s(period)}</strong> has been prepared and validated by Jackisa Office.`) +
@@ -366,7 +366,7 @@ const builders: Record<string, Builder> = {
         }],
         note: data.validationOk
           ? 'Validated against URA return checks. Upload the attached workbook at ura.go.ug.'
-          : 'Some checks need attention — review the attached workbook before filing.',
+          : 'Some checks need attention, review the attached workbook before filing.',
       },
       template: 'tax_filing',
     }

@@ -22,7 +22,7 @@ export function validateReturn(bundle: UraReturnBundle): ValidationReport {
     add('error', 'TIN_NAME', 'Taxpayer name is required.', 'Return Details!B3')
   }
   const tin = (bundle.taxpayer.tin || '').replace(/\s/g, '')
-  if (!tin) add('error', 'TIN_MISSING', 'TIN is required — the portal rejects returns without it.', 'Return Details!B4')
+  if (!tin) add('error', 'TIN_MISSING', 'TIN is required, the portal rejects returns without it.', 'Return Details!B4')
   else if (!TIN_RE.test(tin)) add('warning', 'TIN_FORMAT', 'TIN is normally 10 digits. Check it before uploading.', 'Return Details!B4')
 
   // --- Period --------------------------------------------------------------
@@ -65,7 +65,7 @@ function validateIncomeTax(bundle: UraReturnBundle, add: Add) {
   const badLines = data.lines.filter((l) => (l.amount ?? 0) < 0)
   if (badLines.length) add('warning', 'NEGATIVE_LINE', `${badLines.length} line(s) have a negative amount.`, 'Schedule A/B')
 
-  if (totals.grossIncome <= 0) add('warning', 'NO_INCOME', 'Gross income is zero — this is a nil return.', 'Schedule A')
+  if (totals.grossIncome <= 0) add('warning', 'NO_INCOME', 'Gross income is zero, this is a nil return.', 'Schedule A')
   if (totals.allowableExpenses > totals.grossIncome + totals.additions) {
     add('warning', 'EXPENSES_EXCEED_INCOME', 'Allowable expenses exceed income; chargeable income is nil.', 'Tax Computation')
   }
@@ -103,7 +103,7 @@ function validatePaye(bundle: UraReturnBundle, add: Add) {
     return
   }
   if (data.totals.employees === 0) {
-    add('warning', 'NO_EMPLOYEES', 'No employees were found on payroll for this period — nil PAYE return.')
+    add('warning', 'NO_EMPLOYEES', 'No employees were found on payroll for this period, nil PAYE return.')
   }
 
   for (const e of data.employees) {

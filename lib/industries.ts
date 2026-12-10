@@ -158,7 +158,7 @@ export const INDUSTRIES: IndustryProfile[] = [
     slug: 'logistics',
     label: 'Transport & Logistics',
     kind: 'company',
-    tagline: 'Track trips, fuel, and deliveries — and get paid for each run.',
+    tagline: 'Track trips, fuel, and deliveries, and get paid for each run.',
     featured: ['sales', 'expenses', 'invoicing', 'hr'],
     quickActions: [
       { label: 'New delivery', href: '/app/sales/orders' },

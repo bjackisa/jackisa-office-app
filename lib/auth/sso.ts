@@ -9,8 +9,8 @@ import { apiFetch } from '@/lib/api'
  * jackisa.com/office_sso.php returns the visitor to the calling page with
  * `?access_token=...` appended. This exchanges that token for a real Jackisa
  * Office session in three steps:
- *   1. POST /api/auth/jackisa        — verify the jackisa.com session (hub)
- *   2. POST /api/auth/jackisa/exchange — mint a one-time email token
+ *   1. POST /api/auth/jackisa       , verify the jackisa.com session (hub)
+ *   2. POST /api/auth/jackisa/exchange, mint a one-time email token
  *   3. verifyOtp in place, or follow the magic link as a fallback
  *
  * Shared by /auth/callback and /auth/join so an invite link works with SSO too.

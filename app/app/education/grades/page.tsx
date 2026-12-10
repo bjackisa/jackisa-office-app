@@ -146,7 +146,7 @@ export default function GradesPage() {
     <div className="p-6 lg:p-8 max-w-[1400px] mx-auto animate-fade-in space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-foreground tracking-tight">Grades</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">50% coursework + 50% exam — when a student retakes, the retake replaces the exam</p>
+        <p className="text-sm text-muted-foreground mt-0.5">50% coursework + 50% exam, when a student retakes, the retake replaces the exam</p>
       </div>
 
       {message && <div className="rounded-xl p-4 text-sm bg-primary/[0.06] border border-primary/15 text-foreground">{message}</div>}
@@ -178,18 +178,18 @@ export default function GradesPage() {
                 </td>
                 <td>{row.studentName}</td>
                 <td className="font-mono text-xs text-muted-foreground">{row.studentID}</td>
-                <td className="text-center tabular-nums">{row.courseworkMax > 0 ? `${row.courseworkTotalRaw} / ${row.courseworkMax}` : '—'}</td>
-                <td className="text-center tabular-nums">{row.coursework50 === null ? '—' : row.coursework50.toFixed(1)}</td>
-                <td className={`text-center tabular-nums ${row.retake50 !== null ? 'text-muted-foreground line-through decoration-muted-foreground/50' : ''}`} title={row.retake50 !== null ? 'Superseded by the retake' : undefined}>{row.exam50 === null ? '—' : row.exam50.toFixed(1)}</td>
+                <td className="text-center tabular-nums">{row.courseworkMax > 0 ? `${row.courseworkTotalRaw} / ${row.courseworkMax}` : '-'}</td>
+                <td className="text-center tabular-nums">{row.coursework50 === null ? '-' : row.coursework50.toFixed(1)}</td>
+                <td className={`text-center tabular-nums ${row.retake50 !== null ? 'text-muted-foreground line-through decoration-muted-foreground/50' : ''}`} title={row.retake50 !== null ? 'Superseded by the retake' : undefined}>{row.exam50 === null ? '-' : row.exam50.toFixed(1)}</td>
                 <td className="text-center tabular-nums">
-                  {row.retake50 === null ? '—' : (
+                  {row.retake50 === null ? '-' : (
                     <span className="inline-flex items-center gap-1.5">
                       {row.retake50.toFixed(1)}
                       <span className="rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 px-1.5 py-0.5 text-[10px] font-semibold">{row.retakes > 1 ? `R${row.retakes}` : 'R'}</span>
                     </span>
                   )}
                 </td>
-                <td className="text-center font-bold tabular-nums">{row.total === null ? '— / 100' : `${row.total.toFixed(1)} / 100`}</td>
+                <td className="text-center font-bold tabular-nums">{row.total === null ? '- / 100' : `${row.total.toFixed(1)} / 100`}</td>
                 <td className="text-center font-semibold">{row.grade}</td>
                 <td>
                   <select className="form-select !py-1 !px-2 !text-xs" value={row.status} onChange={(e) => updateStatus(row.studentPk, e.target.value)}>

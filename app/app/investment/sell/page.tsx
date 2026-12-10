@@ -260,7 +260,7 @@ export default function SellUnitsPage() {
 
         <Button onClick={() => { setError(null); setSuccess(null); setShowPayment(true) }} disabled={submitting || effectiveUnits <= 0} variant="destructive" className="w-full">
           <ArrowDownCircle className="w-4 h-4 mr-1.5" />
-          Sell {effectiveUnits.toFixed(4)} Units — Receive {fund.currency} {(preview?.net || 0).toLocaleString()}
+          Sell {effectiveUnits.toFixed(4)} Units, Receive {fund.currency} {(preview?.net || 0).toLocaleString()}
         </Button>
       </Card>
 

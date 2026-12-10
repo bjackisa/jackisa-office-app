@@ -3,7 +3,7 @@
  *
  * Signs every request with the shared office secret so lic.jackisa.com knows
  * the call is genuinely from office.jackisa.com. Never import this into a
- * client component — the secret must stay on the server.
+ * client component, the secret must stay on the server.
  */
 
 import crypto from 'crypto'
@@ -384,7 +384,7 @@ export const lic = {
   /**
    * The one rail every office module notifies through. The hub renders the
    * optional document to a PDF, stores it, and attaches it to both the email
-   * and the WhatsApp message — never as a link. De-duplicated by `dedupe_key`.
+   * and the WhatsApp message, never as a link. De-duplicated by `dedupe_key`.
    */
   notify(params: {
     tenant_id: string
@@ -402,9 +402,13 @@ export const lic = {
     subject_id?: string
     document?: {
       kind?: string
+      eyebrow?: string
       title?: string
       subtitle?: string
       filename?: string
+      status?: string
+      status_tone?: string
+      parties?: Array<{ label: string; lines: string[] }>
       meta?: Array<[string, string]>
       tables?: Array<{ title?: string; columns: Array<{ label: string; align?: string }>; rows: Array<Array<any>> }>
       totals?: Array<{ label: string; value: string; strong?: boolean }>

@@ -7,8 +7,8 @@ import { loadTaxpayer } from '@/lib/ura/collect'
 export const dynamic = 'force-dynamic'
 
 /**
- * GET   /api/ura/taxpayer?companyId=  — the identity a return is filed under
- * PATCH /api/ura/taxpayer             — update name / TIN / email / phone
+ * GET   /api/ura/taxpayer?companyId= , the identity a return is filed under
+ * PATCH /api/ura/taxpayer            , update name / TIN / email / phone
  *
  * A return cannot be filed without a TIN, and the company record is the one
  * place it lives. Editing it here saves the user a trip to settings.

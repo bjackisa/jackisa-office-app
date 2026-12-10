@@ -4,7 +4,7 @@ import { adminClient, adminAvailable, verifyLicSignature } from '@/lib/lic/peer'
 export const dynamic = 'force-dynamic'
 
 /**
- * POST /api/lic/fund-daily — called BY lic.jackisa.com (signed) on a daily cron.
+ * POST /api/lic/fund-daily, called BY lic.jackisa.com (signed) on a daily cron.
  *
  * Runs the unit-trust daily automation (`run_daily_fund_automation`): accrue
  * liability interest, compound, recompute NAV, generate member signals, write

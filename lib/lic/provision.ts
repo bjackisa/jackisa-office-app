@@ -13,13 +13,13 @@ export interface ProvisionCaller {
  *
  * The hub enforces a foreign key from `trials`/`licenses`/`subscriptions` to
  * `tenants`, but the office app otherwise never tells the hub about a new
- * company — so the first time a fresh workspace tried to start a trial the
+ * company, so the first time a fresh workspace tried to start a trial the
  * insert failed the constraint and the hub returned a 500. Provisioning closes
  * that gap: the company, its owner user and the owner membership are pushed to
  * the hub (which upserts, so it is idempotent) and the tenant id is remembered
  * on the company row so later calls take the fast path.
  *
- * The tenant id is deliberately the office company id — every licence call the
+ * The tenant id is deliberately the office company id, every licence call the
  * app makes already passes the company id as `tenant_id`, so they must match.
  */
 export async function ensureLicTenant(companyId: string, caller: ProvisionCaller): Promise<void> {
@@ -33,7 +33,7 @@ export async function ensureLicTenant(companyId: string, caller: ProvisionCaller
       .eq('id', companyId)
       .maybeSingle()
 
-    // Already provisioned on a previous call — nothing to do.
+    // Already provisioned on a previous call, nothing to do.
     if ((company as any)?.lic_tenant_id) return
 
     const { data: user } = await db

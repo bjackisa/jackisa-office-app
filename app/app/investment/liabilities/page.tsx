@@ -203,7 +203,7 @@ export default function LiabilitiesPage() {
                 liabilities.map((l: any) => (
                   <tr key={l.id} className="group">
                     <td className="font-medium text-foreground">{l.liability_name}</td>
-                    <td className="text-muted-foreground text-xs">{l.lender || '—'}</td>
+                    <td className="text-muted-foreground text-xs">{l.lender || '-'}</td>
                     <td className="text-right font-mono tabular-nums">{Number(l.principal || 0).toLocaleString()}</td>
                     <td className="text-right font-mono tabular-nums font-bold text-red-600">{Number(l.outstanding_balance || 0).toLocaleString()}</td>
                     <td className="text-right font-mono tabular-nums text-amber-600">{Number(l.accrued_interest || 0).toLocaleString()}</td>
@@ -242,7 +242,7 @@ export default function LiabilitiesPage() {
               <tbody>
                 {repayments.map((r: any) => (
                   <tr key={r.id} className="group">
-                    <td className="font-medium text-foreground text-xs">{r.fund_liabilities?.liability_name || '—'}</td>
+                    <td className="font-medium text-foreground text-xs">{r.fund_liabilities?.liability_name || '-'}</td>
                     <td className="text-xs text-muted-foreground">{r.repayment_date}</td>
                     <td className="text-right font-mono tabular-nums font-bold">{Number(r.total_amount || 0).toLocaleString()}</td>
                     <td className="text-right font-mono tabular-nums text-amber-600 text-xs">{Number(r.interest_portion || 0).toLocaleString()}</td>

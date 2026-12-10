@@ -104,10 +104,10 @@ export default function SchedulesPage() {
               ) : filtered.map((s: any) => (
                 <tr key={s.id} className="group">
                   <td className="font-medium text-foreground">{s.education_modules?.module_code}</td>
-                  <td className="text-muted-foreground">{s.company_employees?.users?.full_name || '—'}</td>
+                  <td className="text-muted-foreground">{s.company_employees?.users?.full_name || '-'}</td>
                   <td><span className="badge badge-info">{s.day_name}</span></td>
                   <td className="text-xs text-muted-foreground whitespace-nowrap">{s.start_time} - {s.end_time}</td>
-                  <td className="text-muted-foreground">{s.room_location || '—'}</td>
+                  <td className="text-muted-foreground">{s.room_location || '-'}</td>
                   <td className="text-right">
                     <button className="p-1.5 rounded-lg text-muted-foreground/40 hover:text-red-500 hover:bg-red-50 transition-all" onClick={async () => { await supabase.from('lecture_schedules').delete().eq('id', s.id); await loadData() }}>
                       <Trash2 className="w-4 h-4" />

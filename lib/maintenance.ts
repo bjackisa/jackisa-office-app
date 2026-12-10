@@ -2,7 +2,7 @@
  * Maintenance mode.
  *
  * When `MAINTENANCE_MODE=on`, every request is served the retired-app page
- * (`public/maintenance.html`) — no exceptions, no skip buttons. The only way
+ * (`public/maintenance.html`), no exceptions, no skip buttons. The only way
  * through is for a platform super-admin to prove their identity and exchange it
  * for a signed, short-lived bypass cookie; everyone else (visitors and ordinary
  * signed-in users alike) is held at the closed page.

@@ -21,7 +21,7 @@ type Company = {
 
 /**
  * Find a company to join without an invite link. Search the workspace
- * directory and request admission — a company admin approves from
+ * directory and request admission, a company admin approves from
  * Settings → Team. A person may belong to more than one company.
  */
 export default function FindCompanyPage() {

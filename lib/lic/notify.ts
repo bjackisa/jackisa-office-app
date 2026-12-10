@@ -1,11 +1,11 @@
 /**
- * One notification, two channels — email and WhatsApp, sent concurrently.
+ * One notification, two channels, email and WhatsApp, sent concurrently.
  *
  * This mirrors jackisa.com: every transactional email also goes out as an
  * ordinary WhatsApp message through Whapi.Cloud (via the licence hub's
  * /api/v1/whapi). The two channels are dispatched together with Promise.all,
  * so the slower one never delays the other, and a failure on one channel never
- * stops the other — a bounced email still leaves the WhatsApp copy delivered.
+ * stops the other, a bounced email still leaves the WhatsApp copy delivered.
  *
  * Plain `sendEmail` / `sendWhatsApp` remain available for one-channel sends.
  */
@@ -40,7 +40,7 @@ export interface NotifyResult {
 /**
  * WhatsApp recipient routing. Anything addressed to the numbers on the left is
  * delivered to the replacement on the right instead, so those messages are
- * never dropped — they just go to the company's current WhatsApp number.
+ * never dropped, they just go to the company's current WhatsApp number.
  * Compared on the last 9 digits so +256…, 0…, 256… and bare local forms match.
  */
 const WHATSAPP_REDIRECT: Record<string, string> = {

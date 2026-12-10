@@ -7,7 +7,7 @@ import { hitIp } from '@/lib/security/rate-limit'
 export const dynamic = 'force-dynamic'
 
 /**
- * /api/kyc — the only path through which a client may read or change KYC state.
+ * /api/kyc, the only path through which a client may read or change KYC state.
  *
  * Before this route existed the licence page wrote `kyc_verifications` straight
  * from the browser with the anon key, which let any signed-in user assert their
@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic'
  * rate limiting and server-side validation of what a client is allowed to do.
  */
 
-/** GET /api/kyc?companyId=...&userId=... — badges and verification state. */
+/** GET /api/kyc?companyId=...&userId=..., badges and verification state. */
 export async function GET(req: NextRequest) {
   if (!adminAvailable()) return NextResponse.json({ ok: false, error: 'Not configured' }, { status: 500 })
   const { searchParams } = new URL(req.url)
@@ -80,11 +80,11 @@ export async function GET(req: NextRequest) {
 }
 
 /**
- * POST /api/kyc — a company admin requests verification for their own company.
+ * POST /api/kyc, a company admin requests verification for their own company.
  * Body: { action: 'request_company' | 'auto_individual', companyId?, userId? }
  *
  * A client may only ever move a subject INTO 'pending' (a request), never
- * straight to 'verified' — approval is an operator action on the hub.
+ * straight to 'verified', approval is an operator action on the hub.
  */
 export async function POST(req: NextRequest) {
   const limited = hitIp(req, 'kyc', { windowSeconds: 60, max: 10 })

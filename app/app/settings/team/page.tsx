@@ -366,10 +366,10 @@ export default function TeamManagementPage() {
                       <td>
                         <div className="flex items-center gap-1.5">
                           <Shield className="w-3 h-3 text-muted-foreground/40" />
-                          <span className="text-muted-foreground">{inv.company_roles?.name || '—'}</span>
+                          <span className="text-muted-foreground">{inv.company_roles?.name || '-'}</span>
                         </div>
                       </td>
-                      <td className="text-muted-foreground">{inv.department || '—'}</td>
+                      <td className="text-muted-foreground">{inv.department || '-'}</td>
                       <td>
                         <span className={`badge ${
                           inv.status === 'accepted' ? 'badge-success' :

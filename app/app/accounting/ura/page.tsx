@@ -25,8 +25,8 @@ const ADJUSTMENT_KINDS: { value: string; label: string; hint: string }[] = [
   { value: 'deduction', label: 'Deduction', hint: 'Capital allowance, loss brought forward, etc.' },
   { value: 'income', label: 'Other income', hint: 'Income not captured by an invoice' },
   { value: 'expense', label: 'Other expense', hint: 'Expense not captured by an expense record' },
-  { value: 'asset', label: 'Asset', hint: 'Statement of assets — cash, stock, equipment' },
-  { value: 'liability', label: 'Liability', hint: 'Statement of liabilities — loans, payables' },
+  { value: 'asset', label: 'Asset', hint: 'Statement of assets, cash, stock, equipment' },
+  { value: 'liability', label: 'Liability', hint: 'Statement of liabilities, loans, payables' },
 ]
 
 export default function UraFilingPage() {
@@ -161,7 +161,7 @@ export default function UraFilingPage() {
           ch.email?.ok ? 'emailed' : null,
           ch.whatsapp?.ok ? 'sent on WhatsApp' : null,
         ].filter(Boolean)
-        setNotice(parts.length ? `Return ${parts.join(' and ')} to the company.` : 'Delivery was attempted but both channels failed — check the company email and phone.')
+        setNotice(parts.length ? `Return ${parts.join(' and ')} to the company.` : 'Delivery was attempted but both channels failed, check the company email and phone.')
         loadFilings()
       } else {
         setError(res.error || 'Could not send the return')
@@ -210,7 +210,7 @@ export default function UraFilingPage() {
         <div>
           <h1 className="text-2xl font-bold text-foreground tracking-tight">URA e-Filing</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Prepare, validate and deliver URA income tax and PAYE returns — filled into the official
+            Prepare, validate and deliver URA income tax and PAYE returns, filled into the official
             workbook layout, ready to upload at ura.go.ug.
           </p>
         </div>
@@ -264,7 +264,7 @@ export default function UraFilingPage() {
         </div>
       )}
 
-      {/* Taxpayer identity — a return is rejected without a TIN */}
+      {/* Taxpayer identity, a return is rejected without a TIN */}
       {taxpayer && !taxpayer.tin && (
         <Card className="p-5 border-amber-500/30 bg-amber-500/[0.04]">
           <div className="flex items-start gap-3">
@@ -273,7 +273,7 @@ export default function UraFilingPage() {
               <div>
                 <h2 className="text-sm font-semibold text-foreground">Add your TIN to file</h2>
                 <p className="text-sm text-muted-foreground mt-0.5">
-                  URA rejects any return without a Tax Identification Number. Enter it once — it is saved
+                  URA rejects any return without a Tax Identification Number. Enter it once, it is saved
                   on your company and used on every return.
                 </p>
               </div>
@@ -351,7 +351,7 @@ export default function UraFilingPage() {
         </Card>
       )}
 
-      {/* Add rows — available for both return types so the user can add anything */}
+      {/* Add rows, available for both return types so the user can add anything */}
       <Card className="p-5">
         <div className="flex items-center gap-2 mb-4">
           <Plus className="w-4 h-4 text-muted-foreground" />
@@ -465,8 +465,8 @@ export default function UraFilingPage() {
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Info className="w-4 h-4" />
             {computation.presumptive
-              ? 'Chargeable income is within the presumptive band — the 1% small-business rate applies.'
-              : 'Chargeable income exceeds the presumptive threshold — the standard 30% corporate rate applies.'}
+              ? 'Chargeable income is within the presumptive band, the 1% small-business rate applies.'
+              : 'Chargeable income exceeds the presumptive threshold, the standard 30% corporate rate applies.'}
           </div>
           <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
             <div className="flex justify-between"><span className="text-muted-foreground">Output VAT</span><span className="font-semibold">{fmt(preview.incomeTax.vat.outputVat)}</span></div>

@@ -16,10 +16,10 @@ export const dynamic = 'force-dynamic'
  * result into Supabase so the UI can render state without a round-trip.
  *
  * Authorisation:
- *   * validate / status / change-quote — any member of the company (the app
+ *   * validate / status / change-quote, any member of the company (the app
  *     heartbeat calls these on behalf of the whole workspace).
- *   * trial — any member; the hub still enforces one-trial-per-device/IP.
- *   * issue / renew / change — a company admin, and only for a licence that is
+ *   * trial, any member; the hub still enforces one-trial-per-device/IP.
+ *   * issue / renew / change, a company admin, and only for a licence that is
  *     already paid for. A caller can never mint a free active licence: `issue`
  *     requires an existing trial or paid state on the hub, and `change` only
  *     mirrors a plan the hub already considers paid.

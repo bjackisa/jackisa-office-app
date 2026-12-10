@@ -133,8 +133,8 @@ export default function CommissionsPage() {
                 </td></tr>
               ) : filtered.map((c: any) => (
                 <tr key={c.id} className="group">
-                  <td className="font-medium text-foreground">{c.company_employees?.users?.full_name || '—'}</td>
-                  <td className="font-mono text-xs text-muted-foreground">{c.sales_orders?.order_number || '—'}</td>
+                  <td className="font-medium text-foreground">{c.company_employees?.users?.full_name || '-'}</td>
+                  <td className="font-mono text-xs text-muted-foreground">{c.sales_orders?.order_number || '-'}</td>
                   <td className="text-right font-mono text-sm">{Number(c.commission_rate || 0).toFixed(2)}%</td>
                   <td className="text-right font-mono font-bold tabular-nums text-foreground">{Number(c.commission_amount || 0).toLocaleString()}</td>
                   <td>
@@ -176,7 +176,7 @@ export default function CommissionsPage() {
           moduleReferenceId={payCommission.id}
           moduleReferenceType="sales_commissions"
           amount={Number(payCommission.commission_amount || 0)}
-          title={`Pay Commission — ${payCommission.company_employees?.users?.full_name || 'Employee'}`}
+          title={`Pay Commission, ${payCommission.company_employees?.users?.full_name || 'Employee'}`}
           description={`Commission on order ${payCommission.sales_orders?.order_number || ''}`}
           metadata={{ employee: payCommission.company_employees?.users?.full_name, order: payCommission.sales_orders?.order_number }}
         />

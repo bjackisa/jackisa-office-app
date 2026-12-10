@@ -1,11 +1,11 @@
 /**
- * Jackisa Office — Investment Engine
+ * Jackisa Office, Investment Engine
  * Client-side calculation helpers for NAV, fees, projections, and signals.
  * All monetary math uses standard JS numbers (sufficient for display-level precision).
  */
 
 // ============================================================================
-// Fee Waterfall — Three-Tier Deduction
+// Fee Waterfall, Three-Tier Deduction
 // ============================================================================
 
 export interface FeeWaterfallResult {

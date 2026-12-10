@@ -343,10 +343,10 @@ export default function PayrollPage() {
                         <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-[10px] font-bold text-white">
                           {(emp.users?.full_name || '?')[0].toUpperCase()}
                         </div>
-                        <span className="text-sm font-medium text-foreground">{emp.users?.full_name || '—'}</span>
+                        <span className="text-sm font-medium text-foreground">{emp.users?.full_name || '-'}</span>
                       </div>
                     </td>
-                    <td className="text-muted-foreground">{emp.company_roles?.name || '—'}</td>
+                    <td className="text-muted-foreground">{emp.company_roles?.name || '-'}</td>
                     <td className="px-5 py-3 text-sm text-foreground text-right font-mono font-medium">{formatUGX(emp.gross)}</td>
                     <td className="px-5 py-3 text-sm text-amber-600 text-right font-mono">-{formatUGX(emp.nssf)}</td>
                     <td className="px-5 py-3 text-sm text-red-500 text-right font-mono">-{formatUGX(emp.paye)}</td>
@@ -387,7 +387,7 @@ export default function PayrollPage() {
             {PAYE_BANDS.map((band, i) => (
               <div key={i} className="flex items-center justify-between py-1.5 border-b border-border/20 last:border-0">
                 <span className="text-xs text-muted-foreground">
-                  {formatUGX(band.lower)} — {band.upper === Infinity ? '∞' : formatUGX(band.upper)}
+                  {formatUGX(band.lower)}, {band.upper === Infinity ? '∞' : formatUGX(band.upper)}
                 </span>
                 <span className={`text-xs font-bold px-2 py-0.5 rounded ${
                   band.rate === 0 ? 'bg-emerald-50 text-emerald-600' :
@@ -436,7 +436,7 @@ export default function PayrollPage() {
           moduleReferenceType="company_employees"
           amount={payEmployee.net}
           recipientPhone={payEmployee.users?.phone || undefined}
-          title={`Pay Salary — ${payEmployee.users?.full_name || 'Employee'}`}
+          title={`Pay Salary, ${payEmployee.users?.full_name || 'Employee'}`}
           description={`Net salary for ${new Date().toLocaleString('default', { month: 'long', year: 'numeric' })}`}
           metadata={{ employee: payEmployee.users?.full_name, gross: payEmployee.gross, nssf: payEmployee.nssf, paye: payEmployee.paye, net: payEmployee.net }}
         />

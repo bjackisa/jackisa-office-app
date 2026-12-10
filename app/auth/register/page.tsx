@@ -71,7 +71,7 @@ function RegisterInner() {
     }
 
     // Coming back from "Continue with Jackisa" on a page that already captured
-    // the company details (e.g. an invite link) — skip the company step.
+    // the company details (e.g. an invite link), skip the company step.
     try {
       const raw = localStorage.getItem('pendingRegistration')
       if (raw) {
@@ -248,7 +248,7 @@ function RegisterInner() {
                   <span className="text-muted-foreground">Selected plan: </span>
                   <span className="font-semibold text-foreground capitalize">{packageTier}</span>
                   <span className="text-muted-foreground"> · {intervalMonths} month{intervalMonths === 1 ? '' : 's'}</span>
-                  <span className="text-muted-foreground/60"> — change it on the next step</span>
+                  <span className="text-muted-foreground/60">, change it on the next step</span>
                 </div>
               )}
 
@@ -307,7 +307,7 @@ function RegisterInner() {
                   <option value="individual">Just me (individual)</option>
                 </select>
                 <p className="text-xs text-muted-foreground/60 mt-1.5">
-                  This decides which modules your workspace starts with — you can change it later.
+                  This decides which modules your workspace starts with, you can change it later.
                 </p>
               </div>
 

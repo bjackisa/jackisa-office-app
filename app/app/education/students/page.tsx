@@ -66,7 +66,7 @@ export default function StudentsPage() {
     ])
 
     // Enrollments have no company_id, so scope them through this company's
-    // students. Never fall back to an unscoped select — that would leak every
+    // students. Never fall back to an unscoped select, that would leak every
     // tenant's rows to the client.
     const studentIds = (sRes.data || []).map((s: any) => s.id)
     const eRes = studentIds.length
@@ -175,7 +175,7 @@ export default function StudentsPage() {
     // Ecosystem: log student enrollment event
     if (created?.id) {
       await logEcosystemEvent({ companyId, eventType: 'student_enrolled', sourceTable: 'students', sourceId: created.id, payload: { full_name: form.full_name, modules: form.module_ids.length } })
-      setEcosystemMsg(`${form.full_name} enrolled successfully. Ecosystem event logged — tuition invoice can be auto-generated.`)
+      setEcosystemMsg(`${form.full_name} enrolled successfully. Ecosystem event logged, tuition invoice can be auto-generated.`)
       setTimeout(() => setEcosystemMsg(null), 5000)
     }
 
@@ -346,7 +346,7 @@ export default function StudentsPage() {
         requiresApproval: linkForm.requiresApproval,
       })
       if (!json.ok) throw new Error(json.error || 'Could not create the link')
-      setEcosystemMsg('Student invite link created — copy it and share with your students.')
+      setEcosystemMsg('Student invite link created, copy it and share with your students.')
       setLinkForm({ label: '', programme: '', maxUses: '', requiresApproval: true })
       await loadData()
     } catch (e: any) {
@@ -518,7 +518,7 @@ export default function StudentsPage() {
           <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center"><GraduationCap className="w-4 h-4 text-primary" /></div>
           <div>
             <h3 className="text-sm font-semibold text-foreground">Enrol students by link or request</h3>
-            <p className="text-[11px] text-muted-foreground/60">Share one link — students self-register and, if you require approval, you admit them here.</p>
+            <p className="text-[11px] text-muted-foreground/60">Share one link, students self-register and, if you require approval, you admit them here.</p>
           </div>
         </div>
 
@@ -630,7 +630,7 @@ export default function StudentsPage() {
                       )}
                     </div>
                   ) : (
-                    <span className="badge badge-warning" title="No email or WhatsApp number — a transcript cannot be delivered until one is added">No contact</span>
+                    <span className="badge badge-warning" title="No email or WhatsApp number, a transcript cannot be delivered until one is added">No contact</span>
                   )}
                 </td>
                 <td>{new Date(student.created_at).toLocaleString()}</td>

@@ -359,7 +359,7 @@ export default function FundDashboardPage() {
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-medium text-foreground capitalize">{tx.tx_type.replace('_', ' ')}</p>
                     <p className="text-[10px] text-muted-foreground/50 truncate">
-                      {tx.description || tx.fund_member_positions?.company_employees?.users?.full_name || '—'}
+                      {tx.description || tx.fund_member_positions?.company_employees?.users?.full_name || '-'}
                     </p>
                   </div>
                   <div className="text-right">

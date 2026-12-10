@@ -1,5 +1,5 @@
 /**
- * Jackisa Office — Cross-Module Ecosystem Logger
+ * Jackisa Office, Cross-Module Ecosystem Logger
  * Logs ecosystem events and triggers fund-side effects from any module.
  */
 

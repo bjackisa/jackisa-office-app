@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
   const waSent = waResults.filter((w) => w?.status === 'sent')
   const waUndeliverable = waResults.filter((w) => w?.status === 'undeliverable')
   // A number over the WhatsApp conversation limit is relayed to the school's own
-  // (already-open) chat — that still reaches a human, so count it as delivered.
+  // (already-open) chat, that still reaches a human, so count it as delivered.
   const waRelayed = waResults.filter((w) => w?.fallback?.status === 'sent')
   const emailSent = emailResults.some((e) => e?.status === 'sent')
   // A send counts as delivered when something actually reached someone: a sent
@@ -128,7 +128,7 @@ export async function POST(req: NextRequest) {
       kind: kind === 'transcript' ? 'transcript' : 'marks_notification',
       channel: recipients.phones.length && recipients.emails.length ? 'both' : recipients.phones.length ? 'whatsapp' : 'email',
       recipient: recipients.phones.concat(recipients.emails).join(', '),
-      subject: kind === 'transcript' ? `Report card — ${student.full_name}` : `Assessment result — ${student.full_name}`,
+      subject: kind === 'transcript' ? `Report card, ${student.full_name}` : `Assessment result, ${student.full_name}`,
       document_ref: doc?.id || null,
       storage_path: doc?.path || null,
       status: ok ? 'sent' : 'failed',
@@ -149,7 +149,7 @@ export async function POST(req: NextRequest) {
   })
 }
 
-/** GET /api/education/notify?companyId=...&studentId=... — recent deliveries. */
+/** GET /api/education/notify?companyId=...&studentId=..., recent deliveries. */
 export async function GET(req: NextRequest) {
   if (!adminAvailable()) return NextResponse.json({ ok: false, error: 'Not configured' }, { status: 500 })
   const { searchParams } = new URL(req.url)

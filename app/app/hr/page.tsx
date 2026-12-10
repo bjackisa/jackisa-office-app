@@ -15,10 +15,10 @@ export default function HRDashboard() {
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6 stagger-children">
         {[
-          { label: 'Employees', value: '—', icon: Users, gradient: 'from-blue-500 to-blue-600' },
-          { label: 'Attendance', value: '—', icon: Clock, gradient: 'from-emerald-500 to-green-600' },
-          { label: 'Payroll', value: '—', icon: DollarSign, gradient: 'from-violet-500 to-purple-600' },
-          { label: 'Performance', value: '—', icon: Award, gradient: 'from-amber-500 to-orange-500' },
+          { label: 'Employees', value: '-', icon: Users, gradient: 'from-blue-500 to-blue-600' },
+          { label: 'Attendance', value: '-', icon: Clock, gradient: 'from-emerald-500 to-green-600' },
+          { label: 'Payroll', value: '-', icon: DollarSign, gradient: 'from-violet-500 to-purple-600' },
+          { label: 'Performance', value: '-', icon: Award, gradient: 'from-amber-500 to-orange-500' },
         ].map((stat) => (
           <Card key={stat.label} className="stat-card p-4">
             <div className="flex items-center gap-3">

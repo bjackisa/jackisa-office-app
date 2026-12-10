@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 
 /**
  * POST /api/students/link
- * A student joins an institution as a student — via an invite link or a
+ * A student joins an institution as a student, via an invite link or a
  * request that an institution admin approves.
  *
  * Actions:

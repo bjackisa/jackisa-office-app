@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic'
  * POST /api/lic/payments
  * Body: { action: 'initiate' | 'status' | 'history' | 'fee', ... }
  *
- * The office app never talks to JPesa directly — every charge is brokered by
+ * The office app never talks to JPesa directly, every charge is brokered by
  * lic.jackisa.com (/api/v1/jpesa-payments), which owns the provider handshake.
  * Results are mirrored into the office payments table for the local ledger.
  */
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
 
       case 'status': {
         // Polling a payment requires a signed-in member, and the payment must
-        // belong to the company they are a member of — otherwise anyone could
+        // belong to the company they are a member of, otherwise anyone could
         // flip an arbitrary payment to paid.
         const caller = await getCaller(req)
         if (!caller) return NextResponse.json({ ok: false, error: 'Not signed in' }, { status: 401 })

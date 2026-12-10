@@ -149,11 +149,11 @@ function audienceLabel(c: Coupon): string {
     case 'all': return 'Any account'
     case 'list': return `${(c.audience_tenants || []).length} specific account(s)`
     case 'new': return `New accounts (≤${v.max_days ?? 30} days)`
-    case 'legacy': return `Legacy accounts (before ${v.before ?? '—'})`
-    case 'country': return `Countries: ${(v.countries || []).join(', ') || '—'}`
-    case 'industry': return `Industries: ${(v.industries || []).join(', ') || '—'}`
-    case 'kind': return `Kinds: ${(v.kinds || []).join(', ') || '—'}`
-    case 'tier': return `Tiers: ${(v.tiers || []).join(', ') || '—'}`
+    case 'legacy': return `Legacy accounts (before ${v.before ?? '-'})`
+    case 'country': return `Countries: ${(v.countries || []).join(', ') || '-'}`
+    case 'industry': return `Industries: ${(v.industries || []).join(', ') || '-'}`
+    case 'kind': return `Kinds: ${(v.kinds || []).join(', ') || '-'}`
+    case 'tier': return `Tiers: ${(v.tiers || []).join(', ') || '-'}`
     default: return c.audience_type
   }
 }
@@ -165,7 +165,7 @@ function durationLabel(c: Coupon): string {
 }
 
 /**
- * Coupon console. Super-admin only — create account-targeted coupons (a code,
+ * Coupon console. Super-admin only, create account-targeted coupons (a code,
  * an auto-apply campaign, or a full waiver) and see every redemption.
  */
 export default function CouponsPage() {
@@ -425,7 +425,7 @@ export default function CouponsPage() {
             <Ticket className="w-6 h-6 text-primary" /> Coupons
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Discounts and waivers for specific accounts or groups — {liveCount} live.
+            Discounts and waivers for specific accounts or groups, {liveCount} live.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -501,7 +501,7 @@ export default function CouponsPage() {
           <div className="grid md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1.5">Name *</label>
-              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Uganda launch — 50% off" />
+              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Uganda launch, 50% off" />
             </div>
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1.5">Code (optional)</label>
@@ -538,7 +538,7 @@ export default function CouponsPage() {
                 </div>
               )}
               {form.benefit_type === 'waiver' && (
-                <p className="text-xs text-muted-foreground pb-2">The account pays nothing — the licence is granted in full.</p>
+                <p className="text-xs text-muted-foreground pb-2">The account pays nothing, the licence is granted in full.</p>
               )}
             </div>
 
@@ -720,7 +720,7 @@ export default function CouponsPage() {
                 </>
               )}
 
-              <p className="text-[11px] text-muted-foreground mt-3 mb-1.5">Billing period (optional — blank = any)</p>
+              <p className="text-[11px] text-muted-foreground mt-3 mb-1.5">Billing period (optional, blank = any)</p>
               <div className="flex flex-wrap gap-1.5">
                 {INTERVALS.map((m) => {
                   const on = form.applies_intervals.includes(m)

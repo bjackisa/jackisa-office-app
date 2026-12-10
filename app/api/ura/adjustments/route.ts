@@ -9,9 +9,9 @@ const KINDS = ['income', 'expense', 'asset', 'liability', 'addition', 'deduction
 const RETURN_TYPES = ['income_tax', 'paye']
 
 /**
- * POST /api/ura/adjustments   — add an adjustment (invoice, asset, liability, …)
- * GET  /api/ura/adjustments?companyId=&returnType=   — list them
- * DELETE /api/ura/adjustments?id=&companyId=          — remove one
+ * POST /api/ura/adjustments  , add an adjustment (invoice, asset, liability, …)
+ * GET  /api/ura/adjustments?companyId=&returnType=  , list them
+ * DELETE /api/ura/adjustments?id=&companyId=         , remove one
  *
  * Adjustments are the free-form rows a user adds to strengthen a return. They
  * are company-scoped and gated by the same feature check as the rest of the

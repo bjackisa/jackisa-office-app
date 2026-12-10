@@ -7,7 +7,7 @@ import { Loader2, ShieldCheck } from 'lucide-react'
 const JACKISA_LOGO = 'https://jackisa.com/themes/playtag/img/icon.png'
 
 /**
- * "Continue with Jackisa" — hands off to jackisa.com to authenticate, then
+ * "Continue with Jackisa", hands off to jackisa.com to authenticate, then
  * exchanges the returned session for a real Jackisa Office session.
  *
  * The handshake:
@@ -66,7 +66,7 @@ export function ContinueWithJackisa({
       {!compact && (
         <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground/60">
           <ShieldCheck className="w-3 h-3" />
-          One account across Jackisa — your profile and photo come with you
+          One account across Jackisa, your profile and photo come with you
         </p>
       )}
     </div>

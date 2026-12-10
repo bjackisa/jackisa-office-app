@@ -27,7 +27,7 @@ type Plan = {
 
 const INTERVALS = [1, 3, 6, 12, 24, 36]
 
-/** What each tier unlocks — mirrors lib/lic/features.ts minTier mapping. */
+/** What each tier unlocks, mirrors lib/lic/features.ts minTier mapping. */
 const TIER_BENEFITS: Record<string, string[]> = {
   basic: [
     'Accounting, invoicing & expenses',
@@ -230,7 +230,7 @@ export default function BillingPage() {
       if (json.ok && json.data?.price) {
         setCoupon({ ...json.data.coupon, ...json.data.price })
         setAppliedCode(couponCode.trim())
-        setCouponMsg({ kind: 'ok', text: `Coupon applied — you save ${Number(json.data.price.discount).toLocaleString()} ${json.data.price.currency}.` })
+        setCouponMsg({ kind: 'ok', text: `Coupon applied, you save ${Number(json.data.price.discount).toLocaleString()} ${json.data.price.currency}.` })
       } else {
         setCoupon(null)
         setAppliedCode(null)
@@ -288,7 +288,7 @@ export default function BillingPage() {
         setMessage({ kind: 'error', text: 'A free trial has already been used from this device or network. Please choose a plan to continue.' })
         await license.refresh()
       } else if (json.ok) {
-        setMessage({ kind: 'ok', text: `Trial started — ${json.days} days. We will remind you 2 days before it ends.` })
+        setMessage({ kind: 'ok', text: `Trial started, ${json.days} days. We will remind you 2 days before it ends.` })
         await license.refresh()
       } else {
         setMessage({ kind: 'error', text: json.error || 'Could not start a trial' })
@@ -302,7 +302,7 @@ export default function BillingPage() {
     if (!companyId || !selectedPlan) return
     const due = payableAmount
     const isChange = Boolean(quote?.current)
-    // A coupon can cover the whole charge — no mobile-money step is needed.
+    // A coupon can cover the whole charge, no mobile-money step is needed.
     const coveredByCoupon = Boolean(coupon) && due <= 0 && baseAmount > 0
     // A change fully covered by credit needs no mobile-money step either.
     const coveredByCredit = isChange && due <= 0 && !coveredByCoupon
@@ -349,7 +349,7 @@ export default function BillingPage() {
       const json = await res.json()
       if (json.ok) {
         if (json.data?.waived || json.data?.status === 'paid') {
-          setMessage({ kind: 'ok', text: 'Your coupon covers this plan in full — the licence is active.' })
+          setMessage({ kind: 'ok', text: 'Your coupon covers this plan in full, the licence is active.' })
           await license.refresh()
           return
         }
@@ -403,11 +403,11 @@ export default function BillingPage() {
         </Card>
         <Card className="p-4">
           <p className="text-[11px] text-muted-foreground font-medium mb-1">Expires</p>
-          <p className="text-lg font-bold text-foreground">{license.expiresAt ? new Date(license.expiresAt).toLocaleDateString() : '—'}</p>
+          <p className="text-lg font-bold text-foreground">{license.expiresAt ? new Date(license.expiresAt).toLocaleDateString() : '-'}</p>
         </Card>
         <Card className="p-4">
           <p className="text-[11px] text-muted-foreground font-medium mb-1">Days left</p>
-          <p className="text-lg font-bold text-foreground">{license.daysRemaining ?? '—'}</p>
+          <p className="text-lg font-bold text-foreground">{license.daysRemaining ?? '-'}</p>
         </Card>
       </div>
 
@@ -416,7 +416,7 @@ export default function BillingPage() {
           <div className="flex items-start gap-3">
             <Clock className="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" />
             <div className="flex-1">
-              <p className="text-sm font-semibold text-foreground">Free trial active — {license.trial.daysLeft} day{license.trial.daysLeft === 1 ? '' : 's'} left</p>
+              <p className="text-sm font-semibold text-foreground">Free trial active, {license.trial.daysLeft} day{license.trial.daysLeft === 1 ? '' : 's'} left</p>
               <p className="text-xs text-muted-foreground mt-1">
                 Add a payment number below to continue seamlessly when the trial ends. You can cancel any time.
               </p>
@@ -453,7 +453,7 @@ export default function BillingPage() {
                 >
                   <p className="text-sm font-bold text-foreground capitalize">{t}</p>
                   <p className="text-xs text-muted-foreground mt-1">
-                    {monthly ? `${Number(monthly.price).toLocaleString()} UGX/mo` : '—'}
+                    {monthly ? `${Number(monthly.price).toLocaleString()} UGX/mo` : '-'}
                   </p>
                   <ul className="mt-3 space-y-1.5">
                     {benefits.map((b) => (
@@ -555,7 +555,7 @@ export default function BillingPage() {
               <div className="rounded-lg bg-emerald-500/[0.06] border border-emerald-500/20 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
                 <Check className="w-4 h-4" />
                 <span>
-                  {coupon.name || coupon.code} applied — {Number(coupon.discount || 0).toLocaleString()} {coupon.currency || selectedPlan?.currency} off
+                  {coupon.name || coupon.code} applied, {Number(coupon.discount || 0).toLocaleString()} {coupon.currency || selectedPlan?.currency} off
                   {coupon.duration === 'forever' ? ' on every payment' : coupon.duration === 'cycles' ? ` for ${coupon.duration_cycles} payments` : ' on this payment'}.
                 </span>
               </div>

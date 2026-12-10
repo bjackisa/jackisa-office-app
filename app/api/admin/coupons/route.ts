@@ -9,8 +9,8 @@ export const dynamic = 'force-dynamic'
  * Body: { action: 'list' | 'get' | 'create' | 'update' | 'archive' | 'redemptions', ...payload }
  *
  * Coupon console. Super-admin only. Proxies to the licence hub's
- * /api/v1/admin/coupons so an operator can mint an account-targeted coupon —
- * a percentage off, a flat amount, a full waiver, or bonus days — and scope it
+ * /api/v1/admin/coupons so an operator can mint an account-targeted coupon -
+ * a percentage off, a flat amount, a full waiver, or bonus days, and scope it
  * to a single account, a list, or a group (new, legacy, country, industry,
  * kind, tier). The hub is the authority on eligibility and pricing.
  */

@@ -3,7 +3,7 @@
  *
  * Each builder returns a branded HTML email body. The concurrent notifier
  * (lib/lic/notify.ts) flattens that same HTML into the WhatsApp copy, so the
- * email and the WhatsApp message always say the same thing — exactly how
+ * email and the WhatsApp message always say the same thing, exactly how
  * jackisa.com mirrors every email to WhatsApp through Whapi.Cloud.
  */
 
@@ -83,7 +83,7 @@ export function joinDecisionEmail(p: JoinDecisionEmailParams): { subject: string
   const note = p.note ? `<p style="margin:0 0 10px;color:#475569;font-size:14px">${escapeHtml(p.note)}</p>` : ''
   return {
     subject: p.approved
-      ? `You're in — welcome to ${p.companyName}`
+      ? `You're in, welcome to ${p.companyName}`
       : `Your request to join ${p.companyName}`,
     html: shell(
       p.approved ? `Welcome to ${escapeHtml(p.companyName)}` : `Request not approved`,
@@ -135,7 +135,7 @@ export function paymentReceiptEmail(p: PaymentReceiptEmailParams): { subject: st
   ].join('')
 
   return {
-    subject: `Payment received — ${p.currency} ${p.amount.toLocaleString()}`,
+    subject: `Payment received, ${p.currency} ${p.amount.toLocaleString()}`,
     html: shell(
       'Payment received',
       `<p style="margin:0 0 10px;color:#475569;font-size:14px">We received your payment for <strong>${escapeHtml(p.companyName)}</strong>.</p>

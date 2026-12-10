@@ -47,7 +47,7 @@ export default function AccountingDashboard() {
         const totalExpenses = expensesRows.reduce((s, e) => s + Number(e.amount || 0), 0)
         const profit = revenue - totalExpenses
 
-        const outstanding = invoices.filter((i) => ['sent', 'overdue', 'partially_paid'].includes(i.status))
+        const outstanding = invoices.filter((i) => ['approved', 'overdue', 'partially_paid'].includes(i.status))
         const outstandingAmount = outstanding.reduce(
           (s, i) => s + Math.max(Number(i.total_amount || 0) - Number(i.paid_amount || 0), 0),
           0
@@ -105,19 +105,17 @@ export default function AccountingDashboard() {
           <h2 className="text-sm font-semibold text-foreground mb-4">Quick Actions</h2>
           <div className="space-y-2">
             {[
-              { href: '/app/accounting/invoices', label: 'Create Invoice', icon: FileText, desc: 'Generate a new invoice' },
-              { href: '/app/accounting/expenses', label: 'Record Expense', icon: DollarSign, desc: 'Log a business expense' },
-              { href: '/app/accounting/credit-notes', label: 'Credit Notes', icon: FileText, desc: 'View and manage credits' },
-              { href: '/app/accounting/vat', label: 'VAT Calculator', icon: TrendingUp, desc: 'Calculate and track VAT' },
+              { href: '/app/accounting/invoices', label: 'Invoices', icon: FileText },
+              { href: '/app/accounting/expenses', label: 'Expenses', icon: DollarSign },
+              { href: '/app/accounting/credit-notes', label: 'Credit notes', icon: FileText },
+              { href: '/app/accounting/debit-notes', label: 'Debit notes', icon: FileText },
+              { href: '/app/accounting/vat', label: 'VAT', icon: TrendingUp },
             ].map((action) => (
               <Link key={action.href} href={action.href} className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-muted/50 transition-all group">
                 <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0 group-hover:bg-primary/15 transition-colors">
                   <action.icon className="w-4 h-4 text-primary" />
                 </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-foreground">{action.label}</p>
-                  <p className="text-[11px] text-muted-foreground/50">{action.desc}</p>
-                </div>
+                <p className="text-sm font-medium text-foreground">{action.label}</p>
               </Link>
             ))}
           </div>
@@ -133,8 +131,7 @@ export default function AccountingDashboard() {
               <div className="w-14 h-14 rounded-2xl bg-muted/40 flex items-center justify-center mx-auto mb-4">
                 <FileText className="w-6 h-6 text-muted-foreground/25" />
               </div>
-              <p className="text-sm text-muted-foreground font-medium">No recent invoices</p>
-              <p className="text-xs text-muted-foreground/40 mt-1">Create your first invoice to see it here</p>
+              <p className="text-sm text-muted-foreground">No invoices</p>
             </div>
           ) : (
             <div>
@@ -149,7 +146,7 @@ export default function AccountingDashboard() {
                     <span className={`badge text-[10px] ${
                       invoice.status === 'paid' ? 'badge-success' :
                       invoice.status === 'overdue' ? 'badge-danger' :
-                      invoice.status === 'sent' ? 'badge-info' : 'badge-neutral'
+                      invoice.status === 'approved' ? 'badge-info' : 'badge-neutral'
                     }`}>{invoice.status}</span>
                   </div>
                 </div>

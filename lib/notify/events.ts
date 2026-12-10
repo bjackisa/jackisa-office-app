@@ -4,8 +4,8 @@
  * Every module (HR, payroll, accounting, sales, education, investment,
  * dividends, helpdesk, …) raises a *fact* here and the engine does the rest:
  *
- *   1. It resolves recipients **server-side from the database** — never from
- *      the request body — so a caller can never redirect someone else's
+ *   1. It resolves recipients **server-side from the database**, never from
+ *      the request body, so a caller can never redirect someone else's
  *      notification, and so an employee added later starts receiving mail with
  *      no extra wiring.
  *   2. It builds a branded HTML email (lib/lic/messages.ts) and a WhatsApp
@@ -31,6 +31,9 @@ export type NotifyEvent =
   | 'invoice.paid'
   | 'invoice.reminder'
   | 'invoice.overdue'
+  | 'credit_note.issued'
+  | 'debit_note.issued'
+  | 'expense.created'
   | 'payment.received'
   | 'sales.order'
   | 'dividend.declared'
@@ -54,7 +57,7 @@ export interface DocumentSpec {
   filename?: string
   /** A status chip on the title line, e.g. PAID / DUE / DRAFT. */
   status?: string
-  /** pass | retake | fail | neutral — colours the status chip. */
+  /** pass | retake | fail | neutral, colours the status chip. */
   status_tone?: string
   /** A From / To style block for invoices, receipts and payslips. */
   parties?: Array<{ label: string; lines: string[] }>
@@ -202,7 +205,7 @@ async function resolveRecipients(params: NotifyEventParams): Promise<Recipients>
 
 /**
  * Raise an event. Resolves recipients, brands the email, and dispatches through
- * the hub. Never throws — returns the outcome so a caller can log it.
+ * the hub. Never throws, returns the outcome so a caller can log it.
  */
 export async function notifyEvent(params: NotifyEventParams): Promise<NotifyOutcome> {
   try {

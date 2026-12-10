@@ -104,7 +104,7 @@ export function CreateFundCard({ companyId, userId, onCreated }: CreateFundCardP
             </div>
             <div>
               <h3 className="text-sm font-semibold text-foreground">Configure Your Fund</h3>
-              <p className="text-[11px] text-muted-foreground/60">Set up the basics — you can adjust all settings later</p>
+              <p className="text-[11px] text-muted-foreground/60">Set up the basics, you can adjust all settings later</p>
             </div>
           </div>
 
@@ -128,13 +128,13 @@ export function CreateFundCard({ companyId, userId, onCreated }: CreateFundCardP
                 value={form.currency}
                 onChange={(e) => setForm({ ...form, currency: e.target.value })}
               >
-                <option value="UGX">UGX — Uganda Shilling</option>
-                <option value="USD">USD — US Dollar</option>
-                <option value="KES">KES — Kenya Shilling</option>
-                <option value="TZS">TZS — Tanzania Shilling</option>
-                <option value="RWF">RWF — Rwanda Franc</option>
-                <option value="GBP">GBP — British Pound</option>
-                <option value="EUR">EUR — Euro</option>
+                <option value="UGX">UGX Uganda Shilling</option>
+                <option value="USD">USD US Dollar</option>
+                <option value="KES">KES Kenya Shilling</option>
+                <option value="TZS">TZS Tanzania Shilling</option>
+                <option value="RWF">RWF Rwanda Franc</option>
+                <option value="GBP">GBP British Pound</option>
+                <option value="EUR">EUR Euro</option>
               </select>
             </div>
             <div>

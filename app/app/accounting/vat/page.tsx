@@ -180,7 +180,7 @@ export default function VATPage() {
                       return (
                         <tr key={r.id} className="group">
                           <td className="font-medium text-foreground whitespace-nowrap">
-                            {r.period_start ? new Date(r.period_start).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '—'}
+                            {r.period_start ? new Date(r.period_start).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '-'}
                           </td>
                           <td className="text-right font-mono text-muted-foreground tabular-nums">{formatUGX(r.total_sales || 0)}</td>
                           <td className="text-right font-mono text-blue-600 font-medium tabular-nums">{formatUGX(vat.outputVAT)}</td>

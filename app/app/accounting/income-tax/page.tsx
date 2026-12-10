@@ -149,8 +149,8 @@ export default function IncomeTaxPage() {
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Info className="w-4 h-4" />
               {presumptive
-                ? 'Chargeable income is within the presumptive band — the 1% small-business rate applies.'
-                : 'Chargeable income exceeds the presumptive threshold — the standard 30% corporate rate applies.'}
+                ? 'Chargeable income is within the presumptive band, the 1% small-business rate applies.'
+                : 'Chargeable income exceeds the presumptive threshold, the standard 30% corporate rate applies.'}
             </div>
             <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
               <div className="flex justify-between"><span className="text-muted-foreground">Output VAT</span><span className="font-semibold">{fmt(result.vat_output)}</span></div>

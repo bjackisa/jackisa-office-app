@@ -491,14 +491,14 @@ export default function EmployeesPage() {
                     </div>
                   </td>
                   <td>
-                    <p className="text-sm text-foreground truncate">{emp.position || emp.company_roles?.name || '—'}</p>
+                    <p className="text-sm text-foreground truncate">{emp.position || emp.company_roles?.name || '-'}</p>
                     <p className="text-xs text-muted-foreground truncate">{emp.department || 'No department'}</p>
                   </td>
                   <td>
                     <div className="space-y-1">
                       <p className="text-xs text-muted-foreground flex items-center gap-1.5 break-all">
                         <Mail className="w-3 h-3 text-muted-foreground/40 flex-shrink-0" />
-                        {emp.users?.email || '—'}
+                        {emp.users?.email || '-'}
                       </p>
                       {emp.phone_number ? (
                         <p className="text-xs text-muted-foreground/50 flex items-center gap-1.5">
@@ -557,7 +557,7 @@ export default function EmployeesPage() {
           <DialogHeader>
             <DialogTitle>Edit employee</DialogTitle>
             <DialogDescription>
-              Fill in missing details for a legacy member — a phone number is what lets the app reach them on WhatsApp.
+              Fill in missing details for a legacy member, a phone number is what lets the app reach them on WhatsApp.
             </DialogDescription>
           </DialogHeader>
           {editError && (

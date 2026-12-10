@@ -3,7 +3,7 @@
  *
  * A run turns each active employee's current salary structure into a payslip
  * (gross, NSSF, PAYE, net). Nothing is stored on the employee row as a static
- * figure — the structure is the source of truth, so a salary change flows into
+ * figure, the structure is the source of truth, so a salary change flows into
  * the next run automatically.
  */
 

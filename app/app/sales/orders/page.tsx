@@ -197,7 +197,7 @@ export default function SalesOrdersPage() {
           moduleReferenceId={payOrder.id}
           moduleReferenceType="sales_orders"
           amount={Number(payOrder.total_amount || 0)}
-          title={`Collect Payment — ${payOrder.order_number}`}
+          title={`Collect Payment, ${payOrder.order_number}`}
           description={`From ${payOrder.customer_name}`}
           recipientPhone={payOrder.customer_phone || undefined}
           metadata={{ order_number: payOrder.order_number, customer: payOrder.customer_name }}

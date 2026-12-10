@@ -141,7 +141,7 @@ export default function DividendsPage() {
                   <td className="text-right text-xs text-muted-foreground">
                     {allocations[d.id]?.length ? (
                       <span className="inline-flex items-center gap-1"><Users2 className="w-3 h-3" />{allocations[d.id].length}</span>
-                    ) : '—'}
+                    ) : '-'}
                   </td>
                   <td className="text-right">
                     {d.status !== 'paid' && (

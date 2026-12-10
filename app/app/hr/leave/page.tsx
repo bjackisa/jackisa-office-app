@@ -216,7 +216,7 @@ export default function LeavePage() {
               ) : filtered.map((r:any) => (
                 <tr key={r.id}>
                   <td className="font-medium text-foreground">{r.company_employees?.users?.full_name || 'Unknown'}</td>
-                  <td className="text-muted-foreground">{r.leave_types?.name || '—'}</td>
+                  <td className="text-muted-foreground">{r.leave_types?.name || '-'}</td>
                   <td>
                     <span className="text-xs text-muted-foreground">{r.start_date}</span>
                     <span className="text-xs text-muted-foreground/30 mx-1">→</span>

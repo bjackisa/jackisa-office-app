@@ -1,5 +1,5 @@
 /**
- * Jackisa Office — Centralised Payment Gateway Service
+ * Jackisa Office, Centralised Payment Gateway Service
  * All payments flow through this single layer.
  * Supports: Relworx (MTN MoMo, Airtel, Visa/MC) + Cash + Jackisa Pay
  */

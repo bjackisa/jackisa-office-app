@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
     rows.push(['Tax payable (hub)', '', '', '', '', round(Number(computed.tax_payable)), ''].map(esc).join(','))
   }
 
-  const header = `Jackisa Office — Income Tax Worksheet\r\nCompany: ${company?.name || companyId}\r\nTIN: ${company?.tin || 'N/A'}\r\nPeriod: ${periodStart} to ${periodEnd}\r\nGenerated: ${new Date().toISOString()}\r\n\r\n`
+  const header = `Jackisa Office, Income Tax Worksheet\r\nCompany: ${company?.name || companyId}\r\nTIN: ${company?.tin || 'N/A'}\r\nPeriod: ${periodStart} to ${periodEnd}\r\nGenerated: ${new Date().toISOString()}\r\n\r\n`
 
   return new NextResponse(header + rows.join('\r\n'), {
     status: 200,

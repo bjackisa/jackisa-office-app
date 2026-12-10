@@ -1,202 +1,297 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { getSessionContext } from '@/lib/company-context'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Search } from 'lucide-react'
-import { apiFetch } from '@/lib/api'
+import { Plus, Search, Send, XCircle, Trash2, ExternalLink } from 'lucide-react'
+import { formatMoney } from '@/lib/finance/money'
+import { sendDocument } from '@/lib/finance/actions'
+import PaymentForm, { type OpenDocument } from '@/components/finance/payment-form'
+import { StatusPill } from '@/components/finance/primitives'
+import { useFinanceSetup } from '@/components/finance/use-setup'
 
 export default function CreditNotesPage() {
   const [companyId, setCompanyId] = useState<string | null>(null)
   const [userId, setUserId] = useState<string | null>(null)
   const [invoices, setInvoices] = useState<any[]>([])
-  const [creditNotes, setCreditNotes] = useState<any[]>([])
-  const [searchQuery, setSearchQuery] = useState('')
+  const [notes, setNotes] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
-  const [form, setForm] = useState({ invoice_id: '', credit_date: new Date().toISOString().split('T')[0], reason: '', amount: '', msisdn: '' })
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [preselected, setPreselected] = useState<string | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
 
-  const loadData = async () => {
-    const ctx = await getSessionContext()
-    if (!ctx?.companyId) return
-    setCompanyId(ctx.companyId)
-    setUserId(ctx.userId)
+  const setup = useFinanceSetup(companyId)
 
-    const [invoiceRes, noteRes] = await Promise.all([
-      supabase.from('invoices').select('id, invoice_number, customer_name, total_amount, paid_amount, outstanding_amount, status').eq('company_id', ctx.companyId).order('created_at', { ascending: false }),
-      supabase.from('credit_notes').select('*, invoices(invoice_number, customer_name)').eq('company_id', ctx.companyId).order('created_at', { ascending: false }),
-    ])
+  const load = useCallback(async () => {
+    try {
+      const ctx = await getSessionContext()
+      if (!ctx?.companyId) return
+      setCompanyId(ctx.companyId)
+      setUserId(ctx.userId)
 
-    if (invoiceRes.error) console.error('Load invoices error', invoiceRes.error)
-    if (noteRes.error) console.error('Load credit notes error', noteRes.error)
+      const [invoiceRes, noteRes] = await Promise.all([
+        supabase
+          .from('invoices')
+          .select('id, invoice_number, customer_id, customer_name, total_amount, paid_amount, outstanding_amount, status, currency')
+          .eq('company_id', ctx.companyId)
+          .in('status', ['approved', 'partially_paid', 'overdue'])
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('credit_notes')
+          .select('*')
+          .eq('company_id', ctx.companyId)
+          .order('created_at', { ascending: false }),
+      ])
 
-    setInvoices(invoiceRes.data || [])
-    setCreditNotes(noteRes.data || [])
-  }
-
-  useEffect(() => {
-    loadData()
+      setInvoices(invoiceRes.data || [])
+      setNotes(noteRes.data || [])
+    } finally {
+      setLoading(false)
+    }
   }, [])
 
-  const filtered = creditNotes.filter((row:any)=>{const q = searchQuery.toLowerCase(); const matchSearch = !searchQuery || JSON.stringify(row).toLowerCase().includes(q); const matchStatus = !statusFilter || row.status===statusFilter || row.day_name===statusFilter; return matchSearch && matchStatus})
+  useEffect(() => {
+    load()
+  }, [load])
 
-  const selectedInvoice = useMemo(() => invoices.find((invoice) => invoice.id === form.invoice_id) || null, [form.invoice_id, invoices])
-
-  const parseAmount = (value: unknown) => {
-    if (typeof value === 'number') return Number.isFinite(value) ? value : NaN
-    if (typeof value === 'string') {
-      const normalized = value.replace(/[^\d.-]/g, '')
-      const parsed = Number(normalized)
-      return Number.isFinite(parsed) ? parsed : NaN
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const invoice = params.get('invoice')
+    if (invoice) {
+      setPreselected(invoice)
+      setDialogOpen(true)
     }
-    return NaN
+  }, [])
+
+  const flash = (tone: 'ok' | 'error', text: string) => {
+    setNotice({ tone, text })
+    setTimeout(() => setNotice(null), 6000)
   }
 
-  const getInvoiceOutstanding = (invoice: any) => {
-    const total = parseAmount(invoice?.total_amount || 0)
-    const paid = parseAmount(invoice?.paid_amount || 0)
-    const computed = total - paid
-    if (Number.isFinite(computed)) return Math.max(computed, 0)
-    return 0
-  }
+  const currency = setup.company.currency
+  const openDocuments: OpenDocument[] = useMemo(
+    () =>
+      invoices
+        .map((invoice) => ({
+          id: invoice.id,
+          number: invoice.invoice_number,
+          party: invoice.customer_name,
+          partyId: invoice.customer_id,
+          total: Number(invoice.total_amount || 0),
+          paid: Number(invoice.paid_amount || 0),
+          balance: Math.max(Number(invoice.total_amount || 0) - Number(invoice.paid_amount || 0), 0),
+        }))
+        .filter((invoice) => invoice.balance > 0),
+    [invoices]
+  )
 
-  const invoiceHasBalance = (invoice: any) => {
-    const outstanding = getInvoiceOutstanding(invoice)
-    if (Number.isFinite(outstanding) && outstanding > 0) return true
-
-    const status = String(invoice?.status || '').toLowerCase()
-    return ['sent', 'overdue', 'partially_paid'].includes(status)
-  }
-
-  const selectedOutstanding = getInvoiceOutstanding(selectedInvoice)
-
-  const createCreditNote = async () => {
-    if (!companyId || !userId || !form.amount) return
-    if (!form.invoice_id) {
-      setError('Select an invoice to collect payment and create a credit note.')
-      return
-    }
-    if (!selectedInvoice) {
-      setError('Select a valid invoice before applying a credit note.')
-      return
-    }
-
-    const amount = Number(form.amount)
-    if (Number.isNaN(amount) || amount <= 0) {
-      setError('Enter a valid partial collection amount.')
-      return
-    }
-
-    if (amount > selectedOutstanding) {
-      setError(`Amount exceeds invoice outstanding balance of ${selectedOutstanding.toLocaleString()}.`)
-      return
-    }
-
-    if (!form.msisdn || form.msisdn.replace(/\D/g, '').length < 9) {
-      setError('Enter the payer\'s mobile money number to collect via JPesa.')
-      return
-    }
-
-    setError(null)
-
-    const response = await apiFetch('/api/payments/initiate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        companyId,
-        module: 'invoicing',
-        moduleReferenceId: form.invoice_id,
-        moduleReferenceType: 'invoices',
-        direction: 'collection',
-        paymentMethod: 'jackisa_pay',
-        currency: 'UGX',
-        amount,
-        msisdn: form.msisdn,
-        description: form.reason || `Invoice partial settlement (${form.credit_date})`,
-        metadata: {
-          source: 'credit_notes_page',
-          credit_date: form.credit_date,
-          partial_settlement: true,
-        },
-        initiatedBy: userId,
+  const filtered = useMemo(
+    () =>
+      notes.filter((note) => {
+        const q = search.toLowerCase()
+        const matchSearch =
+          !search ||
+          String(note.receipt_number || note.credit_note_number || '').toLowerCase().includes(q) ||
+          String(note.customer_name || '').toLowerCase().includes(q) ||
+          String(note.invoice_number || '').toLowerCase().includes(q)
+        const matchStatus = !statusFilter || note.status === statusFilter
+        return matchSearch && matchStatus
       }),
-    })
+    [notes, search, statusFilter]
+  )
 
-    const result = await response.json()
-
-    if (!response.ok || !result?.success) {
-      setError(result?.message || 'Failed to record credit note collection.')
-      return
+  const act = async (note: any, action: 'issue' | 'resend' | 'cancel') => {
+    if (!companyId) return
+    let reason: string | undefined
+    if (action === 'cancel') {
+      const answer = window.prompt('Cancellation reason')
+      if (answer === null) return
+      reason = answer
     }
+    setBusyId(note.id)
+    const result = await sendDocument(companyId, 'credit_note', note.id, action, reason)
+    if (result.ok) flash('ok', action === 'cancel' ? 'Cancelled' : action === 'resend' ? 'Sent again' : 'Sent')
+    else flash('error', result.error || 'Could not send')
+    await load()
+    setBusyId(null)
+  }
 
-    setNotice(`JPesa payment request sent to ${form.msisdn}. Ask the payer to approve the prompt on their phone — the credit note posts automatically once it settles.`)
-    setForm({ invoice_id: '', credit_date: new Date().toISOString().split('T')[0], reason: '', amount: '', msisdn: '' })
-    await loadData()
+  const remove = async (note: any) => {
+    if (note.status !== 'draft') return
+    if (!window.confirm('Delete this draft?')) return
+    setBusyId(note.id)
+    await supabase.from('credit_notes').delete().eq('id', note.id)
+    await load()
+    setBusyId(null)
   }
 
   return (
-    <div className="p-6 lg:p-8 max-w-[1200px] mx-auto space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">Credit Notes</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Create and track credit notes for full or partial invoice settlements</p>
+    <div className="p-6 lg:p-8 max-w-[1200px] mx-auto animate-fade-in">
+      <div className="flex items-center justify-between gap-4 mb-6">
+        <h1 className="text-2xl font-bold text-foreground tracking-tight">Credit notes</h1>
+        <Button
+          size="sm"
+          onClick={() => {
+            setPreselected(null)
+            setDialogOpen(true)
+          }}
+        >
+          <Plus className="w-4 h-4 mr-1.5" />
+          New receipt
+        </Button>
       </div>
 
-      <Card className="p-5 border border-primary/15 bg-primary/[0.02] space-y-3">
-        <div className="flex items-center gap-2.5 mb-1">
-          <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-            <Search className="w-4 h-4 text-primary" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">Create Credit Note</h3>
-            <p className="text-[11px] text-muted-foreground/60">Collect a full or partial invoice payment via JPesa (auto-creates credit note)</p>
-          </div>
-        </div>
-        <div className="grid md:grid-cols-5 gap-3">
-          <select className="form-select" value={form.invoice_id} onChange={(e) => { setError(null); setForm({ ...form, invoice_id: e.target.value }) }}>
-            <option value="">Select invoice</option>
-            {invoices.filter(invoiceHasBalance).map((invoice) => {
-              const outstanding = getInvoiceOutstanding(invoice)
-              return (
-                <option key={invoice.id} value={invoice.id}>
-                  {invoice.invoice_number} — {invoice.customer_name} — Outstanding {Number(outstanding || 0).toLocaleString()}
-                </option>
-              )
-            })}
-          </select>
-          <Input type="date" value={form.credit_date} onChange={(e) => setForm({ ...form, credit_date: e.target.value })} />
-          <Input placeholder="Reason" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
-          <Input type="number" placeholder="Amount" value={form.amount} onChange={(e) => { setError(null); setForm({ ...form, amount: e.target.value }) }} max={selectedOutstanding > 0 ? selectedOutstanding : undefined} />
-          <Input type="tel" placeholder="Payer mobile money no." value={form.msisdn} onChange={(e) => { setError(null); setForm({ ...form, msisdn: e.target.value }) }} />
-        </div>
-        {selectedInvoice && (
-          <div className="rounded-xl border border-border/40 bg-background/70 px-3 py-2">
-            <p className="text-xs text-muted-foreground">Selected invoice: <span className="font-medium text-foreground">{selectedInvoice.invoice_number}</span></p>
-            <p className="text-xs text-muted-foreground">Outstanding balance: <span className="font-semibold text-foreground">{Number(selectedOutstanding || 0).toLocaleString()}</span></p>
-          </div>
-        )}
-        {error && <p className="text-xs text-red-600">{error}</p>}
-        {notice && <p className="text-xs text-emerald-600">{notice}</p>}
-        <div className="pt-3 border-t border-border/30">
-          <Button size="sm" onClick={createCreditNote}>Apply Credit Note</Button>
-        </div>
-      </Card>
+      {notice && (
+        <Card className={`mb-4 p-3 ${notice.tone === 'ok' ? 'border-emerald-200 bg-emerald-50/80' : 'border-red-200 bg-red-50/80'}`}>
+          <p className={`text-xs font-medium ${notice.tone === 'ok' ? 'text-emerald-700' : 'text-red-700'}`}>{notice.text}</p>
+        </Card>
+      )}
 
       <Card className="overflow-hidden">
+        <div className="p-4 border-b border-border/30 flex gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
+            <Input className="pl-10" value={search} onChange={(event) => setSearch(event.target.value)} />
+          </div>
+          <select className="form-select" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+            <option value="">All statuses</option>
+            <option value="draft">Draft</option>
+            <option value="approved">Approved</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+
         <div className="overflow-x-auto">
           <table className="premium-table">
-            <thead><tr><th>Number</th><th>Invoice</th><th>Date</th><th>Reason</th><th className="text-right">Amount</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Receipt</th>
+                <th>Invoice</th>
+                <th>Client</th>
+                <th>Date</th>
+                <th className="text-right">Amount</th>
+                <th className="text-right">Balance</th>
+                <th>Status</th>
+                <th className="text-right">Actions</th>
+              </tr>
+            </thead>
             <tbody>
-              {filtered.length === 0 ? <tr><td colSpan={5} className="!py-12 text-center text-muted-foreground/60">No credit notes found.</td></tr> : filtered.map((note) => (
-                <tr key={note.id} className="group"><td className="font-mono text-xs text-muted-foreground">{note.credit_note_number}</td><td className="text-muted-foreground">{note.invoices?.invoice_number || '—'}</td><td className="text-xs text-muted-foreground">{note.credit_date}</td><td className="font-medium text-foreground">{note.reason}</td><td className="text-right font-mono font-bold tabular-nums">{Number(note.amount || 0).toLocaleString()}</td></tr>
-              ))}
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="!py-16 text-center text-sm text-muted-foreground">
+                    Loading
+                  </td>
+                </tr>
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="!py-16 text-center text-sm text-muted-foreground">
+                    No receipts
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((note) => {
+                  const busy = busyId === note.id
+                  return (
+                    <tr key={note.id} className="group">
+                      <td className="font-semibold tabular-nums">{note.receipt_number || note.credit_note_number}</td>
+                      <td className="text-muted-foreground tabular-nums">{note.invoice_number || '-'}</td>
+                      <td className="text-muted-foreground">{note.customer_name || '-'}</td>
+                      <td className="text-xs text-muted-foreground">{note.credit_date}</td>
+                      <td className="text-right font-mono font-bold tabular-nums">{formatMoney(note.amount, currency)}</td>
+                      <td className="text-right text-sm tabular-nums text-muted-foreground">
+                        {note.balance_after === null || note.balance_after === undefined ? '-' : formatMoney(note.balance_after, currency)}
+                      </td>
+                      <td>
+                        <StatusPill status={note.status} />
+                      </td>
+                      <td>
+                        <div className="flex items-center justify-end gap-1">
+                          {note.document_url ? (
+                            <a
+                              href={note.document_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="p-1.5 rounded-lg text-muted-foreground/50 hover:text-foreground hover:bg-muted transition-colors"
+                              title="PDF"
+                            >
+                              <ExternalLink className="w-4 h-4" />
+                            </a>
+                          ) : null}
+                          {note.status === 'draft' ? (
+                            <>
+                              <button
+                                onClick={() => act(note, 'issue')}
+                                disabled={busy}
+                                className="p-1.5 rounded-lg text-primary/70 hover:text-primary hover:bg-primary/10 transition-colors"
+                                title="Approve and send"
+                              >
+                                <Send className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => remove(note)}
+                                disabled={busy}
+                                className="p-1.5 rounded-lg text-muted-foreground/40 hover:text-red-500 hover:bg-red-50 transition-colors"
+                                title="Delete"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </>
+                          ) : note.status === 'approved' ? (
+                            <>
+                              <button
+                                onClick={() => act(note, 'resend')}
+                                disabled={busy}
+                                className="p-1.5 rounded-lg text-muted-foreground/50 hover:text-foreground hover:bg-muted transition-colors"
+                                title="Send again"
+                              >
+                                <Send className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => act(note, 'cancel')}
+                                disabled={busy}
+                                className="p-1.5 rounded-lg text-muted-foreground/40 hover:text-amber-600 hover:bg-amber-50 transition-colors"
+                                title="Cancel"
+                              >
+                                <XCircle className="w-4 h-4" />
+                              </button>
+                            </>
+                          ) : null}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
             </tbody>
           </table>
         </div>
       </Card>
+
+      {companyId && userId ? (
+        <PaymentForm
+          open={dialogOpen}
+          onOpenChange={(open) => {
+            setDialogOpen(open)
+            if (!open) setPreselected(null)
+          }}
+          mode="credit_note"
+          companyId={companyId}
+          userId={userId}
+          currency={currency}
+          documents={openDocuments}
+          preselectedId={preselected}
+          onSaved={() => {
+            load()
+            setup.reload()
+          }}
+        />
+      ) : null}
     </div>
   )
 }

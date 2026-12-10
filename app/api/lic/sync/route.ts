@@ -5,11 +5,11 @@ import { adminClient, adminAvailable, verifyLicSignature } from '@/lib/lic/peer'
 export const dynamic = 'force-dynamic'
 
 /**
- * POST /api/lic/sync  — called BY lic.jackisa.com (signed).
+ * POST /api/lic/sync , called BY lic.jackisa.com (signed).
  *   { direction: 'pull', since }  -> return office changes since `since`
  *   { direction: 'push', entities } -> apply licence/subscription changes
  *
- * GET  /api/lic/sync  — called BY the office app to drain its outbox to lic.
+ * GET  /api/lic/sync , called BY the office app to drain its outbox to lic.
  */
 export async function POST(req: NextRequest) {
   const raw = await req.text()

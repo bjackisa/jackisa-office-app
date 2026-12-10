@@ -12,7 +12,7 @@ const inter = Inter({
 export const metadata: Metadata = {
   metadataBase: new URL('https://office.jackisa.com'),
   title: 'Jackisa Office',
-  description: 'Jackisa Office is the all-in-one operating system for modern teams—manage HR, payroll, accounting, sales, education, legal workflows, and more from one secure dashboard.',
+  description: 'Jackisa Office is the all-in-one operating system for modern teams-manage HR, payroll, accounting, sales, education, legal workflows, and more from one secure dashboard.',
   keywords: ['office management', 'HR', 'accounting', 'payroll', 'corporate', 'business'],
   generator: 'Jackisa Office',
   authors: [{ name: 'Jackisa Office' }],

@@ -23,7 +23,7 @@ export function TrialBanner() {
       <div className={`flex items-center gap-3 px-4 py-2.5 text-sm ${urgent ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300' : 'bg-primary/[0.06] text-primary'}`}>
         <Sparkles className="w-4 h-4 flex-shrink-0" />
         <p className="flex-1">
-          You are on a free trial — <strong>{trial.daysLeft} day{trial.daysLeft === 1 ? '' : 's'} left</strong>.
+          You are on a free trial, <strong>{trial.daysLeft} day{trial.daysLeft === 1 ? '' : 's'} left</strong>.
           {urgent ? ' Add a payment number to avoid interruption.' : ' Upgrade any time to keep your workspace.'}
         </p>
         <Button asChild size="sm" variant={urgent ? 'default' : 'outline'} className="h-8">

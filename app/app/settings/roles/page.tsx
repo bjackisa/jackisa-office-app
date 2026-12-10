@@ -139,7 +139,7 @@ export default function RolesPage() {
                   <Fragment key={r.id}>
                     <tr className="group">
                       <td className="font-medium text-foreground">{r.name}</td>
-                      <td className="text-muted-foreground">{r.description || '—'}</td>
+                      <td className="text-muted-foreground">{r.description || '-'}</td>
                       <td>
                         <span className={`badge ${r.is_default ? 'badge-info' : 'badge-neutral'}`}>
                           {r.is_default ? 'Default' : 'Custom'}
@@ -194,7 +194,7 @@ export default function RolesPage() {
                                 {savingRole === r.id ? 'Saving...' : 'Save access'}
                               </Button>
                               <p className="text-[11px] text-muted-foreground/50">
-                                A module still needs the licence tier to unlock it — role grants narrow, never widen, the plan.
+                                A module still needs the licence tier to unlock it, role grants narrow, never widen, the plan.
                               </p>
                             </div>
                           </div>
