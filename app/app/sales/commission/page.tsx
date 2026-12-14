@@ -27,8 +27,6 @@ type Setting = {
   site_code: string
   settlement_code: string
   commission_bps: number
-  commission_vat_bps?: number
-  commission_vat_inclusive?: boolean
   payout_rail: 'mm' | 'gwallet'
   payout_msisdn?: string | null
   payout_wallet_email?: string | null
@@ -46,8 +44,6 @@ type Editor = {
   site_code: string
   settlement_code: string
   commission_bps: number
-  commission_vat_bps: number
-  commission_vat_inclusive: boolean
   payout_rail: 'mm' | 'gwallet'
   payout_msisdn: string
   payout_wallet_email: string
@@ -98,8 +94,6 @@ const EMPTY_EDITOR: Editor = {
   site_code: '',
   settlement_code: '',
   commission_bps: 250,
-  commission_vat_bps: 1800,
-  commission_vat_inclusive: true,
   payout_rail: 'mm',
   payout_msisdn: '',
   payout_wallet_email: '',
@@ -166,8 +160,6 @@ export default function CommissionsPage() {
       site_code: row.site_code || row.peer,
       settlement_code: row.settlement_code,
       commission_bps: Number(row.commission_bps || 0),
-      commission_vat_bps: Number(row.commission_vat_bps ?? 1800),
-      commission_vat_inclusive: row.commission_vat_inclusive !== false,
       payout_rail: row.payout_rail || 'mm',
       payout_msisdn: row.payout_msisdn || '',
       payout_wallet_email: row.payout_wallet_email || '',
@@ -197,8 +189,6 @@ export default function CommissionsPage() {
       site_code: editor.site_code || editor.peer,
       settlement_code: editor.settlement_code || editor.peer,
       commission_bps: editor.commission_bps,
-      commission_vat_bps: editor.commission_vat_bps,
-      commission_vat_inclusive: editor.commission_vat_inclusive,
       payout_rail: editor.payout_rail,
       payout_msisdn: editor.payout_msisdn,
       payout_wallet_email: editor.payout_wallet_email,
@@ -262,12 +252,11 @@ export default function CommissionsPage() {
             </Button>
           </div>
         ) : (
-          <Table className="min-w-[860px]">
+          <Table className="min-w-[760px]">
             <TableHeader>
               <TableRow>
                 <TableHead>Website</TableHead>
                 <TableHead>Commission</TableHead>
-                <TableHead>VAT</TableHead>
                 <TableHead>Payout rail</TableHead>
                 <TableHead>Destination</TableHead>
                 <TableHead>Status</TableHead>
@@ -293,12 +282,6 @@ export default function CommissionsPage() {
                     </TableCell>
                     <TableCell>
                       <span className="font-semibold text-foreground">{percent(row.commission_bps)}</span>
-                    </TableCell>
-                    <TableCell>
-                      <span className="text-sm text-foreground">{percent(row.commission_vat_bps ?? 1800)}</span>
-                      <span className="ml-1 text-[11px] text-muted-foreground">
-                        {row.commission_vat_inclusive !== false ? 'incl.' : 'excl.'}
-                      </span>
                     </TableCell>
                     <TableCell>
                       <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -405,7 +388,7 @@ export default function CommissionsPage() {
                   </div>
                 </div>
 
-                <div className="grid sm:grid-cols-3 gap-4">
+                <div className="grid sm:grid-cols-2 gap-4">
                   <div>
                     <label className="text-xs font-medium text-muted-foreground">Commission</label>
                     <div className="relative mt-1.5">
@@ -417,21 +400,6 @@ export default function CommissionsPage() {
                         className="pr-8"
                         value={(Number(editor.commission_bps || 0) / 100).toString()}
                         onChange={(e) => update({ commission_bps: Math.round(Number(e.target.value || 0) * 100) })}
-                      />
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">%</span>
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-xs font-medium text-muted-foreground">VAT</label>
-                    <div className="relative mt-1.5">
-                      <Input
-                        type="number"
-                        min={0}
-                        max={100}
-                        step={0.01}
-                        className="pr-8"
-                        value={(Number(editor.commission_vat_bps || 0) / 100).toString()}
-                        onChange={(e) => update({ commission_vat_bps: Math.round(Number(e.target.value || 0) * 100) })}
                       />
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">%</span>
                     </div>
@@ -487,10 +455,6 @@ export default function CommissionsPage() {
                   <label className="flex items-center gap-2.5 text-sm text-foreground">
                     <Switch checked={editor.is_internal} onCheckedChange={(checked) => update({ is_internal: checked })} />
                     Internal
-                  </label>
-                  <label className="flex items-center gap-2.5 text-sm text-foreground">
-                    <Switch checked={editor.commission_vat_inclusive} onCheckedChange={(checked) => update({ commission_vat_inclusive: checked })} />
-                    VAT inclusive
                   </label>
                 </div>
               </div>
