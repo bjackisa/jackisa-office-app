@@ -60,6 +60,7 @@ export default function SettlementsPage() {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -76,6 +77,15 @@ export default function SettlementsPage() {
   }, [from, to])
 
   useEffect(() => { load() }, [load])
+
+  const release = async (row: Settlement) => {
+    setBusy(row.id)
+    setError(null)
+    const res = await authedFetch({ action: 'release', settlement_id: row.id })
+    if (!res.ok) setError(res.error || 'Could not release the payout')
+    setBusy(null)
+    await load()
+  }
 
   return (
     <div className="p-6 max-w-7xl mx-auto">
@@ -177,6 +187,17 @@ export default function SettlementsPage() {
                         {row.status.replaceAll('_', ' ')}
                       </span>
                       {row.error_text && <p className="text-[11px] text-amber-600 mt-1">{row.error_text}</p>}
+                      {(row.status === 'held' || row.status === 'failed') && row.payout_amount > 0 && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="mt-2"
+                          onClick={() => release(row)}
+                          disabled={busy !== null}
+                        >
+                          {busy === row.id ? <Spinner className="w-3.5 h-3.5" /> : 'Release payout'}
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 ))}

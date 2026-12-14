@@ -114,7 +114,7 @@ export const lic = {
   },
 
   /** Commission ledger and client payouts (super-admin console). */
-  adminSettlements(action: 'summary' | 'sync', payload: Record<string, any> = {}) {
+  adminSettlements(action: 'summary' | 'sync' | 'release', payload: Record<string, any> = {}) {
     return lic.adminCall('/api/v1/admin/settlements', { action, ...payload })
   },
 

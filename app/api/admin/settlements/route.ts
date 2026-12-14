@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => ({}))
   const action = String(body?.action || 'summary')
-  if (action !== 'summary' && action !== 'sync') {
+  if (action !== 'summary' && action !== 'sync' && action !== 'release') {
     return NextResponse.json({ ok: false, error: 'Unknown action' }, { status: 400 })
   }
 
@@ -26,6 +26,7 @@ export async function POST(req: NextRequest) {
     from: body?.from || undefined,
     to: body?.to || undefined,
     payment_id: body?.payment_id || undefined,
+    settlement_id: body?.settlement_id || undefined,
   })
   if (res.api_status !== '200') {
     return NextResponse.json(
