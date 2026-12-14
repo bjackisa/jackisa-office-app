@@ -40,7 +40,6 @@ type Editor = {
   isNew: boolean
   peer: string
   display_name: string
-  site_code: string
   commission_bps: number
   payout_rail: 'mm' | 'gwallet'
   payout_msisdn: string
@@ -89,7 +88,6 @@ const EMPTY_EDITOR: Editor = {
   isNew: true,
   peer: '',
   display_name: '',
-  site_code: '',
   commission_bps: 250,
   payout_rail: 'mm',
   payout_msisdn: '',
@@ -154,7 +152,6 @@ export default function CommissionsPage() {
       isNew: false,
       peer: row.peer,
       display_name: row.display_name || '',
-      site_code: row.site_code || row.peer,
       commission_bps: Number(row.commission_bps || 0),
       payout_rail: row.payout_rail || 'mm',
       payout_msisdn: row.payout_msisdn || '',
@@ -171,8 +168,8 @@ export default function CommissionsPage() {
 
   const save = async () => {
     if (!editor) return
-    if (!editor.peer.trim()) {
-      setEditorError('Peer key is required')
+    if (!editor.display_name.trim()) {
+      setEditorError('Display name is required')
       return
     }
     setSaving(true)
@@ -182,7 +179,6 @@ export default function CommissionsPage() {
       company_id: company?.id || null,
       peer: editor.peer,
       display_name: editor.display_name || editor.peer,
-      site_code: editor.site_code || editor.peer,
       commission_bps: editor.commission_bps,
       payout_rail: editor.payout_rail,
       payout_msisdn: editor.payout_msisdn,
@@ -353,26 +349,6 @@ export default function CommissionsPage() {
                     value={editor.display_name}
                     onChange={(e) => update({ display_name: e.target.value })}
                   />
-                </div>
-
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-xs font-medium text-muted-foreground">Peer key</label>
-                    <Input
-                      className="mt-1.5 font-mono"
-                      value={editor.peer}
-                      disabled={!editor.isNew}
-                      onChange={(e) => update({ peer: e.target.value.toLowerCase() })}
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-medium text-muted-foreground">Site code</label>
-                    <Input
-                      className="mt-1.5 font-mono"
-                      value={editor.site_code}
-                      onChange={(e) => update({ site_code: e.target.value.toLowerCase() })}
-                    />
-                  </div>
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-4">

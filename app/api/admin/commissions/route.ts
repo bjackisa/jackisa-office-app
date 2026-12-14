@@ -82,14 +82,35 @@ export async function POST(req: NextRequest) {
   let companyId = String(body?.company_id || '').trim() || null
   let displayName = String(body?.display_name || '').trim()
 
-  const peer = cleanPeer(body?.peer)
+  let peer = cleanPeer(body?.peer)
+  if (!peer) {
+    if (!displayName) {
+      return NextResponse.json({ ok: false, error: 'Display name is required' }, { status: 400 })
+    }
+    const base = displayName
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 40) || 'site'
+    peer = base
+    for (let n = 2; n < 100; n += 1) {
+      const { data: clash } = await db
+        .from('platform_merchant_settings')
+        .select('peer')
+        .eq('peer', peer)
+        .maybeSingle()
+      if (!clash) break
+      peer = `${base.slice(0, 36)}_${n}`
+    }
+  }
   if (!/^[a-z0-9_]{2,40}$/.test(peer)) {
-    return NextResponse.json({ ok: false, error: 'peer must be 2-40 lowercase letters, digits or underscores' }, { status: 400 })
+    return NextResponse.json({ ok: false, error: 'Could not generate a valid peer key' }, { status: 400 })
   }
 
   const { data: existing } = await db
     .from('platform_merchant_settings')
-    .select('company_id, settlement_code')
+    .select('company_id, settlement_code, site_code')
     .eq('peer', peer)
     .maybeSingle()
 
@@ -152,7 +173,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'payout_wallet_email must be a valid email' }, { status: 400 })
   }
   const payoutName = String(body?.payout_name || '').trim()
-  const siteCode = String(body?.site_code || peer).trim()
+  const siteCode = String(existing?.site_code || peer).trim()
   if (!/^[a-z0-9_\-]{2,64}$/.test(siteCode)) {
     return NextResponse.json({ ok: false, error: 'site_code must be 2-64 lowercase letters, digits, hyphens or underscores' }, { status: 400 })
   }
