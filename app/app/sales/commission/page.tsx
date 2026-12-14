@@ -16,7 +16,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table'
 import {
-  Building2, Pencil, Percent, Plus, RefreshCw, Smartphone, Wallet,
+  Building2, Eye, Pencil, Percent, Plus, RefreshCw, Smartphone, Wallet,
 } from 'lucide-react'
 
 type Setting = {
@@ -25,7 +25,10 @@ type Setting = {
   peer: string
   display_name?: string
   site_code: string
+  settlement_code?: string
   commission_bps: number
+  commission_vat_bps?: number
+  commission_vat_inclusive?: boolean
   payout_rail: 'mm' | 'gwallet'
   payout_msisdn?: string | null
   payout_wallet_email?: string | null
@@ -84,6 +87,15 @@ function initials(value: string) {
   return value.split(/\s+/).map((part) => part[0]).join('').toUpperCase().slice(0, 2)
 }
 
+function DetailRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+  return (
+    <div className="flex items-start justify-between gap-4 border-b border-border/40 py-2 last:border-0">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className={`text-right text-sm text-foreground ${mono ? 'font-mono' : ''}`}>{value || '—'}</span>
+    </div>
+  )
+}
+
 const EMPTY_EDITOR: Editor = {
   isNew: true,
   peer: '',
@@ -107,6 +119,7 @@ export default function CommissionsPage() {
   const [editorError, setEditorError] = useState<string | null>(null)
   const [warning, setWarning] = useState<string | null>(null)
   const [editor, setEditor] = useState<Editor | null>(null)
+  const [viewing, setViewing] = useState<Setting | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -309,9 +322,14 @@ export default function CommissionsPage() {
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button variant="ghost" size="sm" onClick={() => openEdit(row)}>
-                        <Pencil className="w-4 h-4" /> Edit
-                      </Button>
+                      <div className="flex items-center justify-end gap-1">
+                        <Button variant="ghost" size="sm" onClick={() => setViewing(row)}>
+                          <Eye className="w-4 h-4" /> View
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => openEdit(row)}>
+                          <Pencil className="w-4 h-4" /> Edit
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 )
@@ -430,6 +448,48 @@ export default function CommissionsPage() {
                   {saving ? <Spinner className="w-4 h-4" /> : null}
                   Save
                 </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(viewing)} onOpenChange={(open) => { if (!open) setViewing(null) }}>
+        <DialogContent
+          overlayClassName="bg-black/40 backdrop-blur-md"
+          className="max-w-lg p-0 gap-0 overflow-hidden border-border/60 shadow-2xl"
+        >
+          <DialogHeader className="px-6 py-5 border-b border-border/50">
+            <DialogTitle>{viewing?.display_name || viewing?.peer}</DialogTitle>
+            <DialogDescription className="sr-only">Website commission details.</DialogDescription>
+          </DialogHeader>
+
+          {viewing && (
+            <>
+              <div className="px-6 py-4 max-h-[70vh] overflow-y-auto">
+                <DetailRow label="Peer key" value={viewing.peer} mono />
+                <DetailRow label="Site code" value={viewing.site_code || viewing.peer} mono />
+                <DetailRow label="Settlement code" value={viewing.settlement_code || ''} mono />
+                <DetailRow label="Commission" value={percent(viewing.commission_bps)} />
+                <DetailRow
+                  label="VAT"
+                  value={`${percent(viewing.commission_vat_bps ?? 1800)} ${viewing.commission_vat_inclusive !== false ? 'inclusive' : 'exclusive'}`}
+                />
+                <DetailRow label="Payout rail" value={viewing.payout_rail === 'gwallet' ? 'JPesa wallet' : 'Mobile money'} />
+                <DetailRow label="Mobile number" value={viewing.payout_msisdn ? phone(viewing.payout_msisdn) : ''} />
+                <DetailRow label="JPesa wallet email" value={viewing.payout_wallet_email || ''} />
+                <DetailRow label="Account name" value={viewing.payout_name || ''} />
+                <DetailRow label="Company ID" value={viewing.company_id || ''} mono />
+                <DetailRow label="Status" value={viewing.is_active ? 'Active' : 'Inactive'} />
+                <DetailRow label="Internal" value={viewing.is_internal ? 'Yes' : 'No'} />
+                <DetailRow
+                  label="Updated"
+                  value={viewing.updated_at ? new Date(viewing.updated_at).toLocaleString() : ''}
+                />
+              </div>
+
+              <DialogFooter className="px-6 py-4 border-t border-border/50 bg-muted/20">
+                <Button variant="outline" onClick={() => setViewing(null)}>Close</Button>
               </DialogFooter>
             </>
           )}
