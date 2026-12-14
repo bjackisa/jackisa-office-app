@@ -11,3 +11,5 @@ node_modules/
 # Build artifacts
 tsconfig.tsbuildinfo
 next-env.d.ts
+.vercel
+.env*

@@ -2,6 +2,7 @@
 -- Jackisa Office — per-website commission settings
 --
 -- The Jackisa Technologies super admin manages one row per selling website.
+-- Several websites may belong to the same company.
 -- The licence hub is the execution authority; this table is the office mirror
 -- used by the admin console and by each company's own settlement view.
 --
@@ -11,7 +12,7 @@
 
 CREATE TABLE IF NOT EXISTS public.platform_merchant_settings (
   id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  company_id        uuid UNIQUE REFERENCES public.companies(id) ON DELETE SET NULL,
+  company_id        uuid REFERENCES public.companies(id) ON DELETE SET NULL,
   peer              varchar(40) NOT NULL UNIQUE,
   display_name      varchar(120) NOT NULL DEFAULT '',
   site_code         varchar(64) NOT NULL UNIQUE,

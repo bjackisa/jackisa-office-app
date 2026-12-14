@@ -110,6 +110,7 @@ interface NavChild {
   label: string
   href: string
   icon: React.ReactNode
+  superAdminOnly?: boolean
 }
 
 interface NavGroup {
@@ -141,6 +142,7 @@ const NAV: NavEntry[] = [
       { label: 'Income Tax', href: '/app/accounting/income-tax', icon: <Landmark className="w-4 h-4" /> },
       { label: 'URA e-Filing', href: '/app/accounting/ura', icon: <FileCheck className="w-4 h-4" /> },
       { label: 'Bookkeeping', href: '/app/accounting/bookkeeping', icon: <Book className="w-4 h-4" /> },
+      { label: 'Commission Settlements', href: '/app/accounting/commission-settlements', icon: <Banknote className="w-4 h-4" />, superAdminOnly: true },
     ],
   },
   {
@@ -179,6 +181,7 @@ const NAV: NavEntry[] = [
       { label: 'Overview', href: '/app/sales', icon: <TrendingUp className="w-4 h-4" /> },
       { label: 'Sales Orders', href: '/app/sales/orders', icon: <ShoppingCart className="w-4 h-4" /> },
       { label: 'Commissions', href: '/app/sales/commissions', icon: <DollarSign className="w-4 h-4" /> },
+      { label: 'Store Commissions', href: '/app/sales/commission', icon: <Percent className="w-4 h-4" />, superAdminOnly: true },
     ],
   },
   {
@@ -222,13 +225,14 @@ const NAV: NavEntry[] = [
   },
 ]
 
-function NavGroupComponent({ group, collapsed }: { group: NavGroup; collapsed: boolean }) {
+function NavGroupComponent({ group, collapsed, isSuperAdmin }: { group: NavGroup; collapsed: boolean; isSuperAdmin: boolean }) {
   const pathname = usePathname()
   const { can, loading } = useLicense()
-  const isActive = group.children.some(c => pathname === c.href || pathname.startsWith(c.href + '/'))
+  const children = group.children.filter((child) => !child.superAdminOnly || isSuperAdmin)
+  const isActive = children.some(c => pathname === c.href || pathname.startsWith(c.href + '/'))
   const [open, setOpen] = useState(isActive)
 
-  const visibleChildren = group.children.map((child) => {
+  const visibleChildren = children.map((child) => {
     const slug = featureForRoute(child.href)
     const allowed = !slug || loading || can(slug)
     return { ...child, allowed }
@@ -437,37 +441,9 @@ export function SidebarNav({
             <span>Coupons</span>
           </Link>
         )}
-        {isSuperAdmin && (
-          <Link
-            href="/app/admin/commissions"
-            className={cn(
-              'flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium transition-all duration-200',
-              pathname === '/app/admin/commissions'
-                ? 'text-white bg-primary/20 shadow-sm shadow-primary/10'
-                : 'text-amber-300/80 hover:text-amber-200 hover:bg-white/[0.04]'
-            )}
-          >
-            <span className="flex-shrink-0 opacity-80"><Percent className="w-[18px] h-[18px]" /></span>
-            <span>Store Commissions</span>
-          </Link>
-        )}
-        {isSuperAdmin && (
-          <Link
-            href="/app/admin/settlements"
-            className={cn(
-              'flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium transition-all duration-200',
-              pathname === '/app/admin/settlements'
-                ? 'text-white bg-primary/20 shadow-sm shadow-primary/10'
-                : 'text-amber-300/80 hover:text-amber-200 hover:bg-white/[0.04]'
-            )}
-          >
-            <span className="flex-shrink-0 opacity-80"><Banknote className="w-[18px] h-[18px]" /></span>
-            <span>Settlements</span>
-          </Link>
-        )}
         {NAV.map(entry => {
           if (isGroup(entry)) {
-            return <NavGroupComponent key={entry.label} group={entry} collapsed={false} />
+            return <NavGroupComponent key={entry.label} group={entry} collapsed={false} isSuperAdmin={isSuperAdmin} />
           }
           const active = pathname === entry.href
           const slug = featureForRoute(entry.href)

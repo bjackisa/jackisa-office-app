@@ -10,6 +10,8 @@ type MerchantRow = {
   settlement_code: string
   display_name: string
   commission_bps: number
+  commission_vat_bps: number
+  commission_vat_inclusive: boolean
   payout_rail: 'mm' | 'gwallet'
   payout_msisdn: string | null
   payout_wallet_email: string | null
@@ -76,7 +78,7 @@ export async function POST(req: NextRequest) {
   }
 
   const companyId = String(body?.company_id || '').trim() || null
-  let companyName = String(body?.display_name || '').trim()
+  let displayName = String(body?.display_name || '').trim()
   if (companyId) {
     const { data: company, error: companyError } = await db
       .from('companies')
@@ -85,7 +87,7 @@ export async function POST(req: NextRequest) {
       .maybeSingle()
     if (companyError) return NextResponse.json({ ok: false, error: companyError.message }, { status: 400 })
     if (!company) return NextResponse.json({ ok: false, error: 'Company not found' }, { status: 404 })
-    companyName = company.name
+    if (!displayName) displayName = company.name
   }
 
   const peer = cleanPeer(body?.peer)
@@ -104,6 +106,10 @@ export async function POST(req: NextRequest) {
   }
 
   const commissionBps = parseBps(body?.commission_bps)
+  const commissionVatBps = parseBps(body?.commission_vat_bps, 1800)
+  const commissionVatInclusive = body?.commission_vat_inclusive === undefined
+    ? true
+    : Boolean(body?.commission_vat_inclusive)
   const payoutMsisdn = String(body?.payout_msisdn || '').replace(/\D/g, '')
   if (payoutMsisdn && (payoutMsisdn.length < 12 || payoutMsisdn.length > 15)) {
     return NextResponse.json({ ok: false, error: 'payout_msisdn must be a full international mobile number' }, { status: 400 })
@@ -121,8 +127,10 @@ export async function POST(req: NextRequest) {
   const merchant: MerchantRow = {
     peer,
     settlement_code: settlementCode,
-    display_name: companyName || peer,
+    display_name: displayName || peer,
     commission_bps: commissionBps,
+    commission_vat_bps: commissionVatBps,
+    commission_vat_inclusive: commissionVatInclusive,
     payout_rail: payoutRail as 'mm' | 'gwallet',
     payout_msisdn: payoutMsisdn || null,
     payout_wallet_email: payoutWalletEmail || null,
