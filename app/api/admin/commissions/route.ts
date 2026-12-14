@@ -24,8 +24,10 @@ function cleanPeer(value: unknown): string {
   return String(value || '').trim().toLowerCase()
 }
 
-function cleanCode(value: unknown, fallback: string): string {
-  return (String(value || '').trim() || fallback).toUpperCase()
+function generatedSettlementCode(peer: string): string {
+  const cleaned = peer.replace(/[^a-z0-9]/g, '').toUpperCase()
+  const base = cleaned.length >= 3 ? cleaned : `M${cleaned}`.padEnd(3, 'X')
+  return base.length <= 16 ? base : `${base.slice(0, 8)}${base.slice(-8)}`
 }
 
 function parseBps(value: unknown, fallback = 250): number {
@@ -85,14 +87,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'peer must be 2-40 lowercase letters, digits or underscores' }, { status: 400 })
   }
 
-  if (!companyId) {
-    const { data: existing } = await db
-      .from('platform_merchant_settings')
-      .select('company_id')
-      .eq('peer', peer)
-      .maybeSingle()
-    companyId = existing?.company_id || null
-  }
+  const { data: existing } = await db
+    .from('platform_merchant_settings')
+    .select('company_id, settlement_code')
+    .eq('peer', peer)
+    .maybeSingle()
+
+  if (!companyId) companyId = existing?.company_id || null
   if (!companyId) {
     const { data: jackisa } = await db
       .from('companies')
@@ -113,9 +114,23 @@ export async function POST(req: NextRequest) {
     if (!displayName) displayName = company.name
   }
 
-  const settlementCode = cleanCode(body?.settlement_code, peer)
+  let settlementCode = String(existing?.settlement_code || '').trim().toUpperCase()
+  if (!settlementCode) {
+    const base = generatedSettlementCode(peer)
+    settlementCode = base
+    for (let n = 2; n < 10; n += 1) {
+      const { data: clash } = await db
+        .from('platform_merchant_settings')
+        .select('peer')
+        .eq('settlement_code', settlementCode)
+        .neq('peer', peer)
+        .maybeSingle()
+      if (!clash) break
+      settlementCode = `${base.slice(0, 14)}${n}`.slice(0, 16)
+    }
+  }
   if (!/^[A-Z0-9]{2,16}$/.test(settlementCode)) {
-    return NextResponse.json({ ok: false, error: 'settlement_code must be 2-16 uppercase letters or digits' }, { status: 400 })
+    return NextResponse.json({ ok: false, error: 'Could not generate a settlement code' }, { status: 500 })
   }
 
   const payoutRail = String(body?.payout_rail || 'mm').toLowerCase()

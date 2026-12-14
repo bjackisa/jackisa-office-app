@@ -25,7 +25,6 @@ type Setting = {
   peer: string
   display_name?: string
   site_code: string
-  settlement_code: string
   commission_bps: number
   payout_rail: 'mm' | 'gwallet'
   payout_msisdn?: string | null
@@ -42,7 +41,6 @@ type Editor = {
   peer: string
   display_name: string
   site_code: string
-  settlement_code: string
   commission_bps: number
   payout_rail: 'mm' | 'gwallet'
   payout_msisdn: string
@@ -92,7 +90,6 @@ const EMPTY_EDITOR: Editor = {
   peer: '',
   display_name: '',
   site_code: '',
-  settlement_code: '',
   commission_bps: 250,
   payout_rail: 'mm',
   payout_msisdn: '',
@@ -158,7 +155,6 @@ export default function CommissionsPage() {
       peer: row.peer,
       display_name: row.display_name || '',
       site_code: row.site_code || row.peer,
-      settlement_code: row.settlement_code,
       commission_bps: Number(row.commission_bps || 0),
       payout_rail: row.payout_rail || 'mm',
       payout_msisdn: row.payout_msisdn || '',
@@ -187,7 +183,6 @@ export default function CommissionsPage() {
       peer: editor.peer,
       display_name: editor.display_name || editor.peer,
       site_code: editor.site_code || editor.peer,
-      settlement_code: editor.settlement_code || editor.peer,
       commission_bps: editor.commission_bps,
       payout_rail: editor.payout_rail,
       payout_msisdn: editor.payout_msisdn,
@@ -360,7 +355,7 @@ export default function CommissionsPage() {
                   />
                 </div>
 
-                <div className="grid sm:grid-cols-3 gap-4">
+                <div className="grid sm:grid-cols-2 gap-4">
                   <div>
                     <label className="text-xs font-medium text-muted-foreground">Peer key</label>
                     <Input
@@ -368,14 +363,6 @@ export default function CommissionsPage() {
                       value={editor.peer}
                       disabled={!editor.isNew}
                       onChange={(e) => update({ peer: e.target.value.toLowerCase() })}
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-medium text-muted-foreground">Settlement code</label>
-                    <Input
-                      className="mt-1.5 font-mono uppercase"
-                      value={editor.settlement_code}
-                      onChange={(e) => update({ settlement_code: e.target.value.toUpperCase() })}
                     />
                   </div>
                   <div>
