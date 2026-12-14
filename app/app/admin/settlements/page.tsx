@@ -94,10 +94,6 @@ export default function SettlementsPage() {
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
             <Banknote className="w-6 h-6 text-primary" /> Commission Settlements
           </h1>
-          <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
-            Every paid sale, the 2.5 percent platform commission and the remainder sent to the client&apos;s
-            JPesa destination. The licence hub is the ledger of record.
-          </p>
         </div>
         <Button variant="outline" size="sm" onClick={load} disabled={loading}>
           <RefreshCw className="w-4 h-4 mr-2" /> Refresh
@@ -152,7 +148,7 @@ export default function SettlementsPage() {
           <div className="flex items-center justify-center py-20"><Spinner /></div>
         ) : rows.length === 0 ? (
           <div className="p-10 text-center text-sm text-muted-foreground">
-            No settlements in this period. A sale appears here after its payment is confirmed.
+            No settlements in this period.
           </div>
         ) : (
           <div className="overflow-x-auto">
