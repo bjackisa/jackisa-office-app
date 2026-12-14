@@ -77,8 +77,31 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Unknown action' }, { status: 400 })
   }
 
-  const companyId = String(body?.company_id || '').trim() || null
+  let companyId = String(body?.company_id || '').trim() || null
   let displayName = String(body?.display_name || '').trim()
+
+  const peer = cleanPeer(body?.peer)
+  if (!/^[a-z0-9_]{2,40}$/.test(peer)) {
+    return NextResponse.json({ ok: false, error: 'peer must be 2-40 lowercase letters, digits or underscores' }, { status: 400 })
+  }
+
+  if (!companyId) {
+    const { data: existing } = await db
+      .from('platform_merchant_settings')
+      .select('company_id')
+      .eq('peer', peer)
+      .maybeSingle()
+    companyId = existing?.company_id || null
+  }
+  if (!companyId) {
+    const { data: jackisa } = await db
+      .from('companies')
+      .select('id')
+      .ilike('name', '%jackisa technologies%')
+      .limit(1)
+      .maybeSingle()
+    companyId = jackisa?.id || null
+  }
   if (companyId) {
     const { data: company, error: companyError } = await db
       .from('companies')
@@ -88,11 +111,6 @@ export async function POST(req: NextRequest) {
     if (companyError) return NextResponse.json({ ok: false, error: companyError.message }, { status: 400 })
     if (!company) return NextResponse.json({ ok: false, error: 'Company not found' }, { status: 404 })
     if (!displayName) displayName = company.name
-  }
-
-  const peer = cleanPeer(body?.peer)
-  if (!/^[a-z0-9_]{2,40}$/.test(peer)) {
-    return NextResponse.json({ ok: false, error: 'peer must be 2-40 lowercase letters, digits or underscores' }, { status: 400 })
   }
 
   const settlementCode = cleanCode(body?.settlement_code, peer)
