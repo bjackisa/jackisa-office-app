@@ -108,6 +108,16 @@ export const lic = {
     return lic.adminCall('/api/v1/admin/coupons', { action, ...payload })
   },
 
+  /** Per-website commission and payout-rail settings (super-admin console). */
+  adminMerchants(action: 'list' | 'upsert' | 'audit', payload: Record<string, any> = {}) {
+    return lic.adminCall('/api/v1/admin/merchants', { action, ...payload })
+  },
+
+  /** Commission ledger and client payouts (super-admin console). */
+  adminSettlements(action: 'summary' | 'sync', payload: Record<string, any> = {}) {
+    return lic.adminCall('/api/v1/admin/settlements', { action, ...payload })
+  },
+
   /** Coupons a tenant may use right now (code or auto-apply). */
   availableCoupons(tenantId: string, opts: { plan_code?: string; interval_months?: number } = {}) {
     return call('/api/v1/coupons/available', { tenant_id: tenantId, ...opts })

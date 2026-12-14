@@ -437,6 +437,34 @@ export function SidebarNav({
             <span>Coupons</span>
           </Link>
         )}
+        {isSuperAdmin && (
+          <Link
+            href="/app/admin/commissions"
+            className={cn(
+              'flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium transition-all duration-200',
+              pathname === '/app/admin/commissions'
+                ? 'text-white bg-primary/20 shadow-sm shadow-primary/10'
+                : 'text-amber-300/80 hover:text-amber-200 hover:bg-white/[0.04]'
+            )}
+          >
+            <span className="flex-shrink-0 opacity-80"><Percent className="w-[18px] h-[18px]" /></span>
+            <span>Store Commissions</span>
+          </Link>
+        )}
+        {isSuperAdmin && (
+          <Link
+            href="/app/admin/settlements"
+            className={cn(
+              'flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium transition-all duration-200',
+              pathname === '/app/admin/settlements'
+                ? 'text-white bg-primary/20 shadow-sm shadow-primary/10'
+                : 'text-amber-300/80 hover:text-amber-200 hover:bg-white/[0.04]'
+            )}
+          >
+            <span className="flex-shrink-0 opacity-80"><Banknote className="w-[18px] h-[18px]" /></span>
+            <span>Settlements</span>
+          </Link>
+        )}
         {NAV.map(entry => {
           if (isGroup(entry)) {
             return <NavGroupComponent key={entry.label} group={entry} collapsed={false} />
