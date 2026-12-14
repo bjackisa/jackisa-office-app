@@ -76,9 +76,23 @@ export async function POST(request: Request) {
 
     const normalizedCoupon = typeof couponCode === 'string' ? couponCode.trim().toUpperCase() : null
 
+    const { data: existingProfile } = await supabase
+      .from('users')
+      .select('id')
+      .eq('id', authedUser.id)
+      .maybeSingle()
+
     const { error: userProfileErr } = await supabase
       .from('users')
-      .upsert({ id: authedUser.id, email, full_name: fullName, role: 'company_admin' }, { onConflict: 'id' })
+      .upsert(
+        {
+          id: authedUser.id,
+          email,
+          full_name: fullName,
+          ...(existingProfile ? {} : { role: 'company_admin' }),
+        },
+        { onConflict: 'id' }
+      )
 
     if (userProfileErr) return new NextResponse(`User profile creation failed: ${userProfileErr.message}`, { status: 400 })
 
