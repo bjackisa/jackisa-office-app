@@ -8,15 +8,19 @@ import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Plus, Trash2 } from 'lucide-react'
 import { BlurDialog, Field, SectionTitle } from './primitives'
+import DomainCheck from './domain-check'
 import { computeTotals, formatMoney } from '@/lib/finance/money'
 import { nextDocumentNumber } from '@/lib/finance/numbering'
-import type { CatalogItem, ChargeDraft, Customer, DiscountCode, DiscountType, LineDraft, TaxMode } from '@/lib/finance/types'
+import type { CatalogItem, CatalogVariant, ChargeDraft, Customer, DiscountCode, DiscountType, LineDraft, TaxMode } from '@/lib/finance/types'
 
 const EXPENSE_CATEGORIES = ['utilities', 'salaries', 'rent', 'equipment', 'travel', 'supplies', 'marketing', 'maintenance', 'other']
 
 const blankLine = (): LineDraft => ({
   key: Math.random().toString(36).slice(2),
   item_id: null,
+  variant_id: null,
+  variant_name: '',
+  domain: '',
   name: '',
   description: '',
   quantity: '1',
@@ -47,6 +51,7 @@ export interface DocumentFormProps {
   company: CompanyProfile
   contacts: Customer[]
   catalog: CatalogItem[]
+  variants: CatalogVariant[]
   discounts: DiscountCode[]
   editing?: { row: any; items: any[] } | null
   onSaved: () => void
@@ -87,6 +92,7 @@ export default function DocumentForm({
   company,
   contacts,
   catalog,
+  variants,
   discounts,
   editing,
   onSaved,
@@ -95,7 +101,7 @@ export default function DocumentForm({
   const [party, setParty] = useState<PartyState>(emptyParty)
   const [lines, setLines] = useState<LineDraft[]>([blankLine()])
   const [charges, setCharges] = useState<ChargeDraft[]>([])
-  const [taxEnabled, setTaxEnabled] = useState(true)
+  const [taxInclusive, setTaxInclusive] = useState(true)
   const [discountType, setDiscountType] = useState<DiscountType>('none')
   const [discountValue, setDiscountValue] = useState('')
   const [discountCode, setDiscountCode] = useState('')
@@ -130,6 +136,9 @@ export default function DocumentForm({
         (editing.items || []).map((item: any) => ({
           key: Math.random().toString(36).slice(2),
           item_id: item.item_id || null,
+          variant_id: item.variant_id || null,
+          variant_name: item.variant_name || '',
+          domain: item.domain || '',
           name: item.name || item.description || '',
           description: item.name ? item.description || '' : '',
           quantity: String(item.quantity ?? 1),
@@ -143,7 +152,7 @@ export default function DocumentForm({
           amount: String(charge.amount ?? ''),
         }))
       )
-      setTaxEnabled(String(row.tax_mode || 'exclusive') === 'exclusive')
+      setTaxInclusive(String(row.tax_mode || 'inclusive') !== 'exclusive')
       setDiscountType((row.discount_type || 'none') as DiscountType)
       setDiscountValue(row.discount_value ? String(row.discount_value) : '')
       setDiscountCode(row.discount_code || '')
@@ -157,7 +166,7 @@ export default function DocumentForm({
     setParty(emptyParty())
     setLines([blankLine()])
     setCharges([])
-    setTaxEnabled(true)
+    setTaxInclusive(true)
     setDiscountType('none')
     setDiscountValue('')
     setDiscountCode('')
@@ -168,7 +177,7 @@ export default function DocumentForm({
     setNotes('')
   }, [open, editing, isInvoice])
 
-  const taxMode: TaxMode = taxEnabled ? 'exclusive' : 'inclusive'
+  const taxMode: TaxMode = taxInclusive ? 'inclusive' : 'exclusive'
   const appliedDiscount: DiscountType =
     discountType === 'code' ? codeKind : discountType
   const totals = useMemo(
@@ -186,18 +195,46 @@ export default function DocumentForm({
   const updateLine = (key: string, patch: Partial<LineDraft>) =>
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)))
 
-  const pickCatalogItem = (key: string, name: string) => {
-    const match = catalog.find((item) => item.name.toLowerCase() === name.toLowerCase())
-    if (match) {
+  const itemVariants = (itemId: string | null) =>
+    itemId ? variants.filter((variant) => variant.item_id === itemId) : []
+
+  const lineIsDomain = (line: LineDraft) => {
+    const item = line.item_id ? catalog.find((row) => row.id === line.item_id) : null
+    return `${item?.category || ''} ${item?.name || line.name}`.toLowerCase().includes('domain')
+  }
+
+  const pickCatalogItem = (key: string, itemId: string) => {
+    const item = catalog.find((row) => row.id === itemId)
+    if (!item) {
       updateLine(key, {
-        name: match.name,
-        item_id: match.id,
-        description: match.description || '',
-        unit_price: String(match.unit_price ?? ''),
+        item_id: null,
+        variant_id: null,
+        variant_name: '',
+        name: '',
+        description: '',
+        unit_price: '',
       })
-    } else {
-      updateLine(key, { name, item_id: null })
+      return
     }
+    const options = itemVariants(item.id)
+    const preferred = options.find((variant) => variant.is_default) || options[0]
+    updateLine(key, {
+      item_id: item.id,
+      name: item.name,
+      description: item.description || '',
+      variant_id: preferred?.id || null,
+      variant_name: preferred?.name || '',
+      unit_price: String(preferred ? preferred.unit_price : item.unit_price ?? ''),
+    })
+  }
+
+  const pickVariant = (key: string, variantId: string) => {
+    const variant = variants.find((row) => row.id === variantId)
+    updateLine(key, {
+      variant_id: variant?.id || null,
+      variant_name: variant?.name || '',
+      unit_price: variant ? String(variant.unit_price) : '',
+    })
   }
 
   const pickContact = (id: string) => {
@@ -308,6 +345,9 @@ export default function DocumentForm({
     return map
   }
 
+  const lineLabel = (line: LineDraft) =>
+    line.variant_name ? `${line.name.trim()} (${line.variant_name})` : line.name.trim()
+
   const submit = async (issue: boolean) => {
     setError(null)
     if (!party.name.trim()) return setError('Add the client name')
@@ -377,8 +417,10 @@ export default function DocumentForm({
         const rows = filled.map((line, index) => ({
           invoice_id: documentId,
           item_id: line.item_id || catalogIds.get(line.name.trim().toLowerCase()) || null,
-          name: line.name.trim(),
-          description: line.description.trim() || line.name.trim(),
+          variant_id: line.variant_id || null,
+          variant_name: line.variant_name || null,
+          name: lineLabel(line),
+          description: line.description.trim() || lineLabel(line),
           unit: 'unit',
           quantity: Number(line.quantity),
           unit_price: Number(line.unit_price || 0),
@@ -397,7 +439,9 @@ export default function DocumentForm({
           amount: totals.total,
           items: filled.map((line) => ({
             item_id: line.item_id || catalogIds.get(line.name.trim().toLowerCase()) || null,
-            name: line.name.trim(),
+            variant_id: line.variant_id || null,
+            variant_name: line.variant_name || null,
+            name: lineLabel(line),
             description: line.description.trim() || null,
             quantity: Number(line.quantity),
             unit_price: Number(line.unit_price || 0),
@@ -420,6 +464,32 @@ export default function DocumentForm({
           if (insertError) throw new Error(insertError.message)
           documentId = data.id
         }
+      }
+
+      const domainLines = filled.filter((line) => line.domain.trim())
+      if (domainLines.length && documentId) {
+        const expiry = new Date(date)
+        expiry.setFullYear(expiry.getFullYear() + 1)
+        await supabase.from('company_domains').upsert(
+          domainLines.map((line) => ({
+            company_id: companyId,
+            domain: line.domain.trim().toLowerCase(),
+            customer_id: contactId,
+            invoice_id: isInvoice ? documentId : null,
+            catalog_variant_id: line.variant_id || null,
+            status: 'registered',
+            expires_at: expiry.toISOString().slice(0, 10),
+            price: Number(line.unit_price || 0),
+            currency: company.currency || 'UGX',
+            created_by: userId,
+            metadata: {
+              item: line.name,
+              variant: line.variant_name,
+              source: isInvoice ? 'invoice' : 'expense',
+            },
+          })),
+          { onConflict: 'company_id,domain' }
+        )
       }
 
       if (discountType === 'code' && discountCode.trim()) {
@@ -472,7 +542,7 @@ export default function DocumentForm({
       footer={
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="text-sm">
-            <span className="text-muted-foreground">{taxEnabled ? 'VAT added' : 'VAT included'}</span>
+            <span className="text-muted-foreground">{taxInclusive ? 'VAT included' : 'VAT added'}</span>
             <span className="mx-2 text-muted-foreground/40">/</span>
             <span className="font-semibold tabular-nums">{formatMoney(totals.total, company.currency)}</span>
           </div>
@@ -550,13 +620,8 @@ export default function DocumentForm({
           >
             Items
           </SectionTitle>
-          <datalist id="finance-catalog">
-            {catalog.map((item) => (
-              <option key={item.id} value={item.name} />
-            ))}
-          </datalist>
           <div className="mb-1 grid grid-cols-12 gap-2 text-[11px] uppercase tracking-wide text-muted-foreground/70">
-            <span className="col-span-5">Description</span>
+            <span className="col-span-5">Item</span>
             <span className="col-span-1 text-right">Qty</span>
             <span className="col-span-2 text-right">Rate</span>
             <span className="col-span-3 text-right">Amount</span>
@@ -566,13 +631,59 @@ export default function DocumentForm({
             {lines.map((line) => (
               <div key={line.key} className="grid grid-cols-12 items-start gap-2">
                 <div className="col-span-5 space-y-1">
-                  <Input
-                    list="finance-catalog"
-                    value={line.name}
-                    onChange={(event) => pickCatalogItem(line.key, event.target.value)}
-                  />
+                  <select
+                    className="form-select"
+                    value={line.item_id || (line.name ? '__custom__' : '')}
+                    onChange={(event) => {
+                      if (event.target.value === '__custom__') {
+                        updateLine(line.key, { item_id: null, variant_id: null, variant_name: '' })
+                      } else {
+                        pickCatalogItem(line.key, event.target.value)
+                      }
+                    }}
+                  >
+                    <option value="">Select item</option>
+                    {catalog.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                    <option value="__custom__">Custom line</option>
+                  </select>
+                  {!line.item_id ? (
+                    <Input
+                      className="text-xs"
+                      placeholder="Item name"
+                      value={line.name}
+                      onChange={(event) => updateLine(line.key, { name: event.target.value })}
+                    />
+                  ) : null}
+                  {line.item_id && itemVariants(line.item_id).length > 0 ? (
+                    <select
+                      className="form-select text-xs"
+                      value={line.variant_id || ''}
+                      onChange={(event) => pickVariant(line.key, event.target.value)}
+                    >
+                      <option value="">Choose option</option>
+                      {itemVariants(line.item_id).map((variant) => (
+                        <option key={variant.id} value={variant.id}>
+                          {variant.name} — {formatMoney(variant.unit_price, company.currency)}
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
+                  {lineIsDomain(line) ? (
+                    <DomainCheck
+                      companyId={companyId}
+                      currency={company.currency}
+                      domain={line.domain}
+                      onChange={(value) => updateLine(line.key, { domain: value })}
+                      onPickPrice={(price) => updateLine(line.key, { unit_price: String(price) })}
+                    />
+                  ) : null}
                   <Input
                     className="text-xs"
+                    placeholder="Description"
                     value={line.description}
                     onChange={(event) => updateLine(line.key, { description: event.target.value })}
                   />
@@ -721,8 +832,8 @@ export default function DocumentForm({
               ))}
             </datalist>
             <label className="flex items-center gap-2 text-sm">
-              <Checkbox checked={taxEnabled} onCheckedChange={(checked) => setTaxEnabled(Boolean(checked))} />
-              Add VAT 18%
+              <Checkbox checked={taxInclusive} onCheckedChange={(checked) => setTaxInclusive(Boolean(checked))} />
+              Prices include VAT
             </label>
           </div>
 

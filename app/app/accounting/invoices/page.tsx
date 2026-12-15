@@ -318,6 +318,7 @@ export default function InvoicesPage() {
           company={setup.company}
           contacts={setup.contacts.filter((contact) => contact.role !== 'vendor')}
           catalog={setup.catalog}
+          variants={setup.variants}
           discounts={setup.discounts}
           editing={editing}
           onSaved={() => {

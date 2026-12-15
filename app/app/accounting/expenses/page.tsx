@@ -307,6 +307,7 @@ export default function ExpensesPage() {
           company={setup.company}
           contacts={setup.contacts.filter((contact) => contact.role !== 'customer')}
           catalog={setup.catalog}
+          variants={setup.variants}
           discounts={setup.discounts}
           editing={editing}
           onSaved={() => {

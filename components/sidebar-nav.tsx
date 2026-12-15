@@ -23,6 +23,7 @@ import {
   ChevronsUpDown,
   Calculator,
   FileText,
+  Globe,
   Receipt,
   Package,
   FileMinus,
@@ -59,6 +60,7 @@ import {
   Lock,
   ShieldCheck,
   Ticket,
+  Truck,
 } from 'lucide-react'
 import { useState, useMemo } from 'react'
 import { useLicense } from '@/lib/lic/useLicense'
@@ -77,6 +79,10 @@ const ROUTE_FEATURE: Record<string, string> = {
   '/app/accounting/income-tax': 'income_tax',
   '/app/accounting/ura': 'ura_efiling',
   '/app/accounting/bookkeeping': 'bookkeeping',
+  '/app/clients': 'invoicing',
+  '/app/suppliers': 'invoicing',
+  '/app/catalog': 'invoicing',
+  '/app/domains': 'invoicing',
   '/app/hr': 'hr',
   '/app/hr/payroll': 'payroll',
   '/app/hr/paye': 'paye',
@@ -143,6 +149,16 @@ const NAV: NavEntry[] = [
       { label: 'URA e-Filing', href: '/app/accounting/ura', icon: <FileCheck className="w-4 h-4" /> },
       { label: 'Bookkeeping', href: '/app/accounting/bookkeeping', icon: <Book className="w-4 h-4" /> },
       { label: 'Commission Settlements', href: '/app/accounting/commission-settlements', icon: <Banknote className="w-4 h-4" />, superAdminOnly: true },
+    ],
+  },
+  {
+    label: 'Clients & Suppliers',
+    icon: <Users className="w-[18px] h-[18px]" />,
+    children: [
+      { label: 'Clients', href: '/app/clients', icon: <Users className="w-4 h-4" /> },
+      { label: 'Suppliers', href: '/app/suppliers', icon: <Truck className="w-4 h-4" /> },
+      { label: 'Products & Services', href: '/app/catalog', icon: <Package className="w-4 h-4" /> },
+      { label: 'Domains', href: '/app/domains', icon: <Globe className="w-4 h-4" /> },
     ],
   },
   {
