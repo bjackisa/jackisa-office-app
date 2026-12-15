@@ -25,8 +25,10 @@ import {
   Layers,
   ChevronLeft,
   ChevronRight,
+  RefreshCw,
 } from 'lucide-react'
 import { formatMoney } from '@/lib/finance/money'
+import { generateSku } from '@/lib/finance/sku'
 import { BlurDialog, Field, SectionTitle } from '@/components/finance/primitives'
 import { WizardSteps } from '@/components/finance/wizard'
 import type { CatalogItem, CatalogKind, CatalogPreset, CatalogVariant } from '@/lib/finance/types'
@@ -94,6 +96,7 @@ export default function CatalogPage() {
   const [companyId, setCompanyId] = useState<string | null>(null)
   const [userId, setUserId] = useState<string | null>(null)
   const [currency, setCurrency] = useState('UGX')
+  const [companyName, setCompanyName] = useState('')
   const [items, setItems] = useState<CatalogItem[]>([])
   const [variants, setVariants] = useState<CatalogVariant[]>([])
   const [presets, setPresets] = useState<CatalogPreset[]>([])
@@ -120,13 +123,14 @@ export default function CatalogPage() {
     setUserId(ctx.userId)
 
     const [companyRes, itemsRes, variantsRes, presetsRes] = await Promise.all([
-      supabase.from('companies').select('currency').eq('id', ctx.companyId).maybeSingle(),
+      supabase.from('companies').select('currency, name').eq('id', ctx.companyId).maybeSingle(),
       supabase.from('catalog_items').select('*').eq('company_id', ctx.companyId).order('sort_order').order('name'),
       supabase.from('catalog_item_variants').select('*').eq('company_id', ctx.companyId).order('sort_order'),
       supabase.from('catalog_presets').select('*').eq('is_system', true).order('sort_order'),
     ])
 
     setCurrency(String(companyRes.data?.currency || 'UGX'))
+    setCompanyName(String(companyRes.data?.name || ''))
     setItems((itemsRes.data || []) as CatalogItem[])
     setVariants((variantsRes.data || []) as CatalogVariant[])
     setPresets((presetsRes.data || []) as CatalogPreset[])
@@ -140,10 +144,19 @@ export default function CatalogPage() {
   const openNew = () => {
     setStep(0)
     setEditing(null)
-    setForm(blankItem())
+    setForm({
+      ...blankItem(),
+      sku: generateSku({ companyName, category: '', name: '', kind: 'service' }),
+    })
     setError(null)
     setItemDialog(true)
   }
+
+  const regenerateSku = () =>
+    setForm((current) => ({
+      ...current,
+      sku: generateSku({ companyName, category: current.category, name: current.name, kind: current.kind }),
+    }))
 
   const openEdit = (item: CatalogItem) => {
     setStep(0)
@@ -153,7 +166,7 @@ export default function CatalogPage() {
       category: item.category || '',
       kind: item.kind || (item.is_service ? 'service' : 'product'),
       unit: item.unit || 'unit',
-      sku: item.sku || '',
+      sku: item.sku || generateSku({ companyName, category: item.category, name: item.name, kind: item.kind }),
       unit_price: String(item.unit_price ?? ''),
       cost_price: String(item.cost_price ?? ''),
       cost_currency: item.cost_currency || 'UGX',
@@ -211,6 +224,17 @@ export default function CatalogPage() {
     setSaving(true)
     setError(null)
 
+    let sku = form.sku.trim() || generateSku({ companyName, category: form.category, name: form.name, kind: form.kind })
+    const { data: skuClash } = await supabase
+      .from('catalog_items')
+      .select('id')
+      .eq('company_id', companyId)
+      .ilike('sku', sku)
+      .maybeSingle()
+    if (skuClash && skuClash.id !== editing?.id) {
+      sku = generateSku({ companyName, category: form.category, name: form.name, kind: form.kind })
+    }
+
     const payload = {
       company_id: companyId,
       name: form.name.trim(),
@@ -218,7 +242,7 @@ export default function CatalogPage() {
       kind: form.kind,
       is_service: form.kind === 'service',
       unit: form.unit.trim() || 'unit',
-      sku: form.sku.trim() || null,
+      sku,
       unit_price: Number(form.unit_price || 0),
       cost_price: Number(form.cost_price || 0),
       cost_currency: form.cost_currency,
@@ -399,6 +423,7 @@ export default function CatalogPage() {
               <thead>
                 <tr>
                   <th>Item</th>
+                  <th>SKU</th>
                   <th>Category</th>
                   <th>Type</th>
                   <th className="text-right">Price</th>
@@ -416,6 +441,7 @@ export default function CatalogPage() {
                         <span className="block text-[11px] text-muted-foreground">{item.unit || 'unit'}</span>
                       </button>
                     </td>
+                    <td className="font-mono text-[11px] text-muted-foreground">{item.sku || '-'}</td>
                     <td className="text-xs text-muted-foreground">{item.category || '-'}</td>
                     <td>
                       <span className={`badge ${item.kind === 'product' ? 'badge-info' : 'badge-neutral'}`}>
@@ -498,12 +524,27 @@ export default function CatalogPage() {
               <SectionTitle>Item</SectionTitle>
               <div className="grid gap-3 sm:grid-cols-3">
                 <Field label="Name" className="sm:col-span-2">
-                  <Input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+                  <Input
+                    value={form.name}
+                    onChange={(event) => setForm({ ...form, name: event.target.value })}
+                    onBlur={() => {
+                      if (!editing) regenerateSku()
+                    }}
+                  />
                 </Field>
                 <Field label="Category">
                   <Input
                     value={form.category}
-                    onChange={(event) => setForm({ ...form, category: event.target.value })}
+                    onChange={(event) => {
+                      const category = event.target.value
+                      setForm((current) => ({
+                        ...current,
+                        category,
+                        ...(editing
+                          ? {}
+                          : { sku: generateSku({ companyName, category, name: current.name, kind: current.kind }) }),
+                      }))
+                    }}
                     placeholder="Domains, Hosting"
                   />
                 </Field>
@@ -511,7 +552,16 @@ export default function CatalogPage() {
                   <select
                     className="form-select"
                     value={form.kind}
-                    onChange={(event) => setForm({ ...form, kind: event.target.value as CatalogKind })}
+                    onChange={(event) => {
+                      const kind = event.target.value as CatalogKind
+                      setForm((current) => ({
+                        ...current,
+                        kind,
+                        ...(editing
+                          ? {}
+                          : { sku: generateSku({ companyName, category: current.category, name: current.name, kind }) }),
+                      }))
+                    }}
                   >
                     <option value="service">Service</option>
                     <option value="product">Product</option>
@@ -521,7 +571,22 @@ export default function CatalogPage() {
                   <Input value={form.unit} onChange={(event) => setForm({ ...form, unit: event.target.value })} />
                 </Field>
                 <Field label="SKU">
-                  <Input value={form.sku} onChange={(event) => setForm({ ...form, sku: event.target.value })} />
+                  <div className="flex h-10 items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/30 px-3.5">
+                    <span className="truncate font-mono text-sm tracking-wide">{form.sku || 'Generating'}</span>
+                    {!editing || !editing.sku ? (
+                      <button
+                        type="button"
+                        className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+                        onClick={regenerateSku}
+                        title="Generate another SKU"
+                        aria-label="Generate another SKU"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                      </button>
+                    ) : (
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Auto</span>
+                    )}
+                  </div>
                 </Field>
                 <Field label="Description" className="sm:col-span-3">
                   <Input
