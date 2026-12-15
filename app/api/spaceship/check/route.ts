@@ -11,6 +11,14 @@ import { errorResponse, isValidDomain, requireCompanyMember } from '@/lib/spaces
 
 const FX_RATE = 4600
 const MARKUP_PERCENT = 2
+const VAT_PERCENT = 18
+const LEGACY_GTLDS = new Set(['com', 'net', 'org', 'info', 'biz'])
+const CC_TLDS = new Set(['io', 'co'])
+
+function icannFee(tld: string): number {
+  if (CC_TLDS.has(tld)) return 0
+  return LEGACY_GTLDS.has(tld) ? 0.18 : 0.25
+}
 
 function finalPrice(pricing: TldPricing | null, kind: 'register' | 'renew' | 'transfer'): number | null {
   const entry = pricing?.prices?.[kind]?.[0]?.priceInDefaultCurrency?.finalPrice
@@ -48,8 +56,12 @@ export async function GET(request: Request) {
     const renew = finalPrice(pricing, 'renew')
     const register = finalPrice(pricing, 'register')
     const transfer = finalPrice(pricing, 'transfer')
-    const costUgx = renew ? Math.round(renew * FX_RATE) : null
-    const suggestedUgx = costUgx ? Math.round((costUgx * (1 + MARKUP_PERCENT / 100)) / 1000) * 1000 : null
+    const icannUsd = icannFee(tld)
+    const costUgx = renew ? Math.round((renew + icannUsd) * FX_RATE) : null
+    const priceExVat = costUgx ? Math.round(costUgx * (1 + MARKUP_PERCENT / 100)) : null
+    const suggestedUgx = priceExVat
+      ? Math.ceil((priceExVat * (1 + VAT_PERCENT / 100)) / 1000) * 1000
+      : null
 
     return Response.json({
       ok: true,
@@ -62,7 +74,10 @@ export async function GET(request: Request) {
         transfer,
         fxRate: FX_RATE,
         markupPercent: MARKUP_PERCENT,
+        vatPercent: VAT_PERCENT,
+        icannUsd,
         costUgx,
+        priceExVat,
         suggestedUgx,
       },
       tracked: tracked.data || null,

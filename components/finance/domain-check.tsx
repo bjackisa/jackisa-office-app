@@ -10,7 +10,13 @@ import { formatMoney } from '@/lib/finance/money'
 
 interface CheckResult {
   availability?: { result?: string; premiumPricing?: unknown[] }
-  pricing?: { suggestedUgx?: number | null; renew?: number | null }
+  pricing?: {
+    suggestedUgx?: number | null
+    renew?: number | null
+    icannUsd?: number | null
+    vatPercent?: number | null
+    priceExVat?: number | null
+  }
   tracked?: { customer_name?: string | null; expires_at?: string | null; status?: string | null } | null
   registrar?: { expirationDate?: string; lifecycleStatus?: string; autoRenew?: boolean } | null
 }
@@ -105,6 +111,12 @@ export default function DomainCheck({
             >
               {formatMoney(result.pricing.suggestedUgx, currency)}
             </button>
+          ) : null}
+          {result.pricing?.suggestedUgx ? (
+            <span className="text-muted-foreground/70">
+              {result.pricing.icannUsd ? `ICANN USD ${result.pricing.icannUsd.toFixed(2)}` : 'No ICANN fee'}
+              {result.pricing.vatPercent ? ` · ${result.pricing.vatPercent}% VAT included` : ''}
+            </span>
           ) : null}
           {tracked ? (
             <span className="text-muted-foreground">

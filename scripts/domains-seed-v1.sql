@@ -38,9 +38,9 @@ BEGIN
     status, registered_at, expires_at, auto_renew, price, currency, notes
   ) VALUES
     (v_company, 'jackisa.com', NULL, NULL, v_variant,
-     'registered', '2026-06-09', '2027-06-09', true, 51000, 'UGX', 'Company domain'),
+     'registered', '2026-06-09', '2027-06-09', true, 62000, 'UGX', 'Company domain'),
     (v_company, 'officeessentialinteriors.com', v_customer, v_invoice, v_variant,
-     'registered', '2026-12-10', '2027-12-10', true, 51000, 'UGX', 'Client domain')
+     'registered', '2026-12-10', '2027-12-10', true, 62000, 'UGX', 'Client domain')
   ON CONFLICT (company_id, domain) DO UPDATE SET
     customer_id = EXCLUDED.customer_id,
     invoice_id = EXCLUDED.invoice_id,

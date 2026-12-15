@@ -28,6 +28,7 @@ const wanted = {
   SPACESHIP_API_KEY: local.SPACESHIP_API_KEY,
   SPACESHIP_API_SECRET: local.SPACESHIP_API_SECRET,
   SPACESHIP_API_BASE: local.SPACESHIP_API_BASE || 'https://spaceship.dev/api/v1',
+  HOSTINGER_API_TOKEN: local.HOSTINGER_API_TOKEN,
 }
 
 for (const [key, value] of Object.entries(wanted)) {
