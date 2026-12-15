@@ -22,7 +22,7 @@ body {
 
 @layer base {
   :root {
-    /* Jackisa Office — Refined Premium Theme */
+    /* Jackisa Office - Refined Premium Theme */
     --background: 220 20% 98%;
     --foreground: 220 25% 10%;
     --card: 0 0% 100%;
@@ -54,7 +54,7 @@ body {
     --input: 220 13% 91%;
     --ring: 225 84% 50%;
     
-    /* Chart Colors — harmonious palette */
+    /* Chart Colors - harmonious palette */
     --chart-1: 225 84% 50%;
     --chart-2: 173 58% 39%;
     --chart-3: 280 60% 55%;
@@ -63,7 +63,7 @@ body {
     
     --radius: 0.75rem;
     
-    /* Sidebar — deep dark with subtle blue tint */
+    /* Sidebar - deep dark with subtle blue tint */
     --sidebar-background: 224 40% 8%;
     --sidebar-foreground: 220 15% 90%;
     --sidebar-primary: 225 84% 55%;

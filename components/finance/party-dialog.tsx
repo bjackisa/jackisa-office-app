@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { BlurDialog, Field, SectionTitle } from './primitives'
+import { WizardSteps } from './wizard'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { Customer, PartyRole } from '@/lib/finance/types'
 
 export type PartyKind = 'client' | 'supplier'
@@ -70,11 +72,13 @@ export default function PartyDialog({
   const [form, setForm] = useState<PartyForm>(emptyForm)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [step, setStep] = useState(0)
 
   useEffect(() => {
     if (!open) return
     setError(null)
     setSaving(false)
+    setStep(0)
     if (party) {
       setForm({
         name: party.name || '',
@@ -100,6 +104,17 @@ export default function PartyDialog({
   }, [open, party])
 
   const set = (patch: Partial<PartyForm>) => setForm((current) => ({ ...current, ...patch }))
+
+  const STEPS = ['Identity', 'Account']
+
+  const nextStep = () => {
+    setError(null)
+    if (!form.name.trim()) {
+      setError('Add a name')
+      return
+    }
+    setStep(1)
+  }
 
   const submit = async () => {
     if (!form.name.trim()) {
@@ -169,104 +184,129 @@ export default function PartyDialog({
     <BlurDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={party ? `Edit ${kind}` : `New ${kind}`}
+      title={`${party ? `Edit ${kind}` : `New ${kind}`} · ${STEPS[step]}`}
       footer={
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={saving}>
             Cancel
           </Button>
-          <Button size="sm" onClick={submit} disabled={saving}>
-            {saving ? 'Saving' : 'Save'}
-          </Button>
+          {step > 0 ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setError(null)
+                setStep(step - 1)
+              }}
+              disabled={saving}
+            >
+              <ChevronLeft className="mr-1 h-3.5 w-3.5" />
+              Back
+            </Button>
+          ) : null}
+          {step === 0 ? (
+            <Button size="sm" onClick={nextStep} disabled={saving}>
+              Next
+              <ChevronRight className="ml-1 h-3.5 w-3.5" />
+            </Button>
+          ) : (
+            <Button size="sm" onClick={submit} disabled={saving}>
+              {saving ? 'Saving' : 'Save'}
+            </Button>
+          )}
         </div>
       }
     >
       <div className="space-y-5">
-        <section>
-          <SectionTitle>Identity</SectionTitle>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Name" className="sm:col-span-2">
-              <Input value={form.name} onChange={(event) => set({ name: event.target.value })} />
-            </Field>
-            <Field label="Code">
-              <Input value={form.code} onChange={(event) => set({ code: event.target.value })} />
-            </Field>
-            <Field label="Company name" className="sm:col-span-2">
-              <Input
-                value={form.company_name}
-                onChange={(event) => set({ company_name: event.target.value })}
-                onFocus={() => !form.is_company && set({ is_company: true })}
-              />
-            </Field>
-            <Field label="Attention">
-              <Input value={form.attention} onChange={(event) => set({ attention: event.target.value })} />
-            </Field>
-            <Field label="Email">
-              <Input type="email" value={form.email} onChange={(event) => set({ email: event.target.value })} />
-            </Field>
-            <Field label="Phone">
-              <Input type="tel" value={form.phone} onChange={(event) => set({ phone: event.target.value })} />
-            </Field>
-            <Field label="City">
-              <Input value={form.city} onChange={(event) => set({ city: event.target.value })} />
-            </Field>
-            <Field label="Address" className="sm:col-span-2">
-              <Input value={form.address} onChange={(event) => set({ address: event.target.value })} />
-            </Field>
-            <Field label="TIN">
-              <Input value={form.tin} onChange={(event) => set({ tin: event.target.value })} />
-            </Field>
-            <Field label="Registration no.">
-              <Input
-                value={form.registration_number}
-                onChange={(event) => set({ registration_number: event.target.value })}
-              />
-            </Field>
-            <label className="flex items-end gap-2 pb-2 text-sm">
-              <Checkbox checked={form.is_company} onCheckedChange={(checked) => set({ is_company: Boolean(checked) })} />
-              Company
-            </label>
-          </div>
-        </section>
+        <WizardSteps steps={STEPS} current={step} />
 
-        <section>
-          <SectionTitle>Account</SectionTitle>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Status">
-              <select className="form-select" value={form.status} onChange={(event) => set({ status: event.target.value })}>
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-                <option value="blocked">Blocked</option>
-              </select>
-            </Field>
-            <Field label="Payment terms (days)">
-              <Input
-                inputMode="numeric"
-                value={form.payment_terms_days}
-                onChange={(event) => set({ payment_terms_days: event.target.value })}
-              />
-            </Field>
-            <Field label="Credit limit">
-              <Input
-                inputMode="decimal"
-                value={form.credit_limit}
-                onChange={(event) => set({ credit_limit: event.target.value })}
-              />
-            </Field>
-            {kind === 'supplier' ? (
-              <Field label="Category">
+        {step === 0 ? (
+          <section className="rounded-xl border border-border/50 bg-card/40 p-4">
+            <SectionTitle>Identity</SectionTitle>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="Name" className="sm:col-span-2">
+                <Input value={form.name} onChange={(event) => set({ name: event.target.value })} />
+              </Field>
+              <Field label="Code">
+                <Input value={form.code} onChange={(event) => set({ code: event.target.value })} />
+              </Field>
+              <Field label="Company name" className="sm:col-span-2">
                 <Input
-                  value={form.supplier_category}
-                  onChange={(event) => set({ supplier_category: event.target.value })}
-                  placeholder="Domains, Hosting, Logistics"
+                  value={form.company_name}
+                  onChange={(event) => set({ company_name: event.target.value })}
+                  onFocus={() => !form.is_company && set({ is_company: true })}
                 />
               </Field>
-            ) : null}
-            <Field label="Notes" className="sm:col-span-2">
-              <Input value={form.notes} onChange={(event) => set({ notes: event.target.value })} />
-            </Field>
-          </div>
-        </section>
+              <Field label="Attention">
+                <Input value={form.attention} onChange={(event) => set({ attention: event.target.value })} />
+              </Field>
+              <Field label="Email">
+                <Input type="email" value={form.email} onChange={(event) => set({ email: event.target.value })} />
+              </Field>
+              <Field label="Phone">
+                <Input type="tel" value={form.phone} onChange={(event) => set({ phone: event.target.value })} />
+              </Field>
+              <Field label="City">
+                <Input value={form.city} onChange={(event) => set({ city: event.target.value })} />
+              </Field>
+              <Field label="Address" className="sm:col-span-2">
+                <Input value={form.address} onChange={(event) => set({ address: event.target.value })} />
+              </Field>
+              <Field label="TIN">
+                <Input value={form.tin} onChange={(event) => set({ tin: event.target.value })} />
+              </Field>
+              <Field label="Registration no.">
+                <Input
+                  value={form.registration_number}
+                  onChange={(event) => set({ registration_number: event.target.value })}
+                />
+              </Field>
+              <label className="flex items-end gap-2 pb-2 text-sm">
+                <Checkbox checked={form.is_company} onCheckedChange={(checked) => set({ is_company: Boolean(checked) })} />
+                Company
+              </label>
+            </div>
+          </section>
+        ) : (
+          <section className="rounded-xl border border-border/50 bg-card/40 p-4">
+            <SectionTitle>Account</SectionTitle>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="Status">
+                <select className="form-select" value={form.status} onChange={(event) => set({ status: event.target.value })}>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                  <option value="blocked">Blocked</option>
+                </select>
+              </Field>
+              <Field label="Payment terms (days)">
+                <Input
+                  inputMode="numeric"
+                  value={form.payment_terms_days}
+                  onChange={(event) => set({ payment_terms_days: event.target.value })}
+                />
+              </Field>
+              <Field label="Credit limit">
+                <Input
+                  inputMode="decimal"
+                  value={form.credit_limit}
+                  onChange={(event) => set({ credit_limit: event.target.value })}
+                />
+              </Field>
+              {kind === 'supplier' ? (
+                <Field label="Category">
+                  <Input
+                    value={form.supplier_category}
+                    onChange={(event) => set({ supplier_category: event.target.value })}
+                    placeholder="Domains, Hosting, Logistics"
+                  />
+                </Field>
+              ) : null}
+              <Field label="Notes" className="sm:col-span-2">
+                <Input value={form.notes} onChange={(event) => set({ notes: event.target.value })} />
+              </Field>
+            </div>
+          </section>
+        )}
 
         {error ? <p className="text-xs text-red-600">{error}</p> : null}
       </div>

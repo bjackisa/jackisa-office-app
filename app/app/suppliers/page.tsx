@@ -298,7 +298,7 @@ export default function SuppliersPage() {
                         <span className="block text-[11px] text-muted-foreground">{supplier.email || supplier.phone || ''}</span>
                       </button>
                     </td>
-                    <td className="text-xs text-muted-foreground">{supplier.supplier_category || '—'}</td>
+                    <td className="text-xs text-muted-foreground">{supplier.supplier_category || '-'}</td>
                     <td className="text-right font-mono text-xs">{supplier.bill_count}</td>
                     <td className="text-right font-mono text-sm tabular-nums">
                       {formatMoney(supplier.total_billed, currency)}
@@ -413,10 +413,10 @@ export default function SuppliersPage() {
                           <td className="text-sm">{line.label}</td>
                           <td className="font-mono text-[11px] text-muted-foreground">{line.reference}</td>
                           <td className="text-right font-mono text-sm tabular-nums">
-                            {line.debit ? formatMoney(line.debit, currency) : '—'}
+                            {line.debit ? formatMoney(line.debit, currency) : '-'}
                           </td>
                           <td className="text-right font-mono text-sm tabular-nums">
-                            {line.credit ? formatMoney(line.credit, currency) : '—'}
+                            {line.credit ? formatMoney(line.credit, currency) : '-'}
                           </td>
                           <td className="text-right font-mono text-sm font-semibold tabular-nums">
                             {formatMoney(line.balance, currency)}

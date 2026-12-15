@@ -219,11 +219,11 @@ export default function ClientsPage() {
                       </button>
                     </td>
                     <td>
-                      <span className="block text-xs text-muted-foreground">{client.email || '—'}</span>
+                      <span className="block text-xs text-muted-foreground">{client.email || '-'}</span>
                       <span className="block text-[11px] text-muted-foreground/60">{client.phone || ''}</span>
                     </td>
                     <td className="text-right font-mono text-xs">
-                      {client.payment_terms_days ? `${client.payment_terms_days}d` : '—'}
+                      {client.payment_terms_days ? `${client.payment_terms_days}d` : '-'}
                     </td>
                     <td className="text-right font-mono text-sm tabular-nums">
                       {formatMoney(client.invoiced, currency)}
@@ -294,15 +294,15 @@ export default function ClientsPage() {
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div>
                 <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Email</p>
-                <p>{statement.email || '—'}</p>
+                <p>{statement.email || '-'}</p>
               </div>
               <div>
                 <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Phone</p>
-                <p>{statement.phone || '—'}</p>
+                <p>{statement.phone || '-'}</p>
               </div>
               <div>
                 <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Code</p>
-                <p className="font-mono text-xs">{statement.code || '—'}</p>
+                <p className="font-mono text-xs">{statement.code || '-'}</p>
               </div>
               <div>
                 <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Credit limit</p>

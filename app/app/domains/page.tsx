@@ -95,7 +95,7 @@ const dayDiff = (date?: string | null) => {
 }
 
 const recordValue = (record: DnsRecord) =>
-  record.address || record.cname || record.aliasName || record.value || record.exchange || record.nameserver || '—'
+  record.address || record.cname || record.aliasName || record.value || record.exchange || record.nameserver || '-'
 
 export default function DomainsPage() {
   const [companyId, setCompanyId] = useState<string | null>(null)
@@ -478,9 +478,9 @@ export default function DomainsPage() {
                         <span className="block text-[11px] text-muted-foreground">{row.invoiceNumber}</span>
                       ) : null}
                     </td>
-                    <td className="text-xs text-muted-foreground">{row.customerName || '—'}</td>
+                    <td className="text-xs text-muted-foreground">{row.customerName || '-'}</td>
                     <td className="font-mono text-xs">
-                      {row.expires || '—'}
+                      {row.expires || '-'}
                       {row.expires && dayDiff(row.expires) <= 30 ? (
                         <span className="block text-[10px] text-amber-500">{dayDiff(row.expires)}d</span>
                       ) : null}
@@ -704,15 +704,15 @@ export default function DomainsPage() {
               </div>
               <div>
                 <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Expires</p>
-                <p className="font-medium">{detail.expires || '—'}</p>
+                <p className="font-medium">{detail.expires || '-'}</p>
               </div>
               <div>
                 <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Client</p>
-                <p className="font-medium">{detail.customerName || '—'}</p>
+                <p className="font-medium">{detail.customerName || '-'}</p>
               </div>
               <div>
                 <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Invoice</p>
-                <p className="font-medium">{detail.invoiceNumber || '—'}</p>
+                <p className="font-medium">{detail.invoiceNumber || '-'}</p>
               </div>
             </div>
 
@@ -760,7 +760,7 @@ export default function DomainsPage() {
                               <td className="font-mono text-xs">{record.type}</td>
                               <td className="font-mono text-xs">{record.name}</td>
                               <td className="font-mono text-xs">{recordValue(record)}</td>
-                              <td className="font-mono text-xs">{record.ttl || '—'}</td>
+                              <td className="font-mono text-xs">{record.ttl || '-'}</td>
                               <td>
                                 <button
                                   className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10"

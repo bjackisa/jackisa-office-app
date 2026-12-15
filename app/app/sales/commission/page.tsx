@@ -91,7 +91,7 @@ function DetailRow({ label, value, mono }: { label: string; value: string; mono?
   return (
     <div className="flex items-start justify-between gap-4 border-b border-border/40 py-2 last:border-0">
       <span className="text-xs text-muted-foreground">{label}</span>
-      <span className={`text-right text-sm text-foreground ${mono ? 'font-mono' : ''}`}>{value || '—'}</span>
+      <span className={`text-right text-sm text-foreground ${mono ? 'font-mono' : ''}`}>{value || '-'}</span>
     </div>
   )
 }

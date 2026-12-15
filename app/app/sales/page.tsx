@@ -75,11 +75,11 @@ export default function SalesDashboard() {
   }, [])
 
   const cards = [
-    { label: 'Total Sales', value: loading ? '—' : money(stats.sales), icon: ShoppingCart, gradient: 'from-emerald-500 to-green-600' },
-    { label: 'Orders', value: loading ? '—' : String(stats.orders), icon: ClipboardList, gradient: 'from-blue-500 to-blue-600' },
-    { label: 'Team Commissions', value: loading ? '—' : money(stats.teamCommissions), icon: Users, gradient: 'from-violet-500 to-purple-600' },
-    ...(superAdmin ? [{ label: 'Commission Revenue', value: loading ? '—' : money(stats.platformCommission), icon: Percent, gradient: 'from-rose-500 to-pink-600' }] : []),
-    { label: 'Revenue', value: loading ? '—' : money(stats.sales + stats.platformCommission), icon: DollarSign, gradient: 'from-amber-500 to-orange-500' },
+    { label: 'Total Sales', value: loading ? '-' : money(stats.sales), icon: ShoppingCart, gradient: 'from-emerald-500 to-green-600' },
+    { label: 'Orders', value: loading ? '-' : String(stats.orders), icon: ClipboardList, gradient: 'from-blue-500 to-blue-600' },
+    { label: 'Team Commissions', value: loading ? '-' : money(stats.teamCommissions), icon: Users, gradient: 'from-violet-500 to-purple-600' },
+    ...(superAdmin ? [{ label: 'Commission Revenue', value: loading ? '-' : money(stats.platformCommission), icon: Percent, gradient: 'from-rose-500 to-pink-600' }] : []),
+    { label: 'Revenue', value: loading ? '-' : money(stats.sales + stats.platformCommission), icon: DollarSign, gradient: 'from-amber-500 to-orange-500' },
   ]
 
   return (

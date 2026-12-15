@@ -23,9 +23,12 @@ import {
   Briefcase,
   Boxes,
   Layers,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react'
 import { formatMoney } from '@/lib/finance/money'
 import { BlurDialog, Field, SectionTitle } from '@/components/finance/primitives'
+import { WizardSteps } from '@/components/finance/wizard'
 import type { CatalogItem, CatalogKind, CatalogPreset, CatalogVariant } from '@/lib/finance/types'
 
 interface VariantDraft {
@@ -102,6 +105,7 @@ export default function CatalogPage() {
   const [editing, setEditing] = useState<CatalogItem | null>(null)
   const [form, setForm] = useState<ItemForm>(blankItem)
   const [saving, setSaving] = useState(false)
+  const [step, setStep] = useState(0)
   const [applying, setApplying] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -134,6 +138,7 @@ export default function CatalogPage() {
   }, [load])
 
   const openNew = () => {
+    setStep(0)
     setEditing(null)
     setForm(blankItem())
     setError(null)
@@ -141,6 +146,7 @@ export default function CatalogPage() {
   }
 
   const openEdit = (item: CatalogItem) => {
+    setStep(0)
     setEditing(item)
     setForm({
       name: item.name,
@@ -175,6 +181,27 @@ export default function CatalogPage() {
       ...current,
       variants: current.variants.map((variant) => (variant.key === key ? { ...variant, ...patch } : variant)),
     }))
+
+  const STEPS = ['Item', 'Price', 'Options']
+
+  const nextStep = () => {
+    setError(null)
+    if (step === 0) {
+      if (!form.name.trim()) {
+        setError('Add a name')
+        return
+      }
+      setStep(1)
+      return
+    }
+    if (step === 1) {
+      if (!(Number(form.unit_price) > 0)) {
+        setError('Add a price')
+        return
+      }
+      setStep(2)
+    }
+  }
 
   const saveItem = async () => {
     if (!companyId || !form.name.trim()) {
@@ -389,14 +416,14 @@ export default function CatalogPage() {
                         <span className="block text-[11px] text-muted-foreground">{item.unit || 'unit'}</span>
                       </button>
                     </td>
-                    <td className="text-xs text-muted-foreground">{item.category || '—'}</td>
+                    <td className="text-xs text-muted-foreground">{item.category || '-'}</td>
                     <td>
                       <span className={`badge ${item.kind === 'product' ? 'badge-info' : 'badge-neutral'}`}>
                         {item.kind}
                       </span>
                     </td>
                     <td className="text-right font-mono text-sm tabular-nums">{priceLabel(item)}</td>
-                    <td className="text-right font-mono text-xs">{variantsFor(item.id).length || '—'}</td>
+                    <td className="text-right font-mono text-xs">{variantsFor(item.id).length || '-'}</td>
                     <td>
                       <span className={`badge ${item.is_active ? 'badge-success' : 'badge-neutral'}`}>
                         {item.is_active ? 'active' : 'hidden'}
@@ -429,179 +456,210 @@ export default function CatalogPage() {
       <BlurDialog
         open={itemDialog}
         onOpenChange={setItemDialog}
-        title={editing ? 'Edit item' : 'New item'}
+        title={`${editing ? 'Edit item' : 'New item'} · ${STEPS[step]}`}
         wide
         footer={
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => setItemDialog(false)} disabled={saving}>
               Cancel
             </Button>
-            <Button size="sm" onClick={saveItem} disabled={saving}>
-              {saving ? 'Saving' : 'Save'}
-            </Button>
+            {step > 0 ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setError(null)
+                  setStep(step - 1)
+                }}
+                disabled={saving}
+              >
+                <ChevronLeft className="mr-1 h-3.5 w-3.5" />
+                Back
+              </Button>
+            ) : null}
+            {step < STEPS.length - 1 ? (
+              <Button size="sm" onClick={nextStep} disabled={saving}>
+                Next
+                <ChevronRight className="ml-1 h-3.5 w-3.5" />
+              </Button>
+            ) : (
+              <Button size="sm" onClick={saveItem} disabled={saving}>
+                {saving ? 'Saving' : 'Save'}
+              </Button>
+            )}
           </div>
         }
       >
         <div className="space-y-5">
-          <section>
-            <SectionTitle>Item</SectionTitle>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Name" className="sm:col-span-2">
-                <Input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
-              </Field>
-              <Field label="Category">
-                <Input
-                  value={form.category}
-                  onChange={(event) => setForm({ ...form, category: event.target.value })}
-                  placeholder="Domains, Hosting"
-                />
-              </Field>
-              <Field label="Type">
-                <select
-                  className="form-select"
-                  value={form.kind}
-                  onChange={(event) => setForm({ ...form, kind: event.target.value as CatalogKind })}
-                >
-                  <option value="service">Service</option>
-                  <option value="product">Product</option>
-                </select>
-              </Field>
-              <Field label="Unit">
-                <Input value={form.unit} onChange={(event) => setForm({ ...form, unit: event.target.value })} />
-              </Field>
-              <Field label="SKU">
-                <Input value={form.sku} onChange={(event) => setForm({ ...form, sku: event.target.value })} />
-              </Field>
-              <Field label="Description" className="sm:col-span-3">
-                <Input
-                  value={form.description}
-                  onChange={(event) => setForm({ ...form, description: event.target.value })}
-                />
-              </Field>
-            </div>
-          </section>
+          <WizardSteps steps={STEPS} current={step} />
 
-          <section>
-            <SectionTitle>Price</SectionTitle>
-            <div className="grid gap-3 sm:grid-cols-4">
-              <Field label="Price">
-                <Input
-                  inputMode="decimal"
-                  value={form.unit_price}
-                  onChange={(event) => setForm({ ...form, unit_price: event.target.value })}
-                />
-              </Field>
-              <Field label="Cost">
-                <Input
-                  inputMode="decimal"
-                  value={form.cost_price}
-                  onChange={(event) => setForm({ ...form, cost_price: event.target.value })}
-                />
-              </Field>
-              <Field label="Currency">
-                <select
-                  className="form-select"
-                  value={form.cost_currency}
-                  onChange={(event) => setForm({ ...form, cost_currency: event.target.value })}
-                >
-                  <option value="UGX">UGX</option>
-                  <option value="USD">USD</option>
-                </select>
-              </Field>
-              <Field label="Markup %">
-                <Input
-                  inputMode="decimal"
-                  value={form.markup_percent}
-                  onChange={(event) => setForm({ ...form, markup_percent: event.target.value })}
-                />
-              </Field>
-            </div>
-            <div className="mt-3 flex items-center gap-5">
-              <label className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  checked={form.tax_inclusive}
-                  onCheckedChange={(checked) => setForm({ ...form, tax_inclusive: Boolean(checked) })}
-                />
-                Tax inclusive
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  checked={form.is_active}
-                  onCheckedChange={(checked) => setForm({ ...form, is_active: Boolean(checked) })}
-                />
-                Active
-              </label>
-            </div>
-          </section>
-
-          <section>
-            <SectionTitle
-              action={
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setForm((current) => ({ ...current, variants: [...current.variants, blankVariant()] }))}
-                >
-                  <Plus className="w-3.5 h-3.5 mr-1" /> Option
-                </Button>
-              }
-            >
-              Options
-            </SectionTitle>
-            {form.variants.length === 0 ? (
-              <p className="py-4 text-center text-sm text-muted-foreground">No options</p>
-            ) : (
-              <div className="space-y-2">
-                <div className="grid grid-cols-12 gap-2 text-[11px] uppercase tracking-wide text-muted-foreground/70">
-                  <span className="col-span-4">Name</span>
-                  <span className="col-span-3 text-right">Price</span>
-                  <span className="col-span-3 text-right">Cost</span>
-                  <span className="col-span-1 text-right">Mo.</span>
-                  <span className="col-span-1" />
-                </div>
-                {form.variants.map((variant) => (
-                  <div key={variant.key} className="grid grid-cols-12 items-center gap-2">
-                    <Input
-                      className="col-span-4"
-                      placeholder=".com, Premium"
-                      value={variant.name}
-                      onChange={(event) => setVariant(variant.key, { name: event.target.value })}
-                    />
-                    <Input
-                      className="col-span-3 text-right"
-                      inputMode="decimal"
-                      value={variant.unit_price}
-                      onChange={(event) => setVariant(variant.key, { unit_price: event.target.value })}
-                    />
-                    <Input
-                      className="col-span-3 text-right"
-                      inputMode="decimal"
-                      value={variant.cost_price}
-                      onChange={(event) => setVariant(variant.key, { cost_price: event.target.value })}
-                    />
-                    <Input
-                      className="col-span-1 text-right"
-                      inputMode="numeric"
-                      value={variant.duration_months}
-                      onChange={(event) => setVariant(variant.key, { duration_months: event.target.value })}
-                    />
-                    <button
-                      type="button"
-                      className="col-span-1 flex h-9 items-center justify-center rounded-lg text-muted-foreground/50 transition-colors hover:bg-red-50 hover:text-red-500"
-                      onClick={() =>
-                        setForm((current) => ({
-                          ...current,
-                          variants: current.variants.filter((row) => row.key !== variant.key),
-                        }))
-                      }
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))}
+          {step === 0 ? (
+            <section className="rounded-xl border border-border/50 bg-card/40 p-4">
+              <SectionTitle>Item</SectionTitle>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Field label="Name" className="sm:col-span-2">
+                  <Input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+                </Field>
+                <Field label="Category">
+                  <Input
+                    value={form.category}
+                    onChange={(event) => setForm({ ...form, category: event.target.value })}
+                    placeholder="Domains, Hosting"
+                  />
+                </Field>
+                <Field label="Type">
+                  <select
+                    className="form-select"
+                    value={form.kind}
+                    onChange={(event) => setForm({ ...form, kind: event.target.value as CatalogKind })}
+                  >
+                    <option value="service">Service</option>
+                    <option value="product">Product</option>
+                  </select>
+                </Field>
+                <Field label="Unit">
+                  <Input value={form.unit} onChange={(event) => setForm({ ...form, unit: event.target.value })} />
+                </Field>
+                <Field label="SKU">
+                  <Input value={form.sku} onChange={(event) => setForm({ ...form, sku: event.target.value })} />
+                </Field>
+                <Field label="Description" className="sm:col-span-3">
+                  <Input
+                    value={form.description}
+                    onChange={(event) => setForm({ ...form, description: event.target.value })}
+                  />
+                </Field>
               </div>
-            )}
-          </section>
+            </section>
+          ) : null}
+
+          {step === 1 ? (
+            <section className="rounded-xl border border-border/50 bg-card/40 p-4">
+              <SectionTitle>Price</SectionTitle>
+              <div className="grid gap-3 sm:grid-cols-4">
+                <Field label="Price">
+                  <Input
+                    inputMode="decimal"
+                    value={form.unit_price}
+                    onChange={(event) => setForm({ ...form, unit_price: event.target.value })}
+                  />
+                </Field>
+                <Field label="Cost">
+                  <Input
+                    inputMode="decimal"
+                    value={form.cost_price}
+                    onChange={(event) => setForm({ ...form, cost_price: event.target.value })}
+                  />
+                </Field>
+                <Field label="Currency">
+                  <select
+                    className="form-select"
+                    value={form.cost_currency}
+                    onChange={(event) => setForm({ ...form, cost_currency: event.target.value })}
+                  >
+                    <option value="UGX">UGX</option>
+                    <option value="USD">USD</option>
+                  </select>
+                </Field>
+                <Field label="Markup %">
+                  <Input
+                    inputMode="decimal"
+                    value={form.markup_percent}
+                    onChange={(event) => setForm({ ...form, markup_percent: event.target.value })}
+                  />
+                </Field>
+              </div>
+              <div className="mt-3 flex items-center gap-5">
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={form.tax_inclusive}
+                    onCheckedChange={(checked) => setForm({ ...form, tax_inclusive: Boolean(checked) })}
+                  />
+                  Tax inclusive
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={form.is_active}
+                    onCheckedChange={(checked) => setForm({ ...form, is_active: Boolean(checked) })}
+                  />
+                  Active
+                </label>
+              </div>
+            </section>
+          ) : null}
+
+          {step === 2 ? (
+            <section className="rounded-xl border border-border/50 bg-card/40 p-4">
+              <SectionTitle
+                action={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setForm((current) => ({ ...current, variants: [...current.variants, blankVariant()] }))}
+                  >
+                    <Plus className="mr-1 h-3.5 w-3.5" /> Option
+                  </Button>
+                }
+              >
+                Options
+              </SectionTitle>
+              {form.variants.length === 0 ? (
+                <p className="py-4 text-center text-sm text-muted-foreground">No options</p>
+              ) : (
+                <div className="space-y-3">
+                  {form.variants.map((variant) => (
+                    <div key={variant.key} className="grid gap-3 rounded-xl border border-border/50 bg-background/60 p-3 sm:grid-cols-12">
+                      <Field label="Name" className="sm:col-span-4">
+                        <Input
+                          placeholder=".com, Premium"
+                          value={variant.name}
+                          onChange={(event) => setVariant(variant.key, { name: event.target.value })}
+                        />
+                      </Field>
+                      <Field label="Price" className="sm:col-span-3">
+                        <Input
+                          className="text-right"
+                          inputMode="decimal"
+                          value={variant.unit_price}
+                          onChange={(event) => setVariant(variant.key, { unit_price: event.target.value })}
+                        />
+                      </Field>
+                      <Field label="Cost" className="sm:col-span-3">
+                        <Input
+                          className="text-right"
+                          inputMode="decimal"
+                          value={variant.cost_price}
+                          onChange={(event) => setVariant(variant.key, { cost_price: event.target.value })}
+                        />
+                      </Field>
+                      <Field label="Mo." className="sm:col-span-1">
+                        <Input
+                          className="text-right"
+                          inputMode="numeric"
+                          value={variant.duration_months}
+                          onChange={(event) => setVariant(variant.key, { duration_months: event.target.value })}
+                        />
+                      </Field>
+                      <div className="flex items-end sm:col-span-1">
+                        <button
+                          type="button"
+                          className="flex h-10 w-full items-center justify-center rounded-lg text-muted-foreground/50 transition-colors hover:bg-red-50 hover:text-red-500"
+                          onClick={() =>
+                            setForm((current) => ({
+                              ...current,
+                              variants: current.variants.filter((row) => row.key !== variant.key),
+                            }))
+                          }
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          ) : null}
 
           {error ? <p className="text-xs text-red-600">{error}</p> : null}
         </div>
