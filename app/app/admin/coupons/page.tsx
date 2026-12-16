@@ -62,7 +62,7 @@ type AccountOption = {
   license_status: string | null
 }
 
-const TIERS = ['basic', 'pro', 'platinum', 'enterprise']
+const TIERS = ['basic', 'pro', 'platinum']
 const INTERVALS = [1, 3, 6, 12, 24, 36]
 const BENEFITS = [
   { value: 'percent', label: 'Percentage off' },

@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
-import { hasFeature as gateFeature, registerFeatureCatalogue, type GateContext, type Tier } from '@/lib/lic/features'
+import { featureAccess, registerFeatureCatalogue, type FeatureAccess, type GateContext, type Tier } from '@/lib/lic/features'
 import { profileFor } from '@/lib/industries'
 import { apiFetch } from '@/lib/api'
 
@@ -28,6 +28,7 @@ export interface LicenseState {
   companyId: string | null
   refresh: () => Promise<void>
   can: (slug: string) => boolean
+  access: (slug: string) => FeatureAccess
 }
 
 const defaultState: LicenseState = {
@@ -52,6 +53,7 @@ const defaultState: LicenseState = {
   companyId: null,
   refresh: async () => {},
   can: () => true,
+  access: () => ({ allowed: true }),
 }
 
 const LicenseContext = createContext<LicenseState>(defaultState)
@@ -192,6 +194,7 @@ export function LicenseProvider({
         companyId,
         refresh: load,
         can: () => true,
+        access: () => ({ allowed: true }),
       })
     } catch (err) {
       console.error('[license] load failed', err)
@@ -246,8 +249,10 @@ export function LicenseProvider({
     run()
   }, [companyId, userId, state.licenseKey])
 
-  const can = useCallback(
-    (slug: string) => {
+  const access = useCallback(
+    (slug: string): FeatureAccess => {
+      // Licence must be valid and within caps for anything to work.
+      if (state.status !== 'unknown' && !state.valid) return { allowed: false, reason: 'licence' }
       const ctx: GateContext = {
         tier: state.tier,
         companyKind,
@@ -256,14 +261,14 @@ export function LicenseProvider({
         roleGrants: state.roleGrants,
         isAdminRole: state.isAdminRole,
       }
-      // Licence must be valid and within caps for anything to work.
-      if (state.status !== 'unknown' && !state.valid) return false
-      return gateFeature(slug, ctx)
+      return featureAccess(slug, ctx)
     },
     [state.tier, state.overrides, state.roleGrants, state.isAdminRole, state.valid, state.status, companyKind, industry]
   )
 
-  const value = useMemo(() => ({ ...state, refresh: load, can }), [state, load, can])
+  const can = useCallback((slug: string) => access(slug).allowed, [access])
+
+  const value = useMemo(() => ({ ...state, refresh: load, can, access }), [state, load, can, access])
 
   return <LicenseContext.Provider value={value}>{children}</LicenseContext.Provider>
 }

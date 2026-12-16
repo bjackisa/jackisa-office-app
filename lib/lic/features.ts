@@ -9,6 +9,14 @@
 
 export type Tier = 'basic' | 'pro' | 'platinum' | 'enterprise'
 
+/** User-facing plan names. The database uses `platinum`; the product calls it Platinum. */
+export const TIER_LABELS: Record<Tier, string> = {
+  basic: 'Starter',
+  pro: 'Growth',
+  platinum: 'Platinum',
+  enterprise: 'Enterprise',
+}
+
 /** Company kinds, mirroring companies.kind. */
 export type CompanyKind = 'company' | 'institution' | 'ngo' | 'individual' | 'cooperative'
 
@@ -21,9 +29,9 @@ export const TIER_RANK: Record<Tier, number> = {
 
 /** Features that only make sense for certain kinds of organisation. */
 export const FEATURE_KINDS: Record<string, CompanyKind[]> = {
-  education: ['institution', 'ngo'],
-  students: ['institution', 'ngo'],
-  coursework: ['institution', 'ngo'],
+  education: ['company', 'institution', 'ngo'],
+  students: ['company', 'institution', 'ngo'],
+  coursework: ['company', 'institution', 'ngo'],
   investment: ['company', 'cooperative', 'individual'],
   unit_trust: ['company', 'cooperative', 'individual'],
   dividends: ['company', 'cooperative'],
@@ -96,10 +104,27 @@ export interface GateContext {
   isAdminRole?: boolean
 }
 
-export function hasFeature(slug: string, ctx: GateContext): boolean {
+export type FeatureDenialReason = 'tier' | 'kind' | 'override' | 'role' | 'licence'
+
+export interface FeatureAccess {
+  allowed: boolean
+  reason?: FeatureDenialReason
+  /** The lowest plan that unlocks the feature, when `reason` is `tier`. */
+  requiredTier?: Tier
+}
+
+/**
+ * Explain a feature decision, not just whether it is allowed. The sidebar uses
+ * this so a workspace-type restriction is never misreported as a plan upgrade.
+ */
+export function featureAccess(slug: string, ctx: GateContext): FeatureAccess {
   const feature = featureDef(slug)
-  if (!feature) return true // unknown feature: do not block
-  if (!isTierAtLeast(ctx.tier, feature.minTier)) return false
+  if (!feature) return { allowed: true } // unknown feature: do not block
+
+  if (!isTierAtLeast(ctx.tier, feature.minTier)) {
+    return { allowed: false, reason: 'tier', requiredTier: feature.minTier }
+  }
+
   // A feature bound to certain organisation kinds is unavailable elsewhere,
   // unless the company has been explicitly granted it. The stored kind and the
   // industry-implied kind are both honoured so legacy workspaces keep working.
@@ -107,14 +132,26 @@ export function hasFeature(slug: string, ctx: GateContext): boolean {
   if (kinds) {
     const candidates = [ctx.companyKind, ctx.industryKind].filter(Boolean) as string[]
     if (candidates.length > 0 && !candidates.some((k) => kinds.includes(k as CompanyKind))) {
-      if (!(ctx.overrides && ctx.overrides[slug])) return false
+      if (!(ctx.overrides && ctx.overrides[slug])) return { allowed: false, reason: 'kind' }
     }
   }
-  if (ctx.overrides && slug in ctx.overrides) return ctx.overrides[slug]
-  if (ctx.isAdminRole) return true
-  if (ctx.roleGrants && slug in ctx.roleGrants) return ctx.roleGrants[slug]
+
+  if (ctx.overrides && slug in ctx.overrides) {
+    return ctx.overrides[slug] ? { allowed: true } : { allowed: false, reason: 'override' }
+  }
+  if (ctx.isAdminRole) return { allowed: true }
+  if (ctx.roleGrants && slug in ctx.roleGrants) {
+    return ctx.roleGrants[slug] ? { allowed: true } : { allowed: false, reason: 'role' }
+  }
+
   // Non-admin roles get the core/basic surface unless explicitly granted.
   return feature.minTier === 'basic'
+    ? { allowed: true }
+    : { allowed: false, reason: 'role', requiredTier: feature.minTier }
+}
+
+export function hasFeature(slug: string, ctx: GateContext): boolean {
+  return featureAccess(slug, ctx).allowed
 }
 
 /** The lowest tier that unlocks a feature, for upgrade prompts. */

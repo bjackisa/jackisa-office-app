@@ -7,7 +7,7 @@ import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Search, Lock, ChevronDown, ChevronRight, Save } from 'lucide-react'
-import { allFeatureSlugs, featureDef } from '@/lib/lic/features'
+import { allFeatureSlugs, featureDef, TIER_LABELS } from '@/lib/lic/features'
 
 export default function RolesPage() {
   const [companyId, setCompanyId] = useState<string | null>(null)
@@ -181,7 +181,7 @@ export default function RolesPage() {
                                     <span className="min-w-0">
                                       <span className="block text-xs font-medium text-foreground truncate">{def?.name || slug}</span>
                                       <span className="block text-[10px] text-muted-foreground/50 capitalize">
-                                        needs {def?.minTier || 'basic'} · {def?.category || 'custom'}
+                                        needs {def ? TIER_LABELS[def.minTier] : 'Starter'} · {def?.category || 'custom'}
                                       </span>
                                     </span>
                                   </label>

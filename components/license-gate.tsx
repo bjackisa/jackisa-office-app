@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useLicense } from '@/lib/lic/useLicense'
-import { featureDef, requiredTier } from '@/lib/lic/features'
+import { featureDef, TIER_LABELS } from '@/lib/lic/features'
 import { featureForRoute } from '@/lib/nav'
 import { Button } from '@/components/ui/button'
 import { Lock, ArrowUpRight, ShieldAlert } from 'lucide-react'
@@ -31,11 +31,11 @@ export function RouteLicenseGate({ children }: { children: React.ReactNode }) {
 /**
  * Route-level gate. Wrap any page's content:
  *   <LicenseGate feature="education"> ... </LicenseGate>
- * Shows an upgrade prompt when the tier/role does not unlock the feature, and a
- * "licence expired" notice when the licence is not valid.
+ * Explains the actual reason a feature is unavailable: plan tier, workspace
+ * type, role, an explicit override, or a lapsed licence.
  */
 export function LicenseGate({ feature, children }: { feature?: string; children: React.ReactNode }) {
-  const { loading, valid, status, can, tier, trial } = useLicense()
+  const { loading, valid, status, access, tier, trial } = useLicense()
 
   if (loading) {
     return (
@@ -62,27 +62,82 @@ export function LicenseGate({ feature, children }: { feature?: string; children:
     )
   }
 
-  if (feature && !can(feature)) {
-    const def = featureDef(feature)
-    const need = requiredTier(feature)
-    return (
-      <div className="max-w-lg mx-auto mt-16 p-8 rounded-2xl border border-border/50 bg-card text-center">
-        <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-5">
-          <Lock className="w-7 h-7 text-primary" />
+  if (feature) {
+    const decision = access(feature)
+    if (!decision.allowed) {
+      const def = featureDef(feature)
+      const name = def?.name || 'This feature'
+
+      if (decision.reason === 'kind') {
+        return (
+          <div className="max-w-lg mx-auto mt-16 p-8 rounded-2xl border border-border/50 bg-card text-center">
+            <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-5">
+              <Lock className="w-7 h-7 text-primary" />
+            </div>
+            <h2 className="text-lg font-bold text-foreground mb-2">{name} is not available for this workspace</h2>
+            <p className="text-sm text-muted-foreground mb-6">
+              This module is built for a different kind of organisation. Your current workspace type does not include it.
+            </p>
+            <Button asChild variant="outline">
+              <Link href="/app">Back to dashboard</Link>
+            </Button>
+          </div>
+        )
+      }
+
+      if (decision.reason === 'role') {
+        return (
+          <div className="max-w-lg mx-auto mt-16 p-8 rounded-2xl border border-border/50 bg-card text-center">
+            <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-5">
+              <Lock className="w-7 h-7 text-primary" />
+            </div>
+            <h2 className="text-lg font-bold text-foreground mb-2">{name} is not enabled for your role</h2>
+            <p className="text-sm text-muted-foreground mb-6">
+              A workspace administrator can grant this module to your role in Roles & permissions.
+            </p>
+            <Button asChild variant="outline">
+              <Link href="/app">Back to dashboard</Link>
+            </Button>
+          </div>
+        )
+      }
+
+      if (decision.reason === 'override') {
+        return (
+          <div className="max-w-lg mx-auto mt-16 p-8 rounded-2xl border border-border/50 bg-card text-center">
+            <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-5">
+              <Lock className="w-7 h-7 text-primary" />
+            </div>
+            <h2 className="text-lg font-bold text-foreground mb-2">{name} is turned off</h2>
+            <p className="text-sm text-muted-foreground mb-6">
+              This module has been disabled for this workspace. A workspace administrator can re-enable it.
+            </p>
+            <Button asChild variant="outline">
+              <Link href="/app">Back to dashboard</Link>
+            </Button>
+          </div>
+        )
+      }
+
+      const need = decision.requiredTier
+      return (
+        <div className="max-w-lg mx-auto mt-16 p-8 rounded-2xl border border-border/50 bg-card text-center">
+          <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-5">
+            <Lock className="w-7 h-7 text-primary" />
+          </div>
+          <h2 className="text-lg font-bold text-foreground mb-2">{name} is available on {need ? TIER_LABELS[need] : 'a higher plan'}</h2>
+          <p className="text-sm text-muted-foreground mb-6">
+            You are on <span className="font-semibold">{TIER_LABELS[tier]}</span>
+            {trial?.active ? ' (trial)' : ''}. Upgrade to unlock it.
+          </p>
+          <Button asChild className="shadow-glow-primary">
+            <Link href="/app/settings/billing">
+              Upgrade plan <ArrowUpRight className="w-4 h-4 ml-1.5" />
+            </Link>
+          </Button>
         </div>
-        <h2 className="text-lg font-bold text-foreground mb-2">{def?.name || 'This feature'} is not on your plan</h2>
-        <p className="text-sm text-muted-foreground mb-6">
-          {def?.name || 'This feature'} needs the <span className="font-semibold capitalize">{need}</span> tier.
-          You are on <span className="font-semibold capitalize">{tier}</span>
-          {trial?.active ? ' (trial)' : ''}. Upgrade to unlock it.
-        </p>
-        <Button asChild className="shadow-glow-primary">
-          <Link href="/app/settings/billing">
-            Upgrade plan <ArrowUpRight className="w-4 h-4 ml-1.5" />
-          </Link>
-        </Button>
-      </div>
-    )
+      )
+    }
   }
 
   return <>{children}</>

@@ -12,7 +12,7 @@ import { breadcrumbSchema, marketingMetadata } from '@/lib/seo'
 
 export const metadata: Metadata = marketingMetadata({
   title: 'Pricing',
-  description: 'Simple, transparent pricing for Jackisa Office. Start free, then choose Starter, Growth or Enterprise. Monthly or annual.',
+  description: 'Simple, transparent pricing for Jackisa Office. Start free, then choose Starter, Growth or Platinum. Monthly or annual.',
   path: '/pricing',
   keywords: ['Jackisa Office pricing', 'business software pricing Uganda', 'accounting software price Uganda', 'payroll software price'],
 })
@@ -86,7 +86,7 @@ export default function PricingPage() {
                   <th className="px-5 py-4 font-semibold">Capability</th>
                   <th className="px-5 py-4 text-center font-semibold">Starter</th>
                   <th className="px-5 py-4 text-center font-semibold">Growth</th>
-                  <th className="px-5 py-4 text-center font-semibold">Enterprise</th>
+                  <th className="px-5 py-4 text-center font-semibold">Platinum</th>
                 </tr>
               </thead>
               <tbody>
@@ -96,7 +96,7 @@ export default function PricingPage() {
                       <span className="mr-2 font-mono text-[9px] uppercase text-faint">{row.group}</span>
                       {row.feature}
                     </td>
-                    {[row.starter, row.growth, row.enterprise].map((value, cellIndex) => (
+                    {[row.starter, row.growth, row.platinum].map((value, cellIndex) => (
                       <td key={cellIndex} className="px-5 py-3.5 text-center">
                         {value ? <Check className="mx-auto h-4 w-4 text-success" /> : <Minus className="mx-auto h-4 w-4 text-faint" />}
                       </td>

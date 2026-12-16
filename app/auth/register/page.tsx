@@ -17,7 +17,7 @@ import { AlertCircle, Building2, Lock, Mail, User } from 'lucide-react'
 const TIERS = [
   { value: 'basic', label: 'Starter', price: 'UGX 25,000/mo', hint: 'Books, staff & invoicing' },
   { value: 'pro', label: 'Growth', price: 'UGX 75,000/mo', hint: 'Payroll, sales & school' },
-  { value: 'platinum', label: 'Enterprise', price: 'UGX 150,000/mo', hint: 'Funds, tax & API' },
+  { value: 'platinum', label: 'Platinum', price: 'UGX 150,000/mo', hint: 'Funds, tax & API' },
 ]
 
 /** plan code (e.g. pro_12m) -> tier + interval */

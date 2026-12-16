@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useMemo } from 'react'
 import { useAuth } from '@/lib/hooks/useAuth'
 import { useLicense } from '@/lib/lic/useLicense'
+import { TIER_LABELS } from '@/lib/lic/features'
 import { profileFor } from '@/lib/industries'
 import { useCompanyQuery } from '@/lib/data/query'
 import { attentionFromDashboard, fetchDashboard, fetchWorkspaceOverview } from '@/lib/data/dashboard'
@@ -243,7 +244,7 @@ export default function DashboardPage() {
           <SectionCard title="Workspace health" noPadding>
             <HealthList
               items={[
-                { id: 'plan', label: 'Plan', value: tier ? tier.charAt(0).toUpperCase() + tier.slice(1) : 'Basic', status: 'active', statusLabel: badge ? 'Verified' : 'Active', href: '/app/settings/license' },
+                { id: 'plan', label: 'Plan', value: TIER_LABELS[tier], status: 'active', statusLabel: badge ? 'Verified' : 'Active', href: '/app/settings/license' },
                 { id: 'subscription', label: 'Subscription', value: workspace?.subscription?.tier || '—', status: workspace?.subscription?.status || 'inactive', href: '/app/settings/subscription' },
                 { id: 'team', label: 'Team members', value: data.metrics.employees, status: 'active', statusLabel: 'Members', href: '/app/hr/employees' },
                 { id: 'storage', label: 'Storage', value: workspace?.storage ? `${workspace.storage.used.toFixed(1)} / ${workspace.storage.total.toFixed(0)} GB` : '—', progress: storagePercent, href: '/app/settings/company' },
@@ -267,7 +268,7 @@ export default function DashboardPage() {
         </SectionCard>
 
         <SectionCard title="Subscription" action={<StatusBadge status={workspace?.subscription?.status || 'inactive'} />}>
-          <p className="text-2xl font-semibold capitalize tracking-tight">{workspace?.subscription?.tier || tier || 'Basic'}</p>
+          <p className="text-2xl font-semibold capitalize tracking-tight">{workspace?.subscription?.tier ? TIER_LABELS[workspace.subscription.tier as keyof typeof TIER_LABELS] || workspace.subscription.tier : TIER_LABELS[tier]}</p>
           <p className="mt-1 text-[11px] text-muted-foreground">{data.metrics.employees} team members · {workspace?.subscription?.status || 'No subscription'}</p>
           <Button asChild variant="outline" size="sm" className="mt-4 w-full rounded-full">
             <Link href="/app/settings/subscription">Manage plan</Link>

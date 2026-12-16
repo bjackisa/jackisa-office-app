@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import { getSessionContext } from '@/lib/company-context'
 import { supabase } from '@/lib/supabase'
 import { useLicense } from '@/lib/lic/useLicense'
+import { TIER_LABELS } from '@/lib/lic/features'
 import { recallPlan, clearPlan } from '@/lib/lic/planMemory'
 import { apiFetch } from '@/lib/api'
 import { Card } from '@/components/ui/card'
@@ -36,14 +37,14 @@ const TIER_BENEFITS: Record<string, string[]> = {
     'Sales, orders & help desk',
   ],
   pro: [
-    'Everything in Basic',
+    'Everything in Starter',
     'Education: students, coursework & grades',
     'Performance, HR points & commissions',
     'Investment & funds, affiliate program',
     'Legal documents, CMS & WhatsApp alerts',
   ],
   platinum: [
-    'Everything in Pro',
+    'Everything in Growth',
     'Unit Trust with full NAV & dividends',
     'Income Tax Evaluator (URA-ready CSV)',
     'KYC verification & API access',
@@ -395,7 +396,7 @@ export default function BillingPage() {
       <div className="grid md:grid-cols-4 gap-4">
         <Card className="p-4">
           <p className="text-[11px] text-muted-foreground font-medium mb-1">Plan</p>
-          <p className="text-lg font-bold text-foreground capitalize">{license.tier}</p>
+          <p className="text-lg font-bold text-foreground">{TIER_LABELS[license.tier]}</p>
         </Card>
         <Card className="p-4">
           <p className="text-[11px] text-muted-foreground font-medium mb-1">Status</p>
@@ -451,7 +452,7 @@ export default function BillingPage() {
                   onClick={() => setTier(t)}
                   className={`rounded-xl border p-4 text-left transition-all duration-200 ${tier === t ? 'border-primary/50 bg-primary/[0.06]' : 'border-border/60 hover:border-border'}`}
                 >
-                  <p className="text-sm font-bold text-foreground capitalize">{t}</p>
+                  <p className="text-sm font-bold text-foreground">{TIER_LABELS[t]}</p>
                   <p className="text-xs text-muted-foreground mt-1">
                     {monthly ? `${Number(monthly.price).toLocaleString()} UGX/mo` : '-'}
                   </p>
@@ -491,7 +492,7 @@ export default function BillingPage() {
             <div className="rounded-xl bg-muted/40 border border-border/50 p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-semibold text-foreground capitalize">{tier} · {intervalLabel(intervalMonths)}</p>
+                  <p className="text-sm font-semibold text-foreground">{TIER_LABELS[tier]} · {intervalLabel(intervalMonths)}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     {selectedPlan.max_employees === 0 ? 'Unlimited' : selectedPlan.max_employees} employees ·{' '}
                     {selectedPlan.max_students === 0 ? 'Unlimited' : selectedPlan.max_students} students · {selectedPlan.storage_gb} GB

@@ -371,7 +371,7 @@ export function SidebarNav({
           </div>
           <div className="min-w-0">
             <h1 className="text-white font-semibold text-[14px] tracking-tight leading-tight">Jackisa Office</h1>
-            <p className="text-white/25 text-[10px] font-medium uppercase tracking-widest">Enterprise</p>
+            <p className="text-white/25 text-[10px] font-medium uppercase tracking-widest">Business OS</p>
           </div>
         </div>
       </div>

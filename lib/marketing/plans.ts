@@ -42,7 +42,7 @@ export const PLANS: Plan[] = [
     ],
   },
   {
-    name: 'Enterprise',
+    name: 'Platinum',
     code: 'platinum_1m',
     annualCode: 'platinum_12m',
     monthly: 150000,
@@ -59,16 +59,16 @@ export const PLANS: Plan[] = [
 ]
 
 export const PLAN_COMPARISON = [
-  { group: 'Finance', feature: 'Invoicing, expenses and ledger', starter: true, growth: true, enterprise: true },
-  { group: 'Finance', feature: 'VAT and PAYE tracking', starter: true, growth: true, enterprise: true },
-  { group: 'Finance', feature: 'Mobile money collections', starter: true, growth: true, enterprise: true },
-  { group: 'People', feature: 'Staff records and attendance', starter: true, growth: true, enterprise: true },
-  { group: 'People', feature: 'Payroll paid from your account', starter: false, growth: true, enterprise: true },
-  { group: 'People', feature: 'Performance and HR points', starter: false, growth: true, enterprise: true },
-  { group: 'Revenue', feature: 'Sales, commissions and affiliates', starter: false, growth: true, enterprise: true },
-  { group: 'Revenue', feature: 'School and education module', starter: false, growth: true, enterprise: true },
-  { group: 'Capital', feature: 'Unit trusts, NAV and dividends', starter: false, growth: false, enterprise: true },
-  { group: 'Capital', feature: 'Income tax evaluator', starter: false, growth: false, enterprise: true },
-  { group: 'Control', feature: 'Role-based access and audit trail', starter: true, growth: true, enterprise: true },
-  { group: 'Control', feature: 'API access and integrations', starter: false, growth: false, enterprise: true },
+  { group: 'Finance', feature: 'Invoicing, expenses and ledger', starter: true, growth: true, platinum: true },
+  { group: 'Finance', feature: 'VAT and PAYE tracking', starter: true, growth: true, platinum: true },
+  { group: 'Finance', feature: 'Mobile money collections', starter: true, growth: true, platinum: true },
+  { group: 'People', feature: 'Staff records and attendance', starter: true, growth: true, platinum: true },
+  { group: 'People', feature: 'Payroll paid from your account', starter: false, growth: true, platinum: true },
+  { group: 'People', feature: 'Performance and HR points', starter: false, growth: true, platinum: true },
+  { group: 'Revenue', feature: 'Sales, commissions and affiliates', starter: false, growth: true, platinum: true },
+  { group: 'Revenue', feature: 'School and education module', starter: false, growth: true, platinum: true },
+  { group: 'Capital', feature: 'Unit trusts, NAV and dividends', starter: false, growth: false, platinum: true },
+  { group: 'Capital', feature: 'Income tax evaluator', starter: false, growth: false, platinum: true },
+  { group: 'Control', feature: 'Role-based access and audit trail', starter: true, growth: true, platinum: true },
+  { group: 'Control', feature: 'API access and integrations', starter: false, growth: false, platinum: true },
 ]

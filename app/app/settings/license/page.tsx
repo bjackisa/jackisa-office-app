@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { getSessionContext } from '@/lib/company-context'
 import { supabase } from '@/lib/supabase'
 import { useLicense } from '@/lib/lic/useLicense'
+import { TIER_LABELS } from '@/lib/lic/features'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -149,7 +150,7 @@ export default function LicensePage() {
               {license.valid ? <ShieldCheck className="w-6 h-6 text-emerald-500" /> : <ShieldAlert className="w-6 h-6 text-destructive" />}
             </div>
             <div className="flex-1">
-              <p className="text-base font-bold text-foreground capitalize">{license.tier} licence</p>
+              <p className="text-base font-bold text-foreground">{TIER_LABELS[license.tier]} licence</p>
               <p className="text-sm text-muted-foreground capitalize">Status: {license.status}</p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 text-sm">
                 <div>

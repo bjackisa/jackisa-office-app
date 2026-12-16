@@ -22,7 +22,7 @@ type Plan = {
 }
 type Feature = { slug: string; name: string; category: string; min_tier: string; is_active: boolean }
 
-const TIERS = ['basic', 'pro', 'platinum', 'enterprise']
+const TIERS = ['basic', 'pro', 'platinum']
 const INTERVALS = [1, 3, 6, 12, 24, 36]
 
 async function authedFetch(body: any) {

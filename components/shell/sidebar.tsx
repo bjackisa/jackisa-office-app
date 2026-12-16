@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { initials } from '@/lib/format'
 import { useLicense } from '@/lib/lic/useLicense'
+import { TIER_LABELS } from '@/lib/lic/features'
 import { isNavGroup, NAV_SECTIONS, type NavGroup, type NavItem } from '@/lib/nav'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { VerificationBadge } from '@/components/verification-badge'
@@ -54,7 +55,7 @@ export function SidebarContent({
   mobile = false,
 }: SidebarProps) {
   const pathname = usePathname()
-  const { can, loading, tier, trial, badge } = useLicense()
+  const { can, access, loading, tier, trial, badge } = useLicense()
   const [collapsed, setCollapsed] = useState(false)
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
 
@@ -103,6 +104,25 @@ export function SidebarContent({
 
   const isAllowed = (item: NavItem) => !item.feature || loading || can(item.feature)
 
+  const denialMessage = (item: NavItem) => {
+    if (!item.feature) return 'Not available'
+    const decision = access(item.feature)
+    switch (decision.reason) {
+      case 'tier':
+        return decision.requiredTier ? `Available on ${TIER_LABELS[decision.requiredTier]}` : 'Available on a higher plan'
+      case 'kind':
+        return 'Not available for this workspace type'
+      case 'role':
+        return 'Not enabled for your role'
+      case 'override':
+        return 'Turned off for this workspace'
+      case 'licence':
+        return 'Licence inactive'
+      default:
+        return 'Not available'
+    }
+  }
+
   const itemClass = (active: boolean, nested = false) =>
     cn(
       'group relative flex items-center gap-2.5 rounded-lg text-[13px] transition-colors duration-150',
@@ -123,7 +143,7 @@ export function SidebarContent({
               {!collapsed || mobile ? <ShieldCheck className="ml-auto h-3 w-3 shrink-0 opacity-40" /> : null}
             </div>
           </TooltipTrigger>
-          <TooltipContent side="right">Available on a higher plan</TooltipContent>
+          <TooltipContent side="right">{denialMessage(item)}</TooltipContent>
         </Tooltip>
       )
     }
