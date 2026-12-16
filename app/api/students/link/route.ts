@@ -108,7 +108,7 @@ export async function POST(req: NextRequest) {
           let student: any = null
 
           for (let attempt = 0; attempt < 5 && !student; attempt++) {
-            studentNumber = requestedNumber || await nextStudentNumber(db, targetCompany)
+            studentNumber = requestedNumber || nextStudentNumber()
             const { data, error } = await db
               .from('students')
               .insert({

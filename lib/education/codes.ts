@@ -1,55 +1,28 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+const TOKEN_LENGTH = 8
 
-const MODULE_PREFIX = 'MOD'
-const STUDENT_PREFIX = 'STU'
-
-function maxSequence(codes: (string | null | undefined)[], prefix: string) {
-  return codes.reduce((max, code) => {
-    if (!code?.startsWith(prefix)) return max
-    const suffix = code.slice(prefix.length)
-    if (!/^\d+$/.test(suffix)) return max
-    return Math.max(max, Number(suffix))
-  }, 0)
+function randomToken(length = TOKEN_LENGTH) {
+  const bytes = new Uint8Array(length)
+  globalThis.crypto.getRandomValues(bytes)
+  return Array.from(bytes, (byte) => ALPHABET[byte % ALPHABET.length]).join('')
 }
 
-export function formatModuleCode(year: number, sequence: number) {
-  return `${MODULE_PREFIX}-${year}-${String(sequence).padStart(4, '0')}`
+function formatCode(prefix: string, year: number, token: string) {
+  return `${prefix}-${year}-${token.slice(0, 4)}-${token.slice(4, 8)}`
 }
 
-export function formatStudentNumber(year: number, sequence: number) {
-  return `${STUDENT_PREFIX}-${year}-${String(sequence).padStart(5, '0')}`
+export function formatModuleCode(year: number, token: string) {
+  return formatCode('MOD', year, token)
 }
 
-export async function nextModuleCode(
-  db: SupabaseClient,
-  companyId: string,
-  year = new Date().getFullYear(),
-) {
-  const prefix = `${MODULE_PREFIX}-${year}-`
-  const { data, error } = await db
-    .from('education_modules')
-    .select('module_code')
-    .eq('company_id', companyId)
-    .like('module_code', `${prefix}%`)
-
-  if (error) throw new Error(error.message)
-  const sequence = maxSequence((data || []).map((row: any) => row.module_code), prefix) + 1
-  return formatModuleCode(year, sequence)
+export function formatStudentNumber(year: number, token: string) {
+  return formatCode('STU', year, token)
 }
 
-export async function nextStudentNumber(
-  db: SupabaseClient,
-  companyId: string,
-  year = new Date().getFullYear(),
-) {
-  const prefix = `${STUDENT_PREFIX}-${year}-`
-  const { data, error } = await db
-    .from('students')
-    .select('student_id')
-    .eq('company_id', companyId)
-    .like('student_id', `${prefix}%`)
+export function nextModuleCode(year = new Date().getFullYear()) {
+  return formatModuleCode(year, randomToken())
+}
 
-  if (error) throw new Error(error.message)
-  const sequence = maxSequence((data || []).map((row: any) => row.student_id), prefix) + 1
-  return formatStudentNumber(year, sequence)
+export function nextStudentNumber(year = new Date().getFullYear()) {
+  return formatStudentNumber(year, randomToken())
 }

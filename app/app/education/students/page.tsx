@@ -103,7 +103,7 @@ export default function StudentsPage() {
     let studentNumber = ''
 
     for (let attempt = 0; attempt < 5 && !created; attempt++) {
-      studentNumber = await nextStudentNumber(supabase, companyId)
+      studentNumber = nextStudentNumber()
       const withStatus = await supabase
         .from('students')
         .insert({ company_id: companyId, student_id: studentNumber, full_name: form.full_name, email: form.email || null, phone: form.phone || null, guardian_name: form.guardian_name || null, guardian_phone: form.guardian_phone || null, guardian_email: form.guardian_email || null, status: 'Active' })
