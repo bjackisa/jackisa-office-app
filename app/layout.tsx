@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Inter } from 'next/font/google'
 
 import './globals.css'
+import { Providers } from '@/components/providers'
 
 const inter = Inter({
   subsets: ['latin'],
@@ -55,8 +56,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#0D5BA3' },
-    { media: '(prefers-color-scheme: dark)', color: '#5C9FD8' }
+    { media: '(prefers-color-scheme: light)', color: '#2563EB' },
+    { media: '(prefers-color-scheme: dark)', color: '#60A5FA' }
   ],
   width: 'device-width',
   initialScale: 1,
@@ -69,9 +70,9 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} segoe-font`}>
+    <html lang="en" suppressHydrationWarning className={`${inter.variable} segoe-font`}>
       <body className="font-sans antialiased bg-background text-foreground">
-        {children}
+        <Providers>{children}</Providers>
       </body>
     </html>
   )

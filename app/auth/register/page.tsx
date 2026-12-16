@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { ContinueWithJackisa } from '@/components/continue-with-jackisa'
+import { AuthShell } from '@/components/auth/auth-shell'
 import { INDUSTRIES } from '@/lib/industries'
 import { rememberPlan, parsePlanCode } from '@/lib/lic/planMemory'
 import { apiFetch } from '@/lib/api'
@@ -197,29 +198,19 @@ function RegisterInner() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4 relative overflow-hidden">
-      <div className="absolute inset-0 dot-pattern opacity-20" />
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[500px] h-[500px] bg-primary/5 rounded-full blur-3xl" />
-      <div className="w-full max-w-md relative animate-fade-in">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[hsl(224,40%,8%)] p-2 mb-5 ring-1 ring-white/10 shadow-elevated">
-            <img
-              src="https://res.cloudinary.com/dsijcu1om/image/upload/v1772089694/2_en3tei.png"
-              alt="Jackisa Office logo"
-              className="h-full w-full object-contain"
-            />
-          </div>
-          <h1 className="text-2xl font-bold text-foreground mb-1.5 tracking-tight">Create your workspace</h1>
-          <p className="text-muted-foreground text-sm">Get started with Jackisa Office</p>
-        </div>
+    <AuthShell>
+      <div className="mb-6">
+        <h1 className="text-2xl font-semibold tracking-[-0.02em]">Create your workspace</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Start with your company details.</p>
+      </div>
 
-        {/* Step indicator */}
+      {/* Step indicator */}
         <div className="flex items-center justify-center gap-2 mb-6">
           <div className={`h-1.5 rounded-full transition-all duration-300 ${step === 'company' ? 'w-8 bg-primary' : 'w-4 bg-primary/30'}`} />
           <div className={`h-1.5 rounded-full transition-all duration-300 ${step === 'account' ? 'w-8 bg-primary' : 'w-4 bg-primary/30'}`} />
         </div>
 
-        <div className="bg-card rounded-2xl shadow-elevated border border-border/50 p-8">
+        <div className="rounded-xl border border-line bg-surface p-6 shadow-1">
           {error && (
             <div className="mb-6 flex items-center gap-3 rounded-xl bg-destructive/[0.06] border border-destructive/15 p-4 text-destructive">
               <AlertCircle className="w-5 h-5 flex-shrink-0" />
@@ -413,8 +404,7 @@ function RegisterInner() {
             <Link href="/auth/login" className="text-primary font-semibold hover:text-primary/80 transition-colors">Sign in</Link>
           </p>
         </div>
-      </div>
-    </div>
+    </AuthShell>
   )
 }
 

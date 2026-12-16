@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useLicense } from '@/lib/lic/useLicense'
 import { featureDef, requiredTier } from '@/lib/lic/features'
-import { featureForRoute } from '@/components/sidebar-nav'
+import { featureForRoute } from '@/lib/nav'
 import { Button } from '@/components/ui/button'
 import { Lock, ArrowUpRight, ShieldAlert } from 'lucide-react'
 

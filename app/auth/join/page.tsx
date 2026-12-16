@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { apiFetch } from '@/lib/api'
 import { Button } from '@/components/ui/button'
+import { AuthShell } from '@/components/auth/auth-shell'
 import { Input } from '@/components/ui/input'
 import { ContinueWithJackisa } from '@/components/continue-with-jackisa'
 import { establishSessionFromJackisa } from '@/lib/auth/sso'
@@ -175,10 +176,12 @@ function JoinInner() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4 relative overflow-hidden">
-      <div className="absolute inset-0 dot-pattern opacity-20" />
-      <div className="w-full max-w-md relative">
-        <div className="bg-card rounded-2xl shadow-elevated border border-border/50 p-8">
+    <AuthShell>
+      <div className="mb-6">
+        <h1 className="text-2xl font-semibold tracking-[-0.02em]">Join your team</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Use your invite to enter the workspace.</p>
+      </div>
+      <div className="rounded-xl border border-line bg-surface p-6 shadow-1">
           {error && (
             <div className="mb-6 flex items-center gap-3 rounded-xl bg-destructive/[0.06] border border-destructive/15 p-4 text-destructive">
               <AlertCircle className="w-5 h-5 flex-shrink-0" />
@@ -254,8 +257,7 @@ function JoinInner() {
             </>
           )}
         </div>
-      </div>
-    </div>
+    </AuthShell>
   )
 }
 

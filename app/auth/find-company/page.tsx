@@ -7,6 +7,7 @@ import { apiFetch } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
+import { AuthShell } from '@/components/auth/auth-shell'
 import { Spinner } from '@/components/ui/spinner'
 import { BadgeCheck, Building2, CheckCircle2, Search } from 'lucide-react'
 
@@ -93,11 +94,11 @@ export default function FindCompanyPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background p-4 sm:p-8">
-      <div className="max-w-2xl mx-auto space-y-6">
+    <AuthShell wide>
+      <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Find a company</h1>
-          <p className="text-sm text-muted-foreground mt-1">
+          <h1 className="text-2xl font-semibold tracking-[-0.02em]">Find a company</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
             Search for a workspace and request to join. You can belong to more than one company.
           </p>
         </div>
@@ -158,6 +159,6 @@ export default function FindCompanyPage() {
           Have an invite link? <Link href="/auth/join" className="text-primary font-semibold">Join with a link</Link>
         </p>
       </div>
-    </div>
+    </AuthShell>
   )
 }

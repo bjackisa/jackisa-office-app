@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { Button } from '@/components/ui/button'
+import { AuthShell } from '@/components/auth/auth-shell'
 import { Spinner } from '@/components/ui/spinner'
 
 export const dynamic = 'force-dynamic'
@@ -133,10 +134,12 @@ function VerifyInner() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4 relative overflow-hidden">
-      <div className="absolute inset-0 dot-pattern opacity-20" />
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[500px] h-[500px] bg-primary/5 rounded-full blur-3xl" />
-      <div className="bg-card border border-border/50 rounded-2xl shadow-elevated p-8 w-full max-w-md text-center space-y-5 relative animate-fade-in">
+    <AuthShell>
+      <div className="mb-6 text-center">
+        <h1 className="text-2xl font-semibold tracking-[-0.02em]">Verify your email</h1>
+        <p className="mt-1 text-sm text-muted-foreground">One quick step to secure your workspace.</p>
+      </div>
+      <div className="rounded-xl border border-line bg-surface p-6 shadow-1 w-full max-w-md text-center space-y-5 relative animate-fade-in">
         {(status === 'verifying' || status === 'completing') && (
           <div className="flex items-center justify-center gap-3">
             <Spinner />
@@ -168,7 +171,7 @@ function VerifyInner() {
           </div>
         )}
       </div>
-    </div>
+    </AuthShell>
   )
 }
 
@@ -177,7 +180,7 @@ export default function VerifyPage() {
     <Suspense
       fallback={
         <div className="min-h-screen flex items-center justify-center bg-background">
-          <div className="bg-card border border-border/50 rounded-2xl shadow-elevated p-8 w-full max-w-md text-center">
+          <div className="rounded-xl border border-line bg-surface p-6 shadow-1 w-full max-w-md text-center">
             <div className="flex items-center justify-center gap-3">
               <Spinner />
               <p className="text-foreground text-sm font-medium">Preparing verification...</p>

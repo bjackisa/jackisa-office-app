@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { Button } from '@/components/ui/button'
+import { AuthShell } from '@/components/auth/auth-shell'
 import { Input } from '@/components/ui/input'
 import { AlertCircle, ArrowLeft, Mail, CheckCircle } from 'lucide-react'
 
@@ -43,23 +44,16 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4 relative overflow-hidden">
-      <div className="absolute inset-0 dot-pattern opacity-20" />
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[500px] h-[500px] bg-primary/5 rounded-full blur-3xl" />
-      <div className="w-full max-w-md relative animate-fade-in">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary/10 p-3 mb-5 ring-1 ring-primary/20">
-            <Mail className="w-6 h-6 text-primary" />
-          </div>
-          <h1 className="text-2xl font-bold text-foreground mb-1.5 tracking-tight">Reset Password</h1>
-          <p className="text-muted-foreground text-sm">
-            {sent ? 'Check your email for a reset link' : 'Enter your email to receive a password reset link'}
-          </p>
-        </div>
+    <AuthShell>
+      <div className="mb-6">
+        <h1 className="text-2xl font-semibold tracking-[-0.02em]">Reset your password</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {sent ? 'Check your email for the reset link.' : 'Enter your email and we will send a reset link.'}
+        </p>
+      </div>
 
-        {/* Card */}
-        <div className="bg-card rounded-2xl shadow-elevated border border-border/50 p-8">
+      {/* Card */}
+        <div className="rounded-xl border border-line bg-surface p-6 shadow-1">
           {sent ? (
             <div className="text-center">
               <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-500/10 mb-5">
@@ -131,7 +125,6 @@ export default function ForgotPasswordPage() {
             </>
           )}
         </div>
-      </div>
-    </div>
+    </AuthShell>
   )
 }

@@ -1,0 +1,307 @@
+import { supabase } from '@/lib/supabase'
+
+export type DashboardInvoice = {
+  id: string
+  invoice_number: string
+  customer_name: string
+  total_amount: number
+  paid_amount: number
+  status: string
+  due_date: string
+  invoice_date: string
+}
+
+export type DashboardPayment = {
+  id: string
+  direction: string
+  gross_amount: number
+  status: string
+  initiated_at: string
+  module: string | null
+  description: string | null
+  payment_method: string | null
+}
+
+export type DashboardExpense = {
+  id: string
+  description: string
+  amount: number
+  expense_date: string
+  category: string
+  status: string
+}
+
+export type DashboardData = {
+  metrics: {
+    collected: number
+    collectedDelta: number
+    outstanding: number
+    outstandingCount: number
+    expenses: number
+    expensesDelta: number
+    net: number
+    overdue: number
+    overdueCount: number
+    clients: number
+    employees: number
+  }
+  cashFlow: { label: string; collected: number; spent: number }[]
+  composition: { name: string; value: number }[]
+  invoices: DashboardInvoice[]
+  payments: DashboardPayment[]
+  expenses: DashboardExpense[]
+  payroll: { id: string; status: string; period_start: string; period_end: string; total_net: number; employee_count: number }[]
+  activity: { id: string; title: string; meta: string; time: string; href: string; tone: 'default' | 'success' | 'warning' | 'danger' | 'info'; kind: 'payment' | 'invoice' | 'expense' }[]
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+function startOfMonth(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), 1)
+}
+
+function monthKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+}
+
+function daysBetween(a: Date, b: Date) {
+  return Math.max(0, Math.round((a.getTime() - b.getTime()) / 86_400_000))
+}
+
+export async function fetchDashboard({ companyId }: { companyId: string }): Promise<DashboardData> {
+  const now = new Date()
+  const monthStart = startOfMonth(now)
+  const prevMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+  const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1)
+
+  const [invoicesRes, expensesRes, paymentsRes, payrollRes, clientsRes, employeesRes] = await Promise.all([
+    supabase
+      .from('invoices')
+      .select('id, invoice_number, customer_name, total_amount, paid_amount, status, due_date, invoice_date')
+      .eq('company_id', companyId)
+      .order('invoice_date', { ascending: false })
+      .limit(500),
+    supabase
+      .from('expenses')
+      .select('id, description, amount, expense_date, category, status')
+      .eq('company_id', companyId)
+      .order('expense_date', { ascending: false })
+      .limit(500),
+    supabase
+      .from('payments')
+      .select('id, direction, gross_amount, status, initiated_at, module, description, payment_method')
+      .eq('company_id', companyId)
+      .order('initiated_at', { ascending: false })
+      .limit(500),
+    supabase
+      .from('payroll_runs')
+      .select('id, status, period_start, period_end, total_net, employee_count')
+      .eq('company_id', companyId)
+      .order('created_at', { ascending: false })
+      .limit(3),
+    supabase.from('clients').select('id', { count: 'exact', head: true }).eq('company_id', companyId),
+    supabase.from('company_employees').select('id', { count: 'exact', head: true }).eq('company_id', companyId).eq('status', 'active'),
+  ])
+
+  const invoices = (invoicesRes.data || []) as DashboardInvoice[]
+  const expenses = (expensesRes.data || []) as DashboardExpense[]
+  const payments = (paymentsRes.data || []) as DashboardPayment[]
+  const payroll = (payrollRes.data || []) as DashboardData['payroll']
+
+  const successfulCollections = payments.filter((p) => p.direction === 'collection' && p.status === 'success')
+  const collected = successfulCollections
+    .filter((p) => new Date(p.initiated_at) >= monthStart)
+    .reduce((sum, p) => sum + Number(p.gross_amount || 0), 0)
+  const previousCollected = successfulCollections
+    .filter((p) => new Date(p.initiated_at) >= prevMonthStart && new Date(p.initiated_at) < monthStart)
+    .reduce((sum, p) => sum + Number(p.gross_amount || 0), 0)
+
+  const monthExpenses = expenses.filter((e) => new Date(e.expense_date) >= monthStart && e.status !== 'rejected')
+  const prevMonthExpenses = expenses.filter((e) => new Date(e.expense_date) >= prevMonthStart && new Date(e.expense_date) < monthStart && e.status !== 'rejected')
+  const expenseTotal = monthExpenses.reduce((sum, e) => sum + Number(e.amount || 0), 0)
+  const prevExpenseTotal = prevMonthExpenses.reduce((sum, e) => sum + Number(e.amount || 0), 0)
+
+  const openInvoices = invoices.filter((invoice) => !['paid', 'cancelled', 'draft'].includes(invoice.status))
+  const outstanding = openInvoices.reduce((sum, invoice) => sum + Math.max(Number(invoice.total_amount || 0) - Number(invoice.paid_amount || 0), 0), 0)
+  const overdueInvoices = openInvoices.filter((invoice) => invoice.due_date && new Date(invoice.due_date) < now)
+
+  const cashFlow = Array.from({ length: 6 }).map((_, index) => {
+    const date = new Date(sixMonthsAgo.getFullYear(), sixMonthsAgo.getMonth() + index, 1)
+    const key = monthKey(date)
+    const collectedInMonth = successfulCollections
+      .filter((p) => monthKey(new Date(p.initiated_at)) === key)
+      .reduce((sum, p) => sum + Number(p.gross_amount || 0), 0)
+    const spentInMonth = expenses
+      .filter((e) => e.status !== 'rejected' && monthKey(new Date(e.expense_date)) === key)
+      .reduce((sum, e) => sum + Number(e.amount || 0), 0)
+    return { label: MONTHS[date.getMonth()], collected: collectedInMonth, spent: spentInMonth }
+  })
+
+  const paid = invoices.filter((invoice) => invoice.status === 'paid').reduce((sum, invoice) => sum + Number(invoice.total_amount || 0), 0)
+  const overdue = overdueInvoices.reduce((sum, invoice) => sum + Math.max(Number(invoice.total_amount || 0) - Number(invoice.paid_amount || 0), 0), 0)
+  const notYetDue = outstanding - overdue
+  const composition = [
+    { name: 'Paid', value: paid },
+    { name: 'Outstanding', value: Math.max(notYetDue, 0) },
+    { name: 'Overdue', value: Math.max(overdue, 0) },
+  ].filter((item) => item.value > 0)
+
+  const activity: DashboardData['activity'] = [
+    ...payments.slice(0, 8).map((payment) => ({
+      id: `payment-${payment.id}`,
+      title: payment.description || (payment.direction === 'collection' ? 'Payment collected' : 'Payment sent'),
+      meta: `${payment.direction === 'collection' ? 'Received' : 'Sent'} · ${payment.module || payment.payment_method || 'Payments'}`,
+      time: payment.initiated_at,
+      href: '/app/payments',
+      tone: payment.status === 'success' ? ('success' as const) : payment.status === 'failed' ? ('danger' as const) : ('warning' as const),
+      kind: 'payment' as const,
+    })),
+    ...invoices.slice(0, 8).map((invoice) => ({
+      id: `invoice-${invoice.id}`,
+      title: `Invoice ${invoice.invoice_number}`,
+      meta: `${invoice.customer_name} · ${invoice.status.replace(/_/g, ' ')}`,
+      time: invoice.invoice_date,
+      href: '/app/accounting/invoices',
+      tone: invoice.status === 'paid' ? ('success' as const) : invoice.status === 'overdue' ? ('danger' as const) : ('info' as const),
+      kind: 'invoice' as const,
+    })),
+    ...expenses.slice(0, 8).map((expense) => ({
+      id: `expense-${expense.id}`,
+      title: expense.description,
+      meta: `${expense.category.replace(/_/g, ' ')} · ${expense.status}`,
+      time: expense.expense_date,
+      href: '/app/accounting/expenses',
+      tone: expense.status === 'approved' ? ('success' as const) : expense.status === 'rejected' ? ('danger' as const) : ('warning' as const),
+      kind: 'expense' as const,
+    })),
+  ]
+    .sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime())
+    .slice(0, 10)
+
+  return {
+    metrics: {
+      collected,
+      collectedDelta: previousCollected ? ((collected - previousCollected) / previousCollected) * 100 : 0,
+      outstanding,
+      outstandingCount: openInvoices.length,
+      expenses: expenseTotal,
+      expensesDelta: prevExpenseTotal ? ((expenseTotal - prevExpenseTotal) / prevExpenseTotal) * 100 : 0,
+      net: collected - expenseTotal,
+      overdue,
+      overdueCount: overdueInvoices.length,
+      clients: clientsRes.count || 0,
+      employees: employeesRes.count || 0,
+    },
+    cashFlow,
+    composition,
+    invoices,
+    payments,
+    expenses,
+    payroll,
+    activity,
+  }
+}
+
+export function attentionFromDashboard(data: DashboardData, extras?: { licenceDays?: number | null; pendingExpenses?: number }) {
+  const items: { id: string; label: string; description?: string; count?: number | string; href: string; tone: 'warning' | 'danger' | 'info' | 'neutral' }[] = []
+  if (data.metrics.overdueCount) {
+    items.push({
+      id: 'overdue',
+      label: 'Overdue invoices',
+      description: `UGX ${Math.round(data.metrics.overdue).toLocaleString()} past due`,
+      count: data.metrics.overdueCount,
+      href: '/app/accounting/invoices',
+      tone: 'danger',
+    })
+  }
+  const pendingExpenses = extras?.pendingExpenses ?? data.expenses.filter((expense) => expense.status === 'pending').length
+  if (pendingExpenses) {
+    items.push({ id: 'expenses', label: 'Expenses to approve', count: pendingExpenses, href: '/app/accounting/expenses', tone: 'warning' })
+  }
+  const failed = data.payments.filter((payment) => payment.status === 'failed').length
+  if (failed) items.push({ id: 'failed', label: 'Failed payments', count: failed, href: '/app/payments', tone: 'danger' })
+  if (typeof extras?.licenceDays === 'number' && extras.licenceDays <= 14) {
+    items.push({ id: 'licence', label: 'Licence renewal', description: `${extras.licenceDays} days remaining`, href: '/app/settings/billing', tone: extras.licenceDays <= 3 ? 'danger' : 'warning' })
+  }
+  const payrollDraft = data.payroll.find((run) => run.status === 'draft')
+  if (payrollDraft) items.push({ id: 'payroll', label: 'Payroll needs review', description: `${payrollDraft.employee_count || 0} employees`, href: '/app/hr/payroll', tone: 'info' })
+  return items
+}
+
+export function daysUntil(date: string | null | undefined) {
+  if (!date) return null
+  return daysBetween(new Date(date), new Date())
+}
+
+export type WorkspaceOverview = {
+  subscription: { status: string | null; tier: string | null } | null
+  storage: { used: number; total: number } | null
+  fund: {
+    fund_name: string | null
+    currency: string
+    nav_per_unit: number
+    total_assets: number
+    total_liabilities: number
+    trailing_annual_return: number
+  } | null
+  ecosystemToday: number
+  activity: { id: string; action: string; resource_type: string | null; created_at: string }[]
+}
+
+export async function fetchWorkspaceOverview({ companyId }: { companyId: string }): Promise<WorkspaceOverview> {
+  const today = new Date().toISOString().split('T')[0]
+  const [subscriptionRes, storageRes, fundRes, ecosystemRes, activityRes] = await Promise.all([
+    supabase
+      .from('company_subscriptions')
+      .select('status, tier')
+      .eq('company_id', companyId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from('storage_usage')
+      .select('used_storage_bytes, total_storage_bytes')
+      .eq('company_id', companyId)
+      .maybeSingle(),
+    supabase
+      .from('workspace_funds')
+      .select('fund_name, currency, nav_per_unit, total_assets, total_liabilities, trailing_annual_return')
+      .eq('company_id', companyId)
+      .maybeSingle(),
+    supabase
+      .from('ecosystem_events')
+      .select('id', { count: 'exact', head: true })
+      .eq('company_id', companyId)
+      .gte('created_at', today),
+    supabase
+      .from('activity_logs')
+      .select('id, action, resource_type, created_at')
+      .eq('company_id', companyId)
+      .order('created_at', { ascending: false })
+      .limit(8),
+  ])
+
+  return {
+    subscription: subscriptionRes.data
+      ? { status: subscriptionRes.data.status, tier: subscriptionRes.data.tier }
+      : null,
+    storage: storageRes.data
+      ? {
+          used: (storageRes.data.used_storage_bytes || 0) / (1024 * 1024 * 1024),
+          total: (storageRes.data.total_storage_bytes || 0) / (1024 * 1024 * 1024),
+        }
+      : null,
+    fund: fundRes.data
+      ? {
+          fund_name: fundRes.data.fund_name,
+          currency: fundRes.data.currency || 'UGX',
+          nav_per_unit: Number(fundRes.data.nav_per_unit || 1),
+          total_assets: Number(fundRes.data.total_assets || 0),
+          total_liabilities: Number(fundRes.data.total_liabilities || 0),
+          trailing_annual_return: Number(fundRes.data.trailing_annual_return || 0),
+        }
+      : null,
+    ecosystemToday: ecosystemRes.count || 0,
+    activity: (activityRes.data || []) as WorkspaceOverview['activity'],
+  }
+}

@@ -1,28 +1,28 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { getSessionContext } from '@/lib/company-context'
-import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Spinner } from '@/components/ui/spinner'
-import { Users, UserPlus, Search, Pencil, Trash2, FileText, Wallet } from 'lucide-react'
+import { PageHeader } from '@/components/product/page-header'
+import { MetricCard } from '@/components/product/metric-card'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { SearchInput } from '@/components/product/search-input'
+import { FilterBar } from '@/components/product/filter-bar'
+import { StatusBadge } from '@/components/product/status-badge'
+import { MoneyCell } from '@/components/product/cells'
 import { formatMoney } from '@/lib/finance/money'
+import { formatMoney as formatMoneyCompact } from '@/lib/format'
 import PartyDialog from '@/components/finance/party-dialog'
 import { BlurDialog } from '@/components/finance/primitives'
 import type { Customer } from '@/lib/finance/types'
+import { FileText, Pencil, Trash2, UserPlus, Users, Wallet } from 'lucide-react'
 
 interface ClientRow extends Customer {
   invoiced: number
   outstanding: number
   invoice_count: number
-}
-
-const STATUS_CLASS: Record<string, string> = {
-  active: 'badge-success',
-  inactive: 'badge-neutral',
-  blocked: 'badge-danger',
 }
 
 export default function ClientsPage() {
@@ -40,29 +40,17 @@ export default function ClientsPage() {
   const load = useCallback(async () => {
     setLoading(true)
     const ctx = await getSessionContext()
-    if (!ctx?.companyId) {
-      setLoading(false)
-      return
-    }
+    if (!ctx?.companyId) { setLoading(false); return }
     setCompanyId(ctx.companyId)
     setUserId(ctx.userId)
 
     const [companyRes, customersRes, invoicesRes] = await Promise.all([
       supabase.from('companies').select('currency').eq('id', ctx.companyId).maybeSingle(),
-      supabase
-        .from('customers')
-        .select('*')
-        .eq('company_id', ctx.companyId)
-        .in('role', ['customer', 'both'])
-        .order('name'),
-      supabase
-        .from('invoices')
-        .select('customer_id, total_amount, outstanding_amount, status')
-        .eq('company_id', ctx.companyId),
+      supabase.from('customers').select('*').eq('company_id', ctx.companyId).in('role', ['customer', 'both']).order('name'),
+      supabase.from('invoices').select('customer_id, total_amount, outstanding_amount, status').eq('company_id', ctx.companyId),
     ])
 
     setCurrency(String(companyRes.data?.currency || 'UGX'))
-
     const totals = new Map<string, { invoiced: number; outstanding: number; count: number }>()
     for (const invoice of invoicesRes.data || []) {
       if (!invoice.customer_id) continue
@@ -71,243 +59,166 @@ export default function ClientsPage() {
         current.invoiced += Number(invoice.total_amount || 0)
         current.count += 1
       }
-      if (['approved', 'partially_paid', 'overdue'].includes(String(invoice.status))) {
-        current.outstanding += Number(invoice.outstanding_amount || 0)
-      }
+      if (['approved', 'partially_paid', 'overdue'].includes(String(invoice.status))) current.outstanding += Number(invoice.outstanding_amount || 0)
       totals.set(invoice.customer_id, current)
     }
 
-    setClients(
-      ((customersRes.data || []) as Customer[]).map((client) => {
-        const total = totals.get(client.id) || { invoiced: 0, outstanding: 0, count: 0 }
-        return { ...client, invoiced: total.invoiced, outstanding: total.outstanding, invoice_count: total.count }
-      })
-    )
+    setClients(((customersRes.data || []) as Customer[]).map((client) => {
+      const total = totals.get(client.id) || { invoiced: 0, outstanding: 0, count: 0 }
+      return { ...client, invoiced: total.invoiced, outstanding: total.outstanding, invoice_count: total.count }
+    }))
     setLoading(false)
   }, [])
 
-  useEffect(() => {
-    load()
-  }, [load])
+  useEffect(() => { load() }, [load])
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase()
     return clients.filter((client) => {
-      const matchQuery =
-        !query ||
-        [client.name, client.company_name, client.email, client.phone, client.code, client.city]
-          .filter(Boolean)
-          .some((value) => String(value).toLowerCase().includes(query))
-      const matchStatus = !statusFilter || client.status === statusFilter
-      return matchQuery && matchStatus
+      const matchQuery = !query || [client.name, client.company_name, client.email, client.phone, client.code, client.city].filter(Boolean).some((value) => String(value).toLowerCase().includes(query))
+      return matchQuery && (!statusFilter || client.status === statusFilter)
     })
   }, [clients, search, statusFilter])
 
-  const totals = useMemo(
-    () => ({
-      clients: clients.length,
-      active: clients.filter((client) => client.status === 'active').length,
-      invoiced: clients.reduce((sum, client) => sum + client.invoiced, 0),
-      outstanding: clients.reduce((sum, client) => sum + client.outstanding, 0),
-    }),
-    [clients]
-  )
+  const totals = useMemo(() => ({
+    clients: clients.length,
+    active: clients.filter((client) => client.status === 'active').length,
+    invoiced: clients.reduce((sum, client) => sum + client.invoiced, 0),
+    outstanding: clients.reduce((sum, client) => sum + client.outstanding, 0),
+  }), [clients])
 
-  const openNew = () => {
-    setEditing(null)
-    setDialogOpen(true)
-  }
-
-  const openEdit = (client: Customer) => {
-    setEditing(client)
-    setDialogOpen(true)
-  }
-
+  const openNew = () => { setEditing(null); setDialogOpen(true) }
+  const openEdit = (client: Customer) => { setEditing(client); setDialogOpen(true) }
   const remove = async (client: ClientRow) => {
     if (!window.confirm(`Delete ${client.name}?`)) return
     await supabase.from('customers').delete().eq('id', client.id)
+    toast.success('Client deleted')
     await load()
   }
 
-  return (
-    <div className="p-6 max-w-7xl mx-auto">
-      <div className="flex items-start justify-between gap-4 mb-6">
-        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-          <Users className="w-6 h-6 text-primary" /> Clients
-        </h1>
-        <Button size="sm" onClick={openNew}>
-          <UserPlus className="w-4 h-4 mr-2" /> Client
-        </Button>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
-        <Card className="p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Clients</p>
-          <p className="text-lg font-semibold mt-1">{totals.clients}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Active</p>
-          <p className="text-lg font-semibold mt-1">{totals.active}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted-foreground flex items-center gap-1">
-            <FileText className="w-3.5 h-3.5" /> Invoiced
-          </p>
-          <p className="text-lg font-semibold mt-1">{formatMoney(totals.invoiced, currency)}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted-foreground flex items-center gap-1">
-            <Wallet className="w-3.5 h-3.5" /> Outstanding
-          </p>
-          <p className="text-lg font-semibold mt-1">{formatMoney(totals.outstanding, currency)}</p>
-        </Card>
-      </div>
-
-      <Card className="p-4 mb-4 grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div className="md:col-span-2 relative">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
-          <Input
-            className="pl-10"
-            placeholder="Search clients"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
+  const columns: DataTableColumn<ClientRow>[] = [
+    {
+      key: 'client',
+      header: 'Client',
+      cell: (client) => (
+        <button type="button" className="text-left" onClick={() => setStatement(client)}>
+          <p className="text-[12px] font-medium text-foreground hover:underline">{client.name}</p>
+          {client.company_name ? <p className="text-[10px] text-muted-foreground">{client.company_name}</p> : null}
+        </button>
+      ),
+    },
+    {
+      key: 'contact',
+      header: 'Contact',
+      cell: (client) => (
+        <div>
+          <p className="text-[11px] text-muted-foreground">{client.email || '—'}</p>
+          <p className="text-[10px] text-faint">{client.phone || ''}</p>
         </div>
-        <select className="form-select" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-          <option value="">All status</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-          <option value="blocked">Blocked</option>
-        </select>
-      </Card>
+      ),
+    },
+    { key: 'terms', header: 'Terms', align: 'right', width: '80px', cell: (client) => <span className="font-mono text-[11px] text-muted-foreground">{client.payment_terms_days ? `${client.payment_terms_days}d` : '—'}</span> },
+    { key: 'invoiced', header: 'Invoiced', align: 'right', cell: (client) => <MoneyCell value={client.invoiced} currency={currency} /> },
+    { key: 'outstanding', header: 'Outstanding', align: 'right', cell: (client) => <MoneyCell value={client.outstanding} currency={currency} tone={client.outstanding > 0 ? 'negative' : undefined} /> },
+    { key: 'status', header: 'Status', align: 'right', cell: (client) => <StatusBadge status={client.status} /> },
+    {
+      key: 'actions',
+      header: '',
+      align: 'right',
+      width: '70px',
+      cell: (client) => (
+        <div className="flex items-center justify-end gap-0.5">
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEdit(client)} title="Edit"><Pencil className="h-3.5 w-3.5" /></Button>
+          <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-danger" onClick={() => remove(client)} title="Delete"><Trash2 className="h-3.5 w-3.5" /></Button>
+        </div>
+      ),
+    },
+  ]
 
-      <Card className="overflow-hidden">
-        {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <Spinner />
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="p-10 text-center">
-            <div className="w-14 h-14 rounded-2xl bg-muted/40 flex items-center justify-center mx-auto mb-4">
-              <Users className="w-6 h-6 text-muted-foreground/25" />
+  return (
+    <div className="mx-auto max-w-[1440px] p-5 sm:p-6 lg:p-8">
+      <PageHeader
+        title="Clients"
+        meta={<><span>{totals.clients} clients</span><span className="h-1 w-1 rounded-full bg-faint" /><span>{formatMoney(totals.outstanding, currency)} outstanding</span></>}
+        actions={<Button size="sm" className="h-9" onClick={openNew}><UserPlus className="mr-1.5 h-3.5 w-3.5" /> New client</Button>}
+      />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <MetricCard label="Clients" value={totals.clients} icon={Users} hint={`${totals.active} active`} />
+        <MetricCard label="Active" value={totals.active} icon={Users} tone="success" />
+        <MetricCard label="Invoiced" value={formatMoneyCompact(totals.invoiced, currency, true)} icon={FileText} />
+        <MetricCard label="Outstanding" value={formatMoneyCompact(totals.outstanding, currency, true)} icon={Wallet} tone={totals.outstanding ? 'warning' : 'default'} />
+      </div>
+
+      <div className="mt-4">
+        <DataTable
+          data={filtered}
+          columns={columns}
+          getRowId={(client) => client.id}
+          loading={loading}
+          density="compact"
+          empty={{ title: 'No clients yet', description: 'Add a client to start invoicing and tracking balances.', icon: <Users className="h-5 w-5 text-muted-foreground" />, action: <Button size="sm" onClick={openNew}>New client</Button> }}
+          toolbar={
+            <FilterBar actions={<span className="text-[11px] text-muted-foreground">{filtered.length} of {clients.length}</span>}>
+              <SearchInput value={search} onChange={setSearch} placeholder="Search name, email or phone" className="w-full sm:w-64" />
+              <select className="form-select w-auto" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter by status">
+                <option value="">All statuses</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+                <option value="blocked">Blocked</option>
+              </select>
+            </FilterBar>
+          }
+          mobileCard={(client) => (
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate text-[13px] font-medium">{client.name}</p>
+                <p className="truncate text-[11px] text-muted-foreground">{client.email || client.phone || 'No contact'}</p>
+                <div className="mt-1.5"><StatusBadge status={client.status} /></div>
+              </div>
+              <div className="flex flex-col items-end gap-1">
+                <MoneyCell value={client.outstanding} currency={currency} tone={client.outstanding > 0 ? 'negative' : undefined} />
+                <div className="flex gap-0.5">
+                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEdit(client)} title="Edit"><Pencil className="h-3.5 w-3.5" /></Button>
+                  <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-danger" onClick={() => remove(client)} title="Delete"><Trash2 className="h-3.5 w-3.5" /></Button>
+                </div>
+              </div>
             </div>
-            <p className="text-sm text-muted-foreground font-medium">No clients</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="premium-table">
-              <thead>
-                <tr>
-                  <th>Client</th>
-                  <th>Contact</th>
-                  <th className="text-right">Terms</th>
-                  <th className="text-right">Invoiced</th>
-                  <th className="text-right">Outstanding</th>
-                  <th>Status</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((client) => (
-                  <tr key={client.id} className="group">
-                    <td>
-                      <button className="text-left" onClick={() => setStatement(client)}>
-                        <span className="font-medium text-foreground">{client.name}</span>
-                        {client.company_name ? (
-                          <span className="block text-[11px] text-muted-foreground">{client.company_name}</span>
-                        ) : null}
-                      </button>
-                    </td>
-                    <td>
-                      <span className="block text-xs text-muted-foreground">{client.email || '-'}</span>
-                      <span className="block text-[11px] text-muted-foreground/60">{client.phone || ''}</span>
-                    </td>
-                    <td className="text-right font-mono text-xs">
-                      {client.payment_terms_days ? `${client.payment_terms_days}d` : '-'}
-                    </td>
-                    <td className="text-right font-mono text-sm tabular-nums">
-                      {formatMoney(client.invoiced, currency)}
-                    </td>
-                    <td className="text-right font-mono text-sm font-bold tabular-nums text-foreground">
-                      {formatMoney(client.outstanding, currency)}
-                    </td>
-                    <td>
-                      <span className={`badge ${STATUS_CLASS[client.status] || 'badge-neutral'}`}>{client.status}</span>
-                    </td>
-                    <td>
-                      <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button
-                          className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60"
-                          onClick={() => openEdit(client)}
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                          onClick={() => remove(client)}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
+          )}
+        />
+      </div>
 
       {companyId && userId ? (
-        <PartyDialog
-          open={dialogOpen}
-          onOpenChange={setDialogOpen}
-          kind="client"
-          companyId={companyId}
-          userId={userId}
-          party={editing}
-          onSaved={load}
-        />
+        <PartyDialog open={dialogOpen} onOpenChange={setDialogOpen} kind="client" companyId={companyId} userId={userId} party={editing} onSaved={load} />
       ) : null}
 
-      <BlurDialog
-        open={Boolean(statement)}
-        onOpenChange={(open) => !open && setStatement(null)}
-        title={statement?.name || 'Client'}
-      >
+      <BlurDialog open={Boolean(statement)} onOpenChange={(open) => !open && setStatement(null)} title={statement?.name || 'Client'}>
         {statement ? (
           <div className="space-y-4">
             <div className="grid grid-cols-3 gap-3">
-              <div className="rounded-xl border border-border/50 bg-muted/20 px-4 py-3">
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Invoices</p>
-                <p className="text-lg font-semibold">{statement.invoice_count}</p>
-              </div>
-              <div className="rounded-xl border border-border/50 bg-muted/20 px-4 py-3">
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Invoiced</p>
-                <p className="text-lg font-semibold">{formatMoney(statement.invoiced, currency)}</p>
-              </div>
-              <div className="rounded-xl border border-border/50 bg-muted/20 px-4 py-3">
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Outstanding</p>
-                <p className="text-lg font-semibold">{formatMoney(statement.outstanding, currency)}</p>
-              </div>
+              {[
+                { label: 'Invoices', value: statement.invoice_count },
+                { label: 'Invoiced', value: formatMoney(statement.invoiced, currency) },
+                { label: 'Outstanding', value: formatMoney(statement.outstanding, currency) },
+              ].map((item) => (
+                <div key={item.label} className="rounded-lg border border-line bg-surface-2 px-3 py-2.5">
+                  <p className="text-[10px] uppercase tracking-[0.08em] text-muted-foreground">{item.label}</p>
+                  <p className="mt-1 text-[14px] font-semibold tabular-nums">{item.value}</p>
+                </div>
+              ))}
             </div>
-            <div className="grid grid-cols-2 gap-3 text-sm">
-              <div>
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Email</p>
-                <p>{statement.email || '-'}</p>
-              </div>
-              <div>
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Phone</p>
-                <p>{statement.phone || '-'}</p>
-              </div>
-              <div>
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Code</p>
-                <p className="font-mono text-xs">{statement.code || '-'}</p>
-              </div>
-              <div>
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Credit limit</p>
-                <p>{formatMoney(statement.credit_limit, currency)}</p>
-              </div>
+            <div className="grid grid-cols-2 gap-3 text-[12px]">
+              {[
+                ['Email', statement.email || '—'],
+                ['Phone', statement.phone || '—'],
+                ['Code', statement.code || '—'],
+                ['Credit limit', formatMoney(statement.credit_limit, currency)],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <p className="text-[10px] uppercase tracking-[0.08em] text-muted-foreground">{label}</p>
+                  <p className="mt-0.5">{value}</p>
+                </div>
+              ))}
             </div>
           </div>
         ) : null}

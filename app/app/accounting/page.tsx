@@ -2,21 +2,21 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Card } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
 import { supabase } from '@/lib/supabase'
 import { getSessionContext } from '@/lib/company-context'
-import { DollarSign, FileText, TrendingUp, AlertCircle } from 'lucide-react'
+import { PageHeader } from '@/components/product/page-header'
+import { MetricCard } from '@/components/product/metric-card'
+import { SectionCard } from '@/components/product/section-card'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { StatusBadge } from '@/components/product/status-badge'
+import { MoneyCell } from '@/components/product/cells'
+import { Button } from '@/components/ui/button'
+import { formatMoney } from '@/lib/format'
+import { AlertCircle, ArrowRight, Banknote, DollarSign, FileText, Receipt, TrendingUp } from 'lucide-react'
 
 export default function AccountingDashboard() {
   const [loading, setLoading] = useState(true)
-  const [stats, setStats] = useState({
-    revenue: 0,
-    expenses: 0,
-    margin: 0,
-    outstandingCount: 0,
-    outstandingAmount: 0,
-  })
+  const [stats, setStats] = useState({ revenue: 0, expenses: 0, margin: 0, outstandingCount: 0, outstandingAmount: 0 })
   const [recentInvoices, setRecentInvoices] = useState<any[]>([])
 
   useEffect(() => {
@@ -24,136 +24,73 @@ export default function AccountingDashboard() {
       try {
         const ctx = await getSessionContext()
         if (!ctx?.companyId) return
-
         const [invRes, expRes] = await Promise.all([
-          supabase
-            .from('invoices')
-            .select('id, invoice_number, customer_name, total_amount, paid_amount, status, created_at')
-            .eq('company_id', ctx.companyId)
-            .order('created_at', { ascending: false }),
-          supabase
-            .from('expenses')
-            .select('amount')
-            .eq('company_id', ctx.companyId),
+          supabase.from('invoices').select('id, invoice_number, customer_name, total_amount, paid_amount, status, created_at').eq('company_id', ctx.companyId).order('created_at', { ascending: false }),
+          supabase.from('expenses').select('amount').eq('company_id', ctx.companyId),
         ])
-
         const invoices = invRes.data || []
         const expensesRows = expRes.data || []
-
-        const revenue = invoices
-          .filter((i) => ['paid', 'partially_paid'].includes(i.status))
-          .reduce((s, i) => s + Number(i.paid_amount || 0), 0)
-
+        const revenue = invoices.filter((i) => ['paid', 'partially_paid'].includes(i.status)).reduce((s, i) => s + Number(i.paid_amount || 0), 0)
         const totalExpenses = expensesRows.reduce((s, e) => s + Number(e.amount || 0), 0)
-        const profit = revenue - totalExpenses
-
         const outstanding = invoices.filter((i) => ['approved', 'overdue', 'partially_paid'].includes(i.status))
-        const outstandingAmount = outstanding.reduce(
-          (s, i) => s + Math.max(Number(i.total_amount || 0) - Number(i.paid_amount || 0), 0),
-          0
-        )
-
         setStats({
           revenue,
           expenses: totalExpenses,
-          margin: revenue > 0 ? (profit / revenue) * 100 : 0,
+          margin: revenue > 0 ? ((revenue - totalExpenses) / revenue) * 100 : 0,
           outstandingCount: outstanding.length,
-          outstandingAmount,
+          outstandingAmount: outstanding.reduce((s, i) => s + Math.max(Number(i.total_amount || 0) - Number(i.paid_amount || 0), 0), 0),
         })
-
         setRecentInvoices(invoices.slice(0, 6))
       } finally {
         setLoading(false)
       }
     }
-
     load()
   }, [])
 
-  const formatUGX = (n: number) => `UGX ${n.toLocaleString('en-US', { minimumFractionDigits: 0 })}`
+  const columns: DataTableColumn<any>[] = [
+    { key: 'invoice', header: 'Invoice', cell: (invoice) => <div><p className="font-mono text-[12px] font-medium">{invoice.invoice_number}</p><p className="text-[10px] text-muted-foreground">{invoice.customer_name}</p></div> },
+    { key: 'amount', header: 'Amount', align: 'right', cell: (invoice) => <MoneyCell value={invoice.total_amount} /> },
+    { key: 'status', header: 'Status', align: 'right', cell: (invoice) => <StatusBadge status={invoice.status} /> },
+  ]
 
   return (
-    <div className="p-6 lg:p-8 max-w-[1400px] mx-auto animate-fade-in">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">Accounting</h1>
-        <p className="text-muted-foreground text-sm mt-0.5">Financial overview and management</p>
+    <div className="mx-auto max-w-[1440px] p-5 sm:p-6 lg:p-8">
+      <PageHeader
+        title="Accounting"
+        meta={<><span>Revenue, spending and receivables</span><span className="h-1 w-1 rounded-full bg-faint" /><span>{stats.outstandingCount} open invoices</span></>}
+        actions={<Button asChild size="sm" className="h-9"><Link href="/app/accounting/invoices"><FileText className="mr-1.5 h-3.5 w-3.5" /> New invoice</Link></Button>}
+      />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <MetricCard label="Revenue" value={formatMoney(stats.revenue, 'UGX', true)} icon={DollarSign} tone="success" hint="Collected" />
+        <MetricCard label="Expenses" value={formatMoney(stats.expenses, 'UGX', true)} icon={Receipt} tone="warning" hint="All recorded" />
+        <MetricCard label="Profit margin" value={`${stats.margin.toFixed(1)}%`} icon={TrendingUp} tone={stats.margin >= 0 ? 'success' : 'danger'} hint="Revenue minus expenses" />
+        <MetricCard label="Outstanding" value={formatMoney(stats.outstandingAmount, 'UGX', true)} icon={AlertCircle} tone={stats.outstandingAmount ? 'warning' : 'default'} hint={`${stats.outstandingCount} open`} />
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6 stagger-children">
-        {[
-          { label: 'Total Revenue', value: formatUGX(stats.revenue), icon: DollarSign, gradient: 'from-emerald-500 to-green-600' },
-          { label: 'Total Expenses', value: formatUGX(stats.expenses), icon: TrendingUp, gradient: 'from-red-500 to-rose-600' },
-          { label: 'Profit Margin', value: `${stats.margin.toFixed(1)}%`, icon: TrendingUp, gradient: 'from-blue-500 to-blue-600' },
-          { label: 'Outstanding', value: formatUGX(stats.outstandingAmount), icon: AlertCircle, gradient: 'from-amber-500 to-orange-500' },
-        ].map((stat) => (
-          <Card key={stat.label} className="stat-card p-4">
-            <div className="flex items-center gap-3">
-              <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${stat.gradient} flex items-center justify-center shadow-sm flex-shrink-0`}>
-                <stat.icon className="w-4.5 h-4.5 text-white" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-lg font-bold text-foreground truncate tracking-tight">{stat.value}</p>
-                <p className="text-[11px] text-muted-foreground font-medium">{stat.label}</p>
-              </div>
-            </div>
-          </Card>
-        ))}
-      </div>
+      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+        <SectionCard className="xl:col-span-2" title="Recent invoices" description="Latest billing activity" action={<Link href="/app/accounting/invoices" className="flex items-center gap-1 text-[11px] font-medium text-primary hover:underline">View all <ArrowRight className="h-3 w-3" /></Link>} noPadding>
+          <DataTable data={recentInvoices} columns={columns} getRowId={(invoice) => invoice.id} loading={loading} density="compact" empty={{ title: 'No invoices yet', description: 'Create an invoice to start tracking revenue.' }} />
+        </SectionCard>
 
-      <div className="grid md:grid-cols-2 gap-5">
-        <Card className="p-5">
-          <h2 className="text-sm font-semibold text-foreground mb-4">Quick Actions</h2>
-          <div className="space-y-2">
+        <SectionCard title="Quick actions" description="Move the books forward">
+          <div className="grid gap-1.5">
             {[
               { href: '/app/accounting/invoices', label: 'Invoices', icon: FileText },
-              { href: '/app/accounting/expenses', label: 'Expenses', icon: DollarSign },
-              { href: '/app/accounting/credit-notes', label: 'Credit notes', icon: FileText },
-              { href: '/app/accounting/debit-notes', label: 'Debit notes', icon: FileText },
+              { href: '/app/accounting/expenses', label: 'Expenses', icon: Receipt },
+              { href: '/app/accounting/credit-notes', label: 'Credit notes', icon: Banknote },
+              { href: '/app/accounting/debit-notes', label: 'Debit notes', icon: Banknote },
               { href: '/app/accounting/vat', label: 'VAT', icon: TrendingUp },
             ].map((action) => (
-              <Link key={action.href} href={action.href} className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-muted/50 transition-all group">
-                <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0 group-hover:bg-primary/15 transition-colors">
-                  <action.icon className="w-4 h-4 text-primary" />
-                </div>
-                <p className="text-sm font-medium text-foreground">{action.label}</p>
+              <Link key={action.href} href={action.href} className="group flex items-center gap-2.5 rounded-lg border border-line bg-surface px-3 py-2.5 transition-colors hover:border-line-strong hover:bg-surface-2">
+                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-muted text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary"><action.icon className="h-3.5 w-3.5" /></div>
+                <span className="flex-1 text-[12px] font-medium">{action.label}</span>
+                <ArrowRight className="h-3 w-3 text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
               </Link>
             ))}
           </div>
-        </Card>
-
-        <Card className="overflow-hidden">
-          <div className="px-5 py-4 border-b border-border/30 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-foreground">Recent Invoices</h2>
-            <Link href="/app/accounting/invoices" className="text-xs text-primary font-medium hover:text-primary/80 transition-colors">View all</Link>
-          </div>
-          {recentInvoices.length === 0 ? (
-            <div className="px-6 py-14 text-center">
-              <div className="w-14 h-14 rounded-2xl bg-muted/40 flex items-center justify-center mx-auto mb-4">
-                <FileText className="w-6 h-6 text-muted-foreground/25" />
-              </div>
-              <p className="text-sm text-muted-foreground">No invoices</p>
-            </div>
-          ) : (
-            <div>
-              {recentInvoices.map((invoice) => (
-                <div key={invoice.id} className="px-5 py-3 flex items-center justify-between hover:bg-muted/20 transition-colors duration-200 border-b border-border/10 last:border-0">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground">{invoice.invoice_number}</p>
-                    <p className="text-[11px] text-muted-foreground/50">{invoice.customer_name}</p>
-                  </div>
-                  <div className="text-right flex-shrink-0 ml-3">
-                    <p className="text-sm font-bold text-foreground font-mono tabular-nums">{formatUGX(invoice.total_amount || 0)}</p>
-                    <span className={`badge text-[10px] ${
-                      invoice.status === 'paid' ? 'badge-success' :
-                      invoice.status === 'overdue' ? 'badge-danger' :
-                      invoice.status === 'approved' ? 'badge-info' : 'badge-neutral'
-                    }`}>{invoice.status}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
+        </SectionCard>
       </div>
     </div>
   )

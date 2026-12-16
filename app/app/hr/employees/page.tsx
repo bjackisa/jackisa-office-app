@@ -6,6 +6,11 @@ import { getSessionContext } from '@/lib/company-context'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { PageHeader } from '@/components/product/page-header'
+import { MetricCard } from '@/components/product/metric-card'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { SearchInput } from '@/components/product/search-input'
+import { FilterBar } from '@/components/product/filter-bar'
 import {
   Plus, Search, Mail, Phone, User,
   Users, UserCheck, UserX, Building2, Download, UserPlus, Pencil,
@@ -338,51 +343,114 @@ export default function EmployeesPage() {
     }
   }
 
-  return (
-    <div className="p-4 lg:p-6 max-w-[1300px] mx-auto animate-fade-in">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Employees</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Manage your team members and their information</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={exportEmployees}>
-            <Download className="w-4 h-4 mr-1.5" />
-            Export CSV
-          </Button>
-          <Button size="sm" onClick={() => setShowAddForm(!showAddForm)}>
-            <Plus className="w-4 h-4 mr-1.5" />
-            Add Employee
-          </Button>
-        </div>
-      </div>
 
-      {message && (
-        <div className={`mb-5 flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium ${
-          message.type === 'success' ? 'bg-emerald-500/10 text-emerald-700 border border-emerald-500/20' : 'bg-red-500/10 text-red-600 border border-red-500/20'
-        }`}>
+  const columns: DataTableColumn<any>[] = [
+    {
+      key: 'employee',
+      header: 'Employee',
+      cell: (emp) => (
+        <div className="flex min-w-0 items-center gap-2.5">
+          {emp.users?.avatar_url ? (
+            <img src={emp.users.avatar_url} alt="" className="h-8 w-8 rounded-lg object-cover ring-1 ring-line" />
+          ) : (
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-[10px] font-semibold text-muted-foreground">
+              {getInitials(emp.users?.full_name || '')}
+            </div>
+          )}
+          <div className="min-w-0">
+            <p className="truncate text-[12px] font-medium text-foreground">{emp.users?.full_name || 'Unnamed'}</p>
+            <p className="truncate text-[10px] text-muted-foreground">{emp.employee_id_number || 'No ID assigned'}</p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'role',
+      header: 'Role',
+      cell: (emp) => (
+        <div>
+          <p className="truncate text-[12px] text-foreground">{emp.position || emp.company_roles?.name || '—'}</p>
+          <p className="truncate text-[10px] text-muted-foreground">{emp.department || 'No department'}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'contact',
+      header: 'Contact',
+      cell: (emp) => (
+        <div>
+          <p className="flex items-center gap-1.5 truncate text-[11px] text-muted-foreground"><Mail className="h-3 w-3 shrink-0 text-faint" />{emp.users?.email || '—'}</p>
+          {emp.phone_number ? <p className="flex items-center gap-1.5 text-[10px] text-faint"><Phone className="h-3 w-3" />{emp.phone_number}</p> : null}
+        </div>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      cell: (emp) => (
+        <div className="space-y-1">
+          <select
+            className="form-select h-8 w-32 text-[11px]"
+            value={emp.status}
+            disabled={loadingEmployeeId === emp.id}
+            onChange={(e) => handleStatusChange(emp.id, e.target.value as EmployeeStatus)}
+            aria-label="Change employee status"
+          >
+            <option value="pending_invitation">Pending</option>
+            <option value="active">Active</option>
+            <option value="suspended">Suspended</option>
+            <option value="terminated">Terminated</option>
+          </select>
+          {emp.status === 'terminated' ? (
+            <button type="button" className="block text-[10px] font-medium text-danger underline underline-offset-2" onClick={() => handleViewTerminationLetter(emp)} disabled={loadingEmployeeId === emp.id}>
+              {loadingEmployeeId === emp.id ? 'Preparing…' : 'Termination letter'}
+            </button>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      key: 'actions',
+      header: '',
+      align: 'right',
+      width: '70px',
+      cell: (emp) => <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => openEdit(emp)}><Pencil className="mr-1 h-3 w-3" />Edit</Button>,
+    },
+  ]
+
+  return (
+    <div className="mx-auto max-w-[1440px] p-5 sm:p-6 lg:p-8">
+      <PageHeader
+        title="Employees"
+        meta={<><span>{employees.length} team members</span><span className="h-1 w-1 rounded-full bg-faint" /><span>{departments.length} departments</span></>}
+        actions={
+          <>
+            <Button variant="outline" size="sm" className="h-9" onClick={exportEmployees}><Download className="mr-1.5 h-3.5 w-3.5" /> Export</Button>
+            <Button size="sm" className="h-9" onClick={() => setShowAddForm(!showAddForm)}><Plus className="mr-1.5 h-3.5 w-3.5" /> Add employee</Button>
+          </>
+        }
+      />
+
+      {message ? (
+        <div className={`mt-4 rounded-lg border p-3 text-[12px] ${message.type === 'success' ? 'border-success/15 bg-success-soft text-success' : 'border-danger/15 bg-danger-soft text-danger'}`}>
           {message.text}
         </div>
-      )}
+      ) : null}
 
-      {showAddForm && (
-        <Card className="mb-6 p-5 border border-primary/15 bg-primary/[0.02]">
-          <div className="flex items-center gap-2.5 mb-4">
-            <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-              <UserPlus className="w-4 h-4 text-primary" />
-            </div>
+      {showAddForm ? (
+        <Card className="mt-4 border-line bg-surface p-5">
+          <div className="mb-4 flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary"><UserPlus className="h-4 w-4" /></div>
             <div>
-              <h3 className="text-sm font-semibold text-foreground">Add New Employee</h3>
-              <p className="text-[11px] text-muted-foreground/60">Enter details to invite a team member</p>
+              <h3 className="text-[13px] font-semibold">Add employee</h3>
+              <p className="text-[11px] text-muted-foreground">The person must already have a Jackisa account.</p>
             </div>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             <Input placeholder="Employee email *" value={employeeForm.email} onChange={(e) => setEmployeeForm({ ...employeeForm, email: e.target.value })} />
             <select className="form-select" value={employeeForm.roleId} onChange={(e) => setEmployeeForm({ ...employeeForm, roleId: e.target.value })}>
               <option value="">Select role *</option>
-              {roles.map((role) => (
-                <option key={role.id} value={role.id}>{role.name}</option>
-              ))}
+              {roles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}
             </select>
             <Input placeholder="Employee ID" value={employeeForm.employeeIdNumber} onChange={(e) => setEmployeeForm({ ...employeeForm, employeeIdNumber: e.target.value })} />
             <Input placeholder="Department" value={employeeForm.department} onChange={(e) => setEmployeeForm({ ...employeeForm, department: e.target.value })} />
@@ -390,167 +458,62 @@ export default function EmployeesPage() {
             <Input type="number" placeholder="Salary (UGX)" value={employeeForm.salary} onChange={(e) => setEmployeeForm({ ...employeeForm, salary: e.target.value })} />
             <Input placeholder="Phone number" value={employeeForm.phoneNumber} onChange={(e) => setEmployeeForm({ ...employeeForm, phoneNumber: e.target.value })} className="md:col-span-2" />
           </div>
-          <div className="mt-4 flex items-center gap-2 pt-4 border-t border-border/30">
-            <Button size="sm" onClick={handleAddEmployee}>Save Employee</Button>
+          <div className="mt-4 flex items-center gap-2 border-t border-line pt-4">
+            <Button size="sm" onClick={handleAddEmployee}>Save employee</Button>
             <Button size="sm" variant="outline" onClick={() => setShowAddForm(false)}>Cancel</Button>
           </div>
         </Card>
-      )}
+      ) : null}
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6 stagger-children">
-        {[
-          { label: 'Total Employees', value: employees.length, icon: Users, gradient: 'from-blue-500 to-blue-600' },
-          { label: 'Active', value: activeCount, icon: UserCheck, gradient: 'from-emerald-500 to-green-600' },
-          { label: 'Pending Invite', value: pendingCount, icon: Mail, gradient: 'from-amber-500 to-orange-500' },
-          { label: 'Departments', value: departments.length, icon: Building2, gradient: 'from-violet-500 to-purple-600' },
-          { label: 'Terminated', value: terminatedCount, icon: UserX, gradient: 'from-rose-500 to-red-600' },
-        ].map(stat => (
-          <Card key={stat.label} className="stat-card p-4">
-            <div className="flex items-center gap-3">
-              <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${stat.gradient} flex items-center justify-center shadow-sm flex-shrink-0`}>
-                <stat.icon className="w-4.5 h-4.5 text-white" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-foreground tracking-tight">{stat.value}</p>
-                <p className="text-[11px] text-muted-foreground font-medium">{stat.label}</p>
-              </div>
-            </div>
-          </Card>
-        ))}
+      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5 lg:gap-4">
+        <MetricCard label="Team" value={employees.length} icon={Users} />
+        <MetricCard label="Active" value={activeCount} icon={UserCheck} tone="success" />
+        <MetricCard label="Pending" value={pendingCount} icon={Mail} tone={pendingCount ? 'warning' : 'default'} />
+        <MetricCard label="Departments" value={departments.length} icon={Building2} />
+        <MetricCard label="Terminated" value={terminatedCount} icon={UserX} tone={terminatedCount ? 'danger' : 'default'} />
       </div>
 
-      <Card className="p-3 mb-4">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          <div className="flex-1 relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
-            <Input placeholder="Search by name or email..." className="pl-10" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
-          </div>
-          <select className="form-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-            <option value="">All Status</option>
-            <option value="active">Active</option>
-            <option value="pending_invitation">Pending</option>
-            <option value="suspended">Suspended</option>
-            <option value="terminated">Terminated</option>
-          </select>
-          <select className="form-select" value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)}>
-            <option value="">All Departments</option>
-            {departments.map(d => (
-              <option key={d} value={d}>{d}</option>
-            ))}
-          </select>
-        </div>
-      </Card>
-
-      <Card className="overflow-hidden">
-        <table className="premium-table table-fixed w-full">
-          <thead>
-            <tr>
-              <th className="w-[26%]">Employee</th>
-              <th className="w-[20%]">Role / Department</th>
-              <th className="w-[24%]">Contact</th>
-              <th className="w-[20%]">Status</th>
-              <th className="w-[10%] text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={5} className="!py-16 text-center">
-                  <div className="flex flex-col items-center gap-3">
-                    <div className="w-8 h-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
-                    <p className="text-sm text-muted-foreground">Loading employees...</p>
-                  </div>
-                </td>
-              </tr>
-            ) : filtered.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="!py-16 text-center">
-                  <div className="w-14 h-14 rounded-2xl bg-muted/40 flex items-center justify-center mx-auto mb-4">
-                    <Users className="w-6 h-6 text-muted-foreground/25" />
-                  </div>
-                  <p className="text-sm text-muted-foreground font-medium">No employees found</p>
-                  <p className="text-xs text-muted-foreground/40 mt-1">Add team members to get started</p>
-                </td>
-              </tr>
-            ) : (
-              filtered.map((emp) => (
-                <tr key={emp.id} className="group">
-                  <td>
-                    <div className="flex items-center gap-3 min-w-0">
-                      {emp.users?.avatar_url ? (
-                        <img src={emp.users.avatar_url} alt="" className="w-9 h-9 rounded-xl object-cover ring-1 ring-border/30" />
-                      ) : (
-                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary/10 to-blue-500/10 flex items-center justify-center text-primary text-xs font-bold ring-1 ring-primary/10">
-                          {getInitials(emp.users?.full_name || '')}
-                        </div>
-                      )}
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-foreground truncate">{emp.users?.full_name || 'Unnamed'}</p>
-                        <p className="text-[11px] text-muted-foreground/50 truncate">{emp.employee_id_number || 'No ID assigned'}</p>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    <p className="text-sm text-foreground truncate">{emp.position || emp.company_roles?.name || '-'}</p>
-                    <p className="text-xs text-muted-foreground truncate">{emp.department || 'No department'}</p>
-                  </td>
-                  <td>
-                    <div className="space-y-1">
-                      <p className="text-xs text-muted-foreground flex items-center gap-1.5 break-all">
-                        <Mail className="w-3 h-3 text-muted-foreground/40 flex-shrink-0" />
-                        {emp.users?.email || '-'}
-                      </p>
-                      {emp.phone_number ? (
-                        <p className="text-xs text-muted-foreground/50 flex items-center gap-1.5">
-                          <Phone className="w-3 h-3 text-muted-foreground/30" />
-                          {emp.phone_number}
-                        </p>
-                      ) : !emp.users?.phone ? (
-                        <p className="text-[11px] text-amber-600/80">No phone on record</p>
-                      ) : null}
-                    </div>
-                  </td>
-                  <td>
-                    <div className="space-y-2">
-                      <select
-                        className="form-select h-9 text-sm"
-                        value={emp.status}
-                        disabled={loadingEmployeeId === emp.id}
-                        onChange={(e) => handleStatusChange(emp.id, e.target.value as EmployeeStatus)}
-                        aria-label="Change employee status"
-                      >
-                        <option value="pending_invitation">Pending</option>
-                        <option value="active">Active</option>
-                        <option value="suspended">Suspended</option>
-                        <option value="terminated">Terminated</option>
-                      </select>
-                      {emp.status === 'terminated' && (
-                        <button
-                          className="text-xs font-medium text-rose-700 underline underline-offset-2"
-                          onClick={() => handleViewTerminationLetter(emp)}
-                          disabled={loadingEmployeeId === emp.id}
-                        >
-                          {loadingEmployeeId === emp.id ? 'Preparing letter...' : 'Termination Letter'}
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                  <td className="text-right">
-                    <Button size="sm" variant="outline" onClick={() => openEdit(emp)}>
-                      <Pencil className="w-3.5 h-3.5 mr-1.5" />Edit
-                    </Button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-        {filtered.length > 0 && (
-          <div className="px-5 py-3 border-t border-border/20 flex items-center justify-between bg-muted/10">
-            <p className="text-xs text-muted-foreground/50">Showing <span className="font-semibold text-foreground">{filtered.length}</span> of {employees.length} employees</p>
-          </div>
-        )}
-      </Card>
+      <div className="mt-4">
+        <DataTable
+          data={filtered}
+          columns={columns}
+          getRowId={(emp) => emp.id}
+          loading={loading}
+          density="compact"
+          empty={{ title: 'No employees found', description: 'Add team members to get started.', icon: <Users className="h-5 w-5 text-muted-foreground" />, action: <Button size="sm" onClick={() => setShowAddForm(true)}>Add employee</Button> }}
+          toolbar={
+            <FilterBar actions={<span className="text-[11px] text-muted-foreground">{filtered.length} of {employees.length}</span>}>
+              <SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search name or email" className="w-full sm:w-60" />
+              <select className="form-select w-auto" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by status">
+                <option value="">All statuses</option>
+                <option value="active">Active</option>
+                <option value="pending_invitation">Pending</option>
+                <option value="suspended">Suspended</option>
+                <option value="terminated">Terminated</option>
+              </select>
+              <select className="form-select w-auto" value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)} aria-label="Filter by department">
+                <option value="">All departments</option>
+                {departments.map((d) => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </FilterBar>
+          }
+          mobileCard={(emp) => (
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate text-[13px] font-medium">{emp.users?.full_name || 'Unnamed'}</p>
+                <p className="truncate text-[11px] text-muted-foreground">{emp.position || emp.company_roles?.name || emp.department || 'No role'}</p>
+                <p className="mt-1 truncate text-[10px] text-faint">{emp.users?.email}</p>
+              </div>
+              <select className="form-select h-8 w-28 text-[11px]" value={emp.status} disabled={loadingEmployeeId === emp.id} onChange={(e) => handleStatusChange(emp.id, e.target.value as EmployeeStatus)} aria-label="Change employee status">
+                <option value="pending_invitation">Pending</option>
+                <option value="active">Active</option>
+                <option value="suspended">Suspended</option>
+                <option value="terminated">Terminated</option>
+              </select>
+            </div>
+          )}
+        />
+      </div>
 
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
