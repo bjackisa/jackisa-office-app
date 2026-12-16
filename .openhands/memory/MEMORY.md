@@ -82,3 +82,6 @@
 - Dashboard invoice metrics must match `/app/accounting/invoices`: open = `approved|partially_paid|overdue`, balance = `outstanding_amount ?? total - paid`.
 - Password recovery is a server route (`app/api/auth/recover`) that uses the Supabase service role to generate a recovery link and sends it through the lic hub SMTP (`lib/lic/notify.ts`); do not revert to browser-side `resetPasswordForEmail`, which produced "Error sending recovery email".
 - `VerificationBadge` kinds: `individual` blue, `company` gold shield, `super_admin` brighter gold check. `AppShell` passes `isSuperAdmin`; topbar/sidebar show it.
+- Top plan is **Platinum** (`platinum_1m`/`platinum_12m`); marketing previously called it Enterprise. Never present Enterprise as a plan. `lib/lic/features.ts` still has an internal `enterprise` rank for legacy only.
+- Feature denials must be explained by `useLicense().access(slug)` (`tier`/`kind`/`role`/`override`/`licence`). Only `tier` shows an upgrade CTA; `LicenseGate` and sidebar tooltips must not say "higher plan" for workspace-type or role blocks.
+- Education/students/coursework are allowed for `company` kind (plus institution/ngo), so Growth/Platinum company workspaces can use the education module.
