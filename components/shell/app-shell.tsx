@@ -104,6 +104,7 @@ export function AppShell({
           onSwitchCompany={switchCompany}
           companyVerified={Boolean(company?.verified)}
           userVerified={user?.kyc_status === 'verified'}
+          isSuperAdmin={user?.role === 'super_admin'}
           onLogout={logout}
         />
         <TrialBanner />

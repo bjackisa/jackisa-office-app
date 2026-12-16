@@ -18,7 +18,7 @@ import { MarketingShell } from '@/components/marketing/marketing-shell'
 import { AuthRedirect } from '@/components/marketing/auth-redirect'
 import { CtaBand } from '@/components/marketing/cta-band'
 import { JsonLd } from '@/components/marketing/json-ld'
-import { Parallax, Reveal, ScrollStory, Spotlight, type StoryPanel } from '@/components/marketing/motion'
+import { Reveal, ScrollStory, type StoryPanel } from '@/components/marketing/motion'
 import { PricingPlans } from '@/components/marketing/pricing-plans'
 import { ShareBar } from '@/components/marketing/share-bar'
 import { breadcrumbSchema, softwareApplicationSchema } from '@/lib/seo'
@@ -133,64 +133,60 @@ export default function HomePage() {
       <AuthRedirect />
       <JsonLd data={[softwareApplicationSchema, breadcrumbSchema([{ name: 'Home', path: '/' }])]} />
 
-      <section data-nav-dark className="relative isolate overflow-hidden mesh-ink grain text-white">
-        <div className="pointer-events-none absolute inset-0 hero-grid opacity-80" />
-        <Parallax speed={0.2} className="pointer-events-none absolute -left-40 top-24 h-[34rem] w-[34rem] rounded-full bg-blue-600/20 blur-[130px]" />
-        <Parallax speed={-0.12} className="pointer-events-none absolute -right-24 top-0 h-[28rem] w-[28rem] rounded-full bg-emerald-400/10 blur-[110px]" />
+      <section data-nav-dark className="relative isolate min-h-[calc(100svh-4.5rem)] overflow-hidden bg-[#050914] text-white">
+        <Image
+          src="/images/marketing/hero-operations.jpg"
+          alt="Two colleagues reviewing performance charts on a screen in a modern office"
+          fill
+          priority
+          sizes="100vw"
+          className="object-cover object-[68%_center]"
+        />
+        <div className="absolute inset-0 bg-[#050914]/45" />
+        <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(5,9,20,.96)_0%,rgba(5,9,20,.82)_38%,rgba(5,9,20,.24)_72%,rgba(5,9,20,.12)_100%)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(5,9,20,.5)_0%,transparent_34%,rgba(5,9,20,.62)_100%)]" />
+        <div className="pointer-events-none absolute inset-0 hero-grid opacity-30" />
 
-        <div className="relative mx-auto grid min-h-[calc(100svh-4.5rem)] max-w-7xl items-center gap-14 px-5 py-16 sm:px-8 lg:grid-cols-[1.06fr_0.94fr] lg:py-20">
-          <Spotlight className="relative">
-            <Reveal>
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.05] px-3 py-1.5 text-[9px] font-semibold uppercase tracking-[0.2em] text-white/55 backdrop-blur-md">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,.9)]" />
-                Business OS · Built in Uganda
-              </div>
-              <h1 className="mt-6 max-w-4xl text-[clamp(2.8rem,6.4vw,6rem)] font-semibold leading-[0.9] tracking-[-0.07em]">
-                Run every part
-                <span className="mt-1 block font-editorial italic text-gradient">of the business.</span>
-              </h1>
-              <p className="mt-7 max-w-xl text-[15px] leading-7 text-white/55">
-                Finance, people, commerce, education, operations and control in one calm system. One record from the first invoice to the last approval.
-              </p>
-              <div className="mt-8 flex flex-col gap-2.5 sm:flex-row">
-                <Link href="/auth/register" className="group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-white px-6 text-[12px] font-semibold text-[#070b14] transition-all duration-300 hover:bg-blue-100">
-                  Start free trial <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
-                </Link>
-                <Link href="/product" className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/15 px-6 text-[12px] font-medium text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white">
-                  See the system <ArrowUpRight className="h-4 w-4" />
-                </Link>
-              </div>
-              <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-[10px] uppercase tracking-[0.14em] text-white/35">
-                <span className="flex items-center gap-1.5"><Check className="h-3 w-3 text-emerald-400" /> 14-day trial</span>
-                <span className="flex items-center gap-1.5"><Check className="h-3 w-3 text-emerald-400" /> No card required</span>
-                <span className="flex items-center gap-1.5"><Check className="h-3 w-3 text-emerald-400" /> VAT &amp; PAYE native</span>
-              </div>
-            </Reveal>
-          </Spotlight>
-
-          <Reveal delay={120} className="relative hidden lg:block">
-            <div className="relative aspect-[4/5] max-h-[42rem] overflow-hidden rounded-[2rem] border border-white/12 shadow-[0_30px_90px_rgba(2,6,23,.45)]">
-              <Image src="/images/marketing/hero-team.jpg" alt="A team of professionals meeting in a bright office" fill priority sizes="(min-width: 1024px) 44vw, 100vw" className="object-cover" />
-              <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(5,9,20,.12)_0%,rgba(5,9,20,.05)_35%,rgba(5,9,20,.92)_100%)]" />
-              <div className="absolute left-5 top-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#050914]/45 px-3 py-1.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-white/65 backdrop-blur-md">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Live workspace
-              </div>
-              <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6">
-                <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-white/45">One operating picture</p>
-                <div className="mt-3 grid grid-cols-3 gap-2">
-                  {[['08', 'functions'], ['01', 'ledger'], ['0', 're-keying']].map(([value, label]) => (
-                    <div key={label} className="rounded-2xl border border-white/12 bg-white/[0.07] p-3 backdrop-blur-md">
-                      <p className="text-xl font-semibold tracking-tight">{value}</p>
-                      <p className="mt-0.5 text-[9px] uppercase tracking-[0.14em] text-white/40">{label}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
+        <div className="relative mx-auto flex min-h-[calc(100svh-4.5rem)] max-w-7xl items-center px-5 py-20 sm:px-8 lg:py-24">
+          <Reveal className="max-w-2xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.05] px-3 py-1.5 text-[9px] font-semibold uppercase tracking-[0.2em] text-white/55 backdrop-blur-md">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,.9)]" />
+              Business OS · Built in Uganda
+            </div>
+            <h1 className="mt-6 max-w-3xl text-[clamp(2.8rem,6.4vw,6rem)] font-semibold leading-[0.9] tracking-[-0.07em]">
+              Run every part
+              <span className="mt-1 block font-editorial italic text-gradient">of the business.</span>
+            </h1>
+            <p className="mt-7 max-w-xl text-[15px] leading-7 text-white/60">
+              Finance, people, commerce, education, operations and control in one calm system. One record from the first invoice to the last approval.
+            </p>
+            <div className="mt-8 flex flex-col gap-2.5 sm:flex-row">
+              <Link href="/auth/register" className="group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-white px-6 text-[12px] font-semibold text-[#070b14] transition-all duration-300 hover:bg-blue-100">
+                Start free trial <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
+              </Link>
+              <Link href="/product" className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/15 px-6 text-[12px] font-medium text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white">
+                See the system <ArrowUpRight className="h-4 w-4" />
+              </Link>
+            </div>
+            <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-[10px] uppercase tracking-[0.14em] text-white/40">
+              <span className="flex items-center gap-1.5"><Check className="h-3 w-3 text-emerald-400" /> 14-day trial</span>
+              <span className="flex items-center gap-1.5"><Check className="h-3 w-3 text-emerald-400" /> No card required</span>
+              <span className="flex items-center gap-1.5"><Check className="h-3 w-3 text-emerald-400" /> VAT &amp; PAYE native</span>
             </div>
           </Reveal>
         </div>
 
-        <div className="relative border-y border-white/10 py-4">
+        <div className="relative border-t border-white/10 bg-[#050914]/30 backdrop-blur-sm">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-8 gap-y-3 px-5 py-4 text-[10px] uppercase tracking-[0.16em] text-white/45 sm:px-8">
+            {[['08', 'functions'], ['01', 'ledger'], ['0', 're-keying']].map(([value, label]) => (
+              <span key={label} className="flex items-baseline gap-1.5">
+                <strong className="text-base font-semibold tracking-tight text-white">{value}</strong> {label}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="relative border-t border-white/10 py-4">
           <div className="marquee overflow-hidden">
             <div className="marquee-track flex gap-10 text-[9px] font-semibold uppercase tracking-[0.28em] text-white/25">
               {[...MARQUEE, ...MARQUEE].map((item, index) => (
@@ -202,6 +198,7 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
 
       <section className="mesh-light relative overflow-hidden px-5 py-20 sm:px-8 sm:py-28">
         <div className="pointer-events-none absolute inset-0 hero-grid-dark opacity-60" />

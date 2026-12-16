@@ -60,6 +60,7 @@ export function Topbar({
   companyName,
   companyVerified,
   userVerified,
+  isSuperAdmin = false,
   companies = [],
   onSwitchCompany,
   onLogout,
@@ -74,6 +75,7 @@ export function Topbar({
   companyName: string
   companyVerified?: boolean
   userVerified?: boolean
+  isSuperAdmin?: boolean
   companies?: { id: string; name: string; logo_url: string | null }[]
   onSwitchCompany?: (id: string) => void
   onLogout?: () => void
@@ -201,7 +203,10 @@ export function Topbar({
               <div className="hidden min-w-0 text-left sm:block">
                 <p className="flex items-center gap-1 truncate text-xs font-semibold leading-tight">
                   {userName}
-                  <VerificationBadge kind="individual" verified={userVerified} />
+                  <VerificationBadge
+                    kind={isSuperAdmin ? 'super_admin' : 'individual'}
+                    verified={isSuperAdmin || userVerified}
+                  />
                 </p>
                 <p className="flex items-center gap-1 truncate text-[10px] leading-tight text-muted-foreground">
                   {companyName}
@@ -213,7 +218,14 @@ export function Topbar({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-60">
             <DropdownMenuLabel className="font-normal">
-              <p className="text-sm font-semibold">{userName}</p>
+              <div className="flex items-center gap-1.5">
+                <p className="text-sm font-semibold">{userName}</p>
+                <VerificationBadge
+                  kind={isSuperAdmin ? 'super_admin' : 'individual'}
+                  verified={isSuperAdmin || userVerified}
+                  showLabel={isSuperAdmin}
+                />
+              </div>
               <p className="truncate text-xs text-muted-foreground">{userEmail}</p>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />

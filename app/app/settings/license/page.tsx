@@ -10,6 +10,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { ShieldCheck, ShieldAlert, BadgeCheck, Building2, FileText, Copy, RefreshCw, ExternalLink } from 'lucide-react'
 import Link from 'next/link'
 import { apiFetch } from '@/lib/api'
+import { VerificationBadge } from '@/components/verification-badge'
 
 export default function LicensePage() {
   const license = useLicense()
@@ -120,10 +121,10 @@ export default function LicensePage() {
     }
   }
 
-  const badge = company?.verified
-    ? { label: 'Verified company', color: 'gold', icon: BadgeCheck }
+  const verificationKind = company?.verified
+    ? 'company'
     : license.badge?.type === 'individual'
-    ? { label: 'Verified individual', color: 'blue', icon: BadgeCheck }
+    ? 'individual'
     : null
 
   return (
@@ -174,12 +175,8 @@ export default function LicensePage() {
 
         <Card className="p-5">
           <p className="text-[11px] text-muted-foreground font-medium mb-2">Verification</p>
-          {badge ? (
-            <div className="flex items-center gap-2">
-              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${badge.color === 'gold' ? 'bg-amber-400/15 text-amber-600' : 'bg-blue-500/15 text-blue-600'}`}>
-                <badge.icon className="w-3.5 h-3.5" /> {badge.label}
-              </span>
-            </div>
+          {verificationKind ? (
+            <VerificationBadge kind={verificationKind} verified showLabel />
           ) : kyc?.status === 'pending' ? (
             <p className="text-sm text-muted-foreground">Verification pending review</p>
           ) : (

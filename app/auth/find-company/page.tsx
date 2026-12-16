@@ -9,7 +9,8 @@ import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
 import { AuthShell } from '@/components/auth/auth-shell'
 import { Spinner } from '@/components/ui/spinner'
-import { BadgeCheck, Building2, CheckCircle2, Search } from 'lucide-react'
+import { Building2, CheckCircle2, Search } from 'lucide-react'
+import { VerificationBadge } from '@/components/verification-badge'
 
 type Company = {
   id: string
@@ -133,7 +134,7 @@ export default function FindCompanyPage() {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
                   <p className="font-semibold truncate">{c.name}</p>
-                  {c.verified && <BadgeCheck className="w-4 h-4 text-amber-500 flex-shrink-0" aria-label="Verified company" />}
+                  <VerificationBadge kind="company" verified={c.verified} />
                 </div>
                 <p className="text-xs text-muted-foreground capitalize">
                   {c.kind || 'company'}{c.industry ? ` · ${c.industry}` : ''}

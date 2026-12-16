@@ -8,6 +8,7 @@ import { initials } from '@/lib/format'
 import { useLicense } from '@/lib/lic/useLicense'
 import { isNavGroup, NAV_SECTIONS, type NavGroup, type NavItem } from '@/lib/nav'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { VerificationBadge } from '@/components/verification-badge'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -277,7 +278,10 @@ export function SidebarContent({
               )}
               {!collapsed || mobile ? (
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-sidebar-foreground/85">{userName}</p>
+                  <p className="flex items-center gap-1 truncate text-xs font-medium text-sidebar-foreground/85">
+                    {userName}
+                    {isSuperAdmin ? <VerificationBadge kind="super_admin" verified /> : null}
+                  </p>
                   <p className="truncate text-[10px] text-sidebar-foreground/45">{userEmail}</p>
                 </div>
               ) : null}
@@ -285,7 +289,14 @@ export function SidebarContent({
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" side="top" className="w-56">
-            <DropdownMenuLabel className="text-[11px] uppercase tracking-wider text-muted-foreground">Account</DropdownMenuLabel>
+            <DropdownMenuLabel className="font-normal">
+              <div className="flex items-center gap-1.5">
+                <p className="text-sm font-semibold text-foreground">{userName}</p>
+                {isSuperAdmin ? <VerificationBadge kind="super_admin" verified showLabel /> : null}
+              </div>
+              <p className="truncate text-[11px] text-muted-foreground">{userEmail}</p>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
             <DropdownMenuItem asChild><Link href="/app/settings/company" onClick={onNavigate}><User className="h-4 w-4" /> Profile</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link href="/app/settings/billing" onClick={onNavigate}><CreditCard className="h-4 w-4" /> Billing</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link href="/app/settings/license" onClick={onNavigate}><Sparkles className="h-4 w-4" /> Licence</Link></DropdownMenuItem>
