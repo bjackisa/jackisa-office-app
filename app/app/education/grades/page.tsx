@@ -21,42 +21,39 @@ export default function GradesPage() {
     if (!ctx?.companyId) return
     setCompanyId(ctx.companyId)
 
-    const [studentsRes, modulesRes, daysRes, cwGradesRes, examsRes, examGradesRes] = await Promise.all([
+    const [studentsRes, modulesRes] = await Promise.all([
       supabase.from('students').select('id, student_id, full_name').eq('company_id', ctx.companyId),
       supabase.from('education_modules').select('id, module_code, module_name').eq('company_id', ctx.companyId).order('module_code'),
-      supabase.from('coursework_days').select('id, module_id, max_marks'),
-      supabase.from('student_grades_coursework').select('student_id, coursework_day_id, marks_obtained'),
-      supabase.from('final_exams').select('id, module_id, exam_date, max_marks').order('exam_date', { ascending: false }),
-      supabase.from('student_grades_final_exam').select('student_id, final_exam_id, marks_obtained, created_at'),
     ])
 
     const students = studentsRes.data || []
     const modules = modulesRes.data || []
+    const studentIds = students.map((student) => student.id)
+    const moduleIds = modules.map((module) => module.id)
+
+    const [daysRes, cwGradesRes, examsRes, examGradesRes, enrollmentsRes] = await Promise.all([
+      moduleIds.length
+        ? supabase.from('coursework_days').select('id, module_id, max_marks').in('module_id', moduleIds)
+        : Promise.resolve({ data: [] as any[] }),
+      studentIds.length
+        ? supabase.from('student_grades_coursework').select('student_id, coursework_day_id, marks_obtained').in('student_id', studentIds)
+        : Promise.resolve({ data: [] as any[] }),
+      moduleIds.length
+        ? supabase.from('final_exams').select('id, module_id, exam_date, max_marks').in('module_id', moduleIds).order('exam_date', { ascending: false })
+        : Promise.resolve({ data: [] as any[] }),
+      studentIds.length
+        ? supabase.from('student_grades_final_exam').select('student_id, final_exam_id, marks_obtained, created_at').in('student_id', studentIds)
+        : Promise.resolve({ data: [] as any[] }),
+      studentIds.length
+        ? supabase.from('student_enrollments').select('student_id, module_id').in('student_id', studentIds)
+        : Promise.resolve({ data: [] as any[] }),
+    ])
+
     const days = daysRes.data || []
     const cwGrades = cwGradesRes.data || []
     const exams = examsRes.data || []
     const examGrades = examGradesRes.data || []
-    const studentIds = students.map((student) => student.id)
-    const moduleIds = modules.map((module) => module.id)
-
-    const { data: enrollmentsData } = studentIds.length
-      ? await (async () => {
-          const scoped = await supabase
-            .from('student_enrollments')
-            .select('student_id, module_id')
-            .in('student_id', studentIds)
-            .eq('company_id', ctx.companyId)
-
-          if (!scoped.error) return scoped
-
-          return supabase
-            .from('student_enrollments')
-            .select('student_id, module_id')
-            .in('student_id', studentIds)
-        })()
-      : { data: [] as any[] }
-
-    const enrollments = (enrollmentsData || []).filter((enrollment) => moduleIds.includes(enrollment.module_id))
+    const enrollments = (enrollmentsRes.data || []).filter((enrollment: any) => moduleIds.includes(enrollment.module_id))
 
     const report: any[] = []
 
@@ -112,7 +109,7 @@ export default function GradesPage() {
   }, [])
 
   const updateStatus = async (studentId: string, status: string) => {
-    await supabase.from('students').update({ status }).eq('id', studentId)
+    await supabase.from('students').update({ status }).eq('id', studentId).eq('company_id', companyId)
     setRows((prev) => prev.map((row) => row.studentPk === studentId ? { ...row, status } : row))
   }
 

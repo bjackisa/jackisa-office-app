@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { getSessionContext } from '@/lib/company-context'
 import { Card } from '@/components/ui/card'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -153,30 +155,37 @@ export default function PortfolioManagerPage() {
         ))}
       </div>
 
-      {/* New Asset Form */}
-      {showForm && (
-        <Card className="p-5 border border-primary/15 bg-primary/[0.02] space-y-3">
-          <div className="flex items-center gap-2.5 mb-1">
-            <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center"><Plus className="w-4 h-4 text-primary" /></div>
-            <div>
-              <h3 className="text-sm font-semibold text-foreground">Add Fund Asset</h3>
-              <p className="text-[11px] text-muted-foreground/60">Register a new asset in the fund portfolio</p>
-            </div>
-          </div>
-          <div className="grid md:grid-cols-4 gap-3">
-            <Input placeholder="Asset name *" value={form.asset_name} onChange={(e) => setForm({ ...form, asset_name: e.target.value })} />
-            <select className="form-select" value={form.asset_type} onChange={(e) => setForm({ ...form, asset_type: e.target.value })}>
-              {assetTypes.map(t => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}
-            </select>
-            <Input type="number" placeholder="Acquisition cost *" value={form.acquisition_cost} onChange={(e) => setForm({ ...form, acquisition_cost: e.target.value })} />
-            <Input placeholder="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-          </div>
-          <div className="pt-3 border-t border-border/30 flex gap-2">
-            <Button size="sm" onClick={createAsset}>Save Asset</Button>
-            <Button size="sm" variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
-          </div>
-        </Card>
-      )}
+      <FormDialog
+        open={showForm}
+        onOpenChange={setShowForm}
+        title="Add fund asset"
+        description="Register an asset in the fund portfolio with its acquisition cost."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
+            <Button onClick={createAsset} disabled={!form.asset_name || !form.acquisition_cost}>Save asset</Button>
+          </>
+        }
+      >
+        <FormSection title="Asset">
+          <FormGrid columns={2}>
+            <Field label="Asset name">
+              <Input placeholder="e.g. Delivery van" value={form.asset_name} onChange={(e) => setForm({ ...form, asset_name: e.target.value })} />
+            </Field>
+            <Field label="Asset type">
+              <select className="form-select" value={form.asset_type} onChange={(e) => setForm({ ...form, asset_type: e.target.value })}>
+                {assetTypes.map(t => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}
+              </select>
+            </Field>
+            <Field label="Acquisition cost">
+              <Input type="number" min={0} placeholder="0" value={form.acquisition_cost} onChange={(e) => setForm({ ...form, acquisition_cost: e.target.value })} />
+            </Field>
+            <Field label="Description">
+              <Input placeholder="Optional description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+      </FormDialog>
 
       {/* Assets Grid */}
       {assets.length === 0 ? (

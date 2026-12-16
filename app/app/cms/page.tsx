@@ -6,6 +6,9 @@ import { supabase } from '@/lib/supabase'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 import { Search } from 'lucide-react'
 
 export default function CMSPage() {
@@ -15,6 +18,7 @@ export default function CMSPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [form, setForm] = useState({ title: '', slug: '', content: '' })
+  const [dialogOpen, setDialogOpen] = useState(false)
 
   const loadData = async () => {
     const ctx = await getSessionContext(); if (!ctx?.companyId) return
@@ -25,40 +29,17 @@ export default function CMSPage() {
   useEffect(()=>{loadData()},[])
   const filtered = pages.filter((p)=>{const s=!searchQuery||p.title?.toLowerCase().includes(searchQuery.toLowerCase())||p.slug?.toLowerCase().includes(searchQuery.toLowerCase()); const st=!statusFilter||p.status===statusFilter; return s&&st})
 
-  const savePage = async () => { if (!companyId || !userId || !form.title || !form.slug || !form.content) return; await supabase.from('cms_pages').upsert({ company_id: companyId, title: form.title, slug: form.slug, content: form.content, status: 'draft', updated_by: userId }, { onConflict: 'company_id,slug' }); setForm({ title: '', slug: '', content: '' }); await loadData() }
+  const savePage = async () => { if (!companyId || !userId || !form.title || !form.slug || !form.content) return; await supabase.from('cms_pages').upsert({ company_id: companyId, title: form.title, slug: form.slug, content: form.content, status: 'draft', updated_by: userId }, { onConflict: 'company_id,slug' }); setForm({ title: '', slug: '', content: '' }); setDialogOpen(false); await loadData() }
 
   return (
     <div className="p-6 lg:p-8 max-w-[1200px] mx-auto animate-fade-in space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">CMS</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Manage website pages and content</p>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">CMS</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Manage website pages and content</p>
+        </div>
+        <Button onClick={() => setDialogOpen(true)}>New page</Button>
       </div>
-
-      <Card className="p-5 border border-primary/15 bg-primary/[0.02]">
-        <div className="flex items-center gap-2.5 mb-4">
-          <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-            <Search className="w-4 h-4 text-primary" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">Create Page</h3>
-            <p className="text-[11px] text-muted-foreground/60">Add a new CMS page</p>
-          </div>
-        </div>
-        <div className="grid md:grid-cols-2 gap-3">
-          <Input placeholder="Title *" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
-          <Input placeholder="Slug *" value={form.slug} onChange={e => setForm({ ...form, slug: e.target.value.toLowerCase().replace(/\s+/g, '-') })} />
-        </div>
-        <textarea
-          className="w-full mt-3 border border-input rounded-xl px-3.5 py-2.5 text-sm bg-background placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-ring/30 focus:border-primary/40 transition-all"
-          rows={6}
-          placeholder="Page content *"
-          value={form.content}
-          onChange={e => setForm({ ...form, content: e.target.value })}
-        />
-        <div className="mt-4 pt-4 border-t border-border/30">
-          <Button size="sm" onClick={savePage}>Save Page</Button>
-        </div>
-      </Card>
 
       <Card className="p-3">
         <div className="flex flex-col sm:flex-row gap-3">
@@ -94,6 +75,34 @@ export default function CMSPage() {
           </table>
         </div>
       </Card>
+
+      <FormDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        title="New CMS page"
+        description="Pages are saved as drafts. Publish when the content is ready."
+        wide
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button onClick={savePage} disabled={!form.title || !form.slug || !form.content}>Save page</Button>
+          </>
+        }
+      >
+        <FormSection title="Page">
+          <FormGrid columns={2}>
+            <Field label="Title">
+              <Input placeholder="Page title" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
+            </Field>
+            <Field label="Slug">
+              <Input placeholder="page-slug" value={form.slug} onChange={e => setForm({ ...form, slug: e.target.value.toLowerCase().replace(/\s+/g, '-') })} />
+            </Field>
+          </FormGrid>
+          <Field label="Content">
+            <Textarea rows={12} placeholder="Write the page content..." value={form.content} onChange={e => setForm({ ...form, content: e.target.value })} />
+          </Field>
+        </FormSection>
+      </FormDialog>
     </div>
   )
 }

@@ -10,6 +10,8 @@ import {
   UserPlus, Mail, Clock, CheckCircle, XCircle, Send,
   Users, MoreHorizontal, Copy, RefreshCw, Trash2, Shield,
 } from 'lucide-react'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 
 interface Invitation {
   id: string
@@ -169,7 +171,7 @@ export default function TeamManagementPage() {
         </div>
         <Button
           size="sm"
-          onClick={() => setShowInviteForm(!showInviteForm)}
+          onClick={() => setShowInviteForm(true)}
         >
           <UserPlus className="w-4 h-4 mr-1.5" />
           Invite Member
@@ -199,123 +201,67 @@ export default function TeamManagementPage() {
         ))}
       </div>
 
-      {/* Invite Form */}
-      {showInviteForm && (
-        <Card className="border border-primary/15 bg-primary/[0.02] p-5 mb-6">
-          <div className="flex items-center gap-2.5 mb-4">
-            <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-              <UserPlus className="w-4 h-4 text-primary" />
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-foreground">Send Invitation</h3>
-              <p className="text-[11px] text-muted-foreground/60">Invite a new team member</p>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">Email *</label>
-              <Input
-                type="email"
-                placeholder="colleague@company.com"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                className="bg-card"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">Full Name *</label>
-              <Input
-                placeholder="John Doe"
-                value={form.fullName}
-                onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-                className="bg-card"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">Role *</label>
-              <select
-                className="form-select bg-card"
-                value={form.roleId}
-                onChange={(e) => setForm({ ...form, roleId: e.target.value })}
-              >
+      <FormDialog
+        open={showInviteForm}
+        onOpenChange={setShowInviteForm}
+        title="Invite team member"
+        description="The invite link is sent by email and, when a number is given, by WhatsApp."
+        wide
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setShowInviteForm(false)}>Cancel</Button>
+            <Button onClick={handleInvite} disabled={sending}>
+              <Send className="w-4 h-4 mr-1.5" />
+              {sending ? 'Sending...' : 'Send invitation'}
+            </Button>
+          </>
+        }
+      >
+        <FormSection title="Person">
+          <FormGrid columns={2}>
+            <Field label="Email">
+              <Input type="email" placeholder="colleague@company.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            </Field>
+            <Field label="Full name">
+              <Input placeholder="John Doe" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
+            </Field>
+            <Field label="Department">
+              <Input placeholder="e.g. Finance" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} />
+            </Field>
+            <Field label="Position">
+              <Input placeholder="e.g. Senior Accountant" value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+        <FormSection title="Access">
+          <FormGrid columns={2}>
+            <Field label="Role">
+              <select className="form-select" value={form.roleId} onChange={(e) => setForm({ ...form, roleId: e.target.value })}>
                 <option value="">Select role...</option>
-                {roles.map(r => (
-                  <option key={r.id} value={r.id}>{r.name}</option>
-                ))}
+                {roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
               </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">Department</label>
-              <Input
-                placeholder="e.g. Finance"
-                value={form.department}
-                onChange={(e) => setForm({ ...form, department: e.target.value })}
-                className="bg-card"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">Position</label>
-              <Input
-                placeholder="e.g. Senior Accountant"
-                value={form.position}
-                onChange={(e) => setForm({ ...form, position: e.target.value })}
-                className="bg-card"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">WhatsApp Number</label>
-              <Input
-                type="tel"
-                placeholder="e.g. 256700000000"
-                value={form.msisdn}
-                onChange={(e) => setForm({ ...form, msisdn: e.target.value })}
-                className="bg-card"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">Monthly Salary (UGX)</label>
-              <Input
-                type="number"
-                placeholder="0"
-                value={form.salary}
-                onChange={(e) => setForm({ ...form, salary: e.target.value })}
-                className="bg-card"
-              />
-            </div>
-          </div>
-          <p className="text-[11px] text-muted-foreground/60 mt-3">
-            The invite link is sent to the email address and, when a number is given, to WhatsApp as well.
-          </p>
+            </Field>
+            <Field label="Monthly salary (UGX)">
+              <Input type="number" min={0} placeholder="0" value={form.salary} onChange={(e) => setForm({ ...form, salary: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+        <FormSection title="Contact">
+          <FormGrid columns={2}>
+            <Field label="WhatsApp number">
+              <Input type="tel" placeholder="e.g. 256700000000" value={form.msisdn} onChange={(e) => setForm({ ...form, msisdn: e.target.value })} />
+            </Field>
+          </FormGrid>
           {lastInviteUrl && (
-            <div className="mt-3 flex items-center gap-2 rounded-lg border border-border/40 bg-background/70 px-3 py-2">
+            <div className="flex items-center gap-2 rounded-lg border border-border/40 bg-muted/30 px-3 py-2">
               <span className="text-[11px] text-muted-foreground flex-1 truncate">{lastInviteUrl}</span>
-              <button
-                onClick={() => navigator.clipboard?.writeText(lastInviteUrl)}
-                className="text-[11px] font-medium text-primary hover:underline shrink-0"
-              >
+              <button onClick={() => navigator.clipboard?.writeText(lastInviteUrl)} className="text-[11px] font-medium text-primary hover:underline shrink-0">
                 Copy link
               </button>
             </div>
           )}
-          <div className="flex items-center gap-3 mt-5">
-            <Button
-              size="sm"
-              onClick={handleInvite}
-              disabled={sending}
-            >
-              <Send className="w-4 h-4 mr-1.5" />
-              {sending ? 'Sending...' : 'Send Invitation'}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setShowInviteForm(false)}
-            >
-              Cancel
-            </Button>
-          </div>
-        </Card>
-      )}
+        </FormSection>
+      </FormDialog>
 
       {/* Invitations Table */}
       <Card className="border border-border/50 bg-card overflow-hidden">

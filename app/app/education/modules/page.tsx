@@ -8,6 +8,8 @@ import { Input } from '@/components/ui/input'
 import { getSessionContext } from '@/lib/company-context'
 import { supabase } from '@/lib/supabase'
 import { calculateEightWorkingWeekEndDate } from '@/lib/education'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 
 export default function ModulesPage() {
   const [companyId, setCompanyId] = useState<string | null>(null)
@@ -17,6 +19,7 @@ export default function ModulesPage() {
   const [enrollments, setEnrollments] = useState<any[]>([])
   const [schedules, setSchedules] = useState<any[]>([])
   const [form, setForm] = useState({ module_name: '', instructor_id: '', opening_date: '' })
+  const [dialogOpen, setDialogOpen] = useState(false)
 
   const loadData = async () => {
     const ctx = await getSessionContext()
@@ -31,9 +34,10 @@ export default function ModulesPage() {
       supabase.from('lecture_schedules').select('id, module_id, instructor_id, company_employees(users(full_name))').eq('company_id', ctx.companyId),
     ])
 
+    const moduleIds = new Set((mRes.data || []).map((module: any) => module.id))
     setModules(mRes.data || [])
     setEmployees(eRes.data || [])
-    setEnrollments(enRes.data || [])
+    setEnrollments((enRes.data || []).filter((row: any) => moduleIds.has(row.module_id)))
     setSchedules(schRes.data || [])
   }
 
@@ -70,6 +74,7 @@ export default function ModulesPage() {
     }
 
     setForm({ module_name: '', instructor_id: '', opening_date: '' })
+    setDialogOpen(false)
     await loadData()
   }
 
@@ -80,35 +85,13 @@ export default function ModulesPage() {
 
   return (
     <div className="p-6 lg:p-8 max-w-[1400px] mx-auto animate-fade-in space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-foreground tracking-tight">Module Management</h1>
           <p className="text-sm text-muted-foreground mt-0.5">Add modules, auto-generate codes, assign instructors, and track student load</p>
         </div>
+        <Button onClick={() => setDialogOpen(true)}><Plus className="w-4 h-4 mr-2" />New module</Button>
       </div>
-
-      <Card className="p-5 border border-primary/15 bg-primary/[0.02] space-y-3">
-        <div className="flex items-center gap-2.5 mb-1">
-          <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-            <Plus className="w-4 h-4 text-primary" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">Create Module</h3>
-            <p className="text-[11px] text-muted-foreground/60">Add a new education module</p>
-          </div>
-        </div>
-        <div className="grid md:grid-cols-3 gap-3">
-          <Input placeholder="Module name" value={form.module_name} onChange={(e) => setForm({ ...form, module_name: e.target.value })} />
-          <select className="form-select" value={form.instructor_id} onChange={(e) => setForm({ ...form, instructor_id: e.target.value })}>
-            <option value="">Instructor (optional)</option>
-            {employees.map((employee: any) => <option key={employee.id} value={employee.id}>{employee.users?.full_name}</option>)}
-          </select>
-          <Input type="date" value={form.opening_date} onChange={(e) => setForm({ ...form, opening_date: e.target.value })} />
-        </div>
-        <div className="pt-3 border-t border-border/30">
-          <Button size="sm" onClick={createModule}><Plus className="w-4 h-4 mr-2" />New Module</Button>
-        </div>
-      </Card>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 stagger-children">
         {[
@@ -139,6 +122,36 @@ export default function ModulesPage() {
           )
         })}
       </div>
+
+      <FormDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        title="Create module"
+        description="Modules get a generated code and an eight-working-week run. You can assign an instructor now or later."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button onClick={createModule} disabled={!form.module_name || !form.opening_date}>Create module</Button>
+          </>
+        }
+      >
+        <FormSection title="Module details">
+          <FormGrid columns={2}>
+            <Field label="Module name">
+              <Input placeholder="e.g. Financial Accounting" value={form.module_name} onChange={(e) => setForm({ ...form, module_name: e.target.value })} />
+            </Field>
+            <Field label="Opening date">
+              <Input type="date" value={form.opening_date} onChange={(e) => setForm({ ...form, opening_date: e.target.value })} />
+            </Field>
+            <Field label="Instructor" className="sm:col-span-2">
+              <select className="form-select" value={form.instructor_id} onChange={(e) => setForm({ ...form, instructor_id: e.target.value })}>
+                <option value="">Unassigned</option>
+                {employees.map((employee: any) => <option key={employee.id} value={employee.id}>{employee.users?.full_name}</option>)}
+              </select>
+            </Field>
+          </FormGrid>
+        </FormSection>
+      </FormDialog>
     </div>
   )
 }

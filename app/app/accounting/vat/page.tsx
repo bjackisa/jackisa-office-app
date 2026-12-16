@@ -5,6 +5,8 @@ import { supabase } from '@/lib/supabase'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 import {
   Plus, Download, Eye, Calculator, Info,
   TrendingUp, TrendingDown, DollarSign, Percent,
@@ -21,8 +23,17 @@ const statusCfg: Record<string, { label: string; bg: string; text: string; borde
 
 export default function VATPage() {
   const [records, setRecords] = useState<any[]>([])
+  const [companyId, setCompanyId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [form, setForm] = useState({
+    period_start: '',
+    period_end: '',
+    total_sales: '',
+    total_purchases: '',
+    status: 'draft',
+  })
 
   // Quick calculator state
   const [calcSales, setCalcSales] = useState('')
@@ -46,6 +57,7 @@ export default function VATPage() {
         .single()
 
       if (!empData) return
+      setCompanyId(empData.company_id)
 
       const { data, error } = await supabase
         .from('vat_records')
@@ -59,6 +71,28 @@ export default function VATPage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  const createPeriod = async () => {
+    if (!companyId || !form.period_start || !form.period_end) return
+    const sales = Number(form.total_sales || 0)
+    const purchases = Number(form.total_purchases || 0)
+    const output = sales * VAT_RATE
+    const input = purchases * VAT_RATE
+    await supabase.from('vat_records').insert({
+      company_id: companyId,
+      period_start: form.period_start,
+      period_end: form.period_end,
+      total_sales: sales,
+      total_purchases: purchases,
+      output_vat: output,
+      input_vat: input,
+      net_vat_payable: output - input,
+      status: form.status,
+    })
+    setForm({ period_start: '', period_end: '', total_sales: '', total_purchases: '', status: 'draft' })
+    setDialogOpen(false)
+    await loadRecords()
   }
 
   const calcVAT = (sales: number, purchases: number) => {
@@ -102,7 +136,7 @@ export default function VATPage() {
             <Download className="w-4 h-4 mr-1.5" />
             Export
           </Button>
-          <Button size="sm">
+          <Button size="sm" onClick={() => setDialogOpen(true)}>
             <Plus className="w-4 h-4 mr-1.5" />
             New VAT Period
           </Button>
@@ -296,6 +330,47 @@ export default function VATPage() {
           </Card>
         </div>
       </div>
+
+      <FormDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        title="New VAT period"
+        description="VAT is calculated at the 18% standard rate. You can adjust the figures before filing."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button onClick={createPeriod} disabled={!form.period_start || !form.period_end}>Create period</Button>
+          </>
+        }
+      >
+        <FormSection title="Period">
+          <FormGrid columns={2}>
+            <Field label="Period start">
+              <Input type="date" value={form.period_start} onChange={(e) => setForm({ ...form, period_start: e.target.value })} />
+            </Field>
+            <Field label="Period end">
+              <Input type="date" value={form.period_end} onChange={(e) => setForm({ ...form, period_end: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+        <FormSection title="Figures">
+          <FormGrid columns={2}>
+            <Field label="Total sales">
+              <Input type="number" min={0} placeholder="0" value={form.total_sales} onChange={(e) => setForm({ ...form, total_sales: e.target.value })} />
+            </Field>
+            <Field label="Total purchases">
+              <Input type="number" min={0} placeholder="0" value={form.total_purchases} onChange={(e) => setForm({ ...form, total_purchases: e.target.value })} />
+            </Field>
+            <Field label="Status">
+              <select className="form-select" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+                <option value="draft">Draft</option>
+                <option value="submitted">Submitted</option>
+                <option value="filed">Filed</option>
+              </select>
+            </Field>
+          </FormGrid>
+        </FormSection>
+      </FormDialog>
     </div>
   )
 }

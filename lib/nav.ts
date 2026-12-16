@@ -285,19 +285,37 @@ export function allNavItems(): NavItem[] {
   return items
 }
 
+export function findActiveNavHref(pathname: string): string | undefined {
+  let best: string | undefined
+  for (const section of NAV_SECTIONS) {
+    for (const entry of section.items) {
+      const items = isNavGroup(entry) ? entry.items : [entry]
+      for (const item of items) {
+        if (item.href === '/app' && pathname !== '/app' && pathname !== '/app/') continue
+        const matches = pathname === item.href || (item.href !== '/app' && pathname.startsWith(item.href + '/'))
+        if (matches && (!best || item.href.length > best.length)) best = item.href
+      }
+    }
+  }
+  return best
+}
+
+export function isNavItemActive(pathname: string, href: string): boolean {
+  return findActiveNavHref(pathname) === href
+}
+
 export function findNavTrail(pathname: string): { section?: string; group?: string; item?: string } {
+  const activeHref = findActiveNavHref(pathname)
+  if (!activeHref) return {}
   for (const section of NAV_SECTIONS) {
     for (const entry of section.items) {
       if (isNavGroup(entry)) {
-        const item = entry.items.find(
-          (candidate) => pathname === candidate.href || pathname.startsWith(candidate.href + '/')
-        )
+        const item = entry.items.find((candidate) => candidate.href === activeHref)
         if (item) return { section: section.label, group: entry.label, item: item.label }
-      } else if (pathname === entry.href || (entry.href !== '/app' && pathname.startsWith(entry.href + '/'))) {
+      } else if (entry.href === activeHref) {
         return { section: section.label, item: entry.label }
       }
     }
   }
-  if (pathname === '/app' || pathname === '/app/') return { section: 'Workspace', item: 'Dashboard' }
   return {}
 }

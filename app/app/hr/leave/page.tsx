@@ -9,6 +9,8 @@ import { Input } from '@/components/ui/input'
 import { Search, Landmark, Zap } from 'lucide-react'
 import { logEcosystemEvent } from '@/lib/ecosystem'
 import { apiJson } from '@/lib/api'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 
 export default function LeavePage() {
   const [companyId, setCompanyId] = useState<string | null>(null)
@@ -18,6 +20,7 @@ export default function LeavePage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [form, setForm] = useState({ employee_id: '', leave_type_id: '', start_date: '', end_date: '', reason: '' })
+  const [dialogOpen, setDialogOpen] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
   const [ecosystemMsg, setEcosystemMsg] = useState<string | null>(null)
 
@@ -79,6 +82,7 @@ export default function LeavePage() {
     }).catch((e) => console.error('[leave.requested] notify failed', e))
 
     setForm({ employee_id: '', leave_type_id: '', start_date: '', end_date: '', reason: '' })
+    setDialogOpen(false)
     await loadData()
   }
 
@@ -132,38 +136,13 @@ export default function LeavePage() {
 
   return (
     <div className="p-6 lg:p-8 max-w-[1300px] mx-auto animate-fade-in space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">Leave Management</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Track and manage employee time-off requests</p>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Leave Management</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Track and manage employee time-off requests</p>
+        </div>
+        <Button onClick={() => setDialogOpen(true)}>New request</Button>
       </div>
-
-      <Card className="p-5 border border-primary/15 bg-primary/[0.02]">
-        <div className="flex items-center gap-2.5 mb-4">
-          <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-            <Search className="w-4 h-4 text-primary" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">New Leave Request</h3>
-            <p className="text-[11px] text-muted-foreground/60">Submit a time-off request for an employee</p>
-          </div>
-        </div>
-        <div className="grid md:grid-cols-5 gap-3">
-          <select className="form-select" value={form.employee_id} onChange={(e) => setForm({ ...form, employee_id: e.target.value })}>
-            <option value="">Select employee</option>
-            {employees.map((e:any)=><option key={e.id} value={e.id}>{e.users?.full_name || 'Unnamed'}</option>)}
-          </select>
-          <select className="form-select" value={form.leave_type_id} onChange={(e) => setForm({ ...form, leave_type_id: e.target.value })}>
-            <option value="">Leave type</option>
-            {types.map((t:any)=><option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
-          <Input type="date" value={form.start_date} onChange={(e)=>setForm({ ...form, start_date: e.target.value })} />
-          <Input type="date" value={form.end_date} onChange={(e)=>setForm({ ...form, end_date: e.target.value })} />
-          <Input placeholder="Reason (optional)" value={form.reason} onChange={(e)=>setForm({ ...form, reason: e.target.value })} />
-        </div>
-        <div className="mt-4 pt-4 border-t border-border/30">
-          <Button size="sm" onClick={submitRequest}>Submit Request</Button>
-        </div>
-      </Card>
 
       {ecosystemMsg && (
         <Card className="p-3 border-blue-200 bg-blue-50/80">
@@ -252,6 +231,45 @@ export default function LeavePage() {
           </div>
         )}
       </Card>
+
+      <FormDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        title="New leave request"
+        description="Requests start as pending and notify the company admins."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button onClick={submitRequest} disabled={!form.employee_id || !form.leave_type_id || !form.start_date || !form.end_date}>Submit request</Button>
+          </>
+        }
+      >
+        <FormSection title="Request">
+          <FormGrid columns={2}>
+            <Field label="Employee">
+              <select className="form-select" value={form.employee_id} onChange={(e) => setForm({ ...form, employee_id: e.target.value })}>
+                <option value="">Select employee</option>
+                {employees.map((e:any)=><option key={e.id} value={e.id}>{e.users?.full_name || 'Unnamed'}</option>)}
+              </select>
+            </Field>
+            <Field label="Leave type">
+              <select className="form-select" value={form.leave_type_id} onChange={(e) => setForm({ ...form, leave_type_id: e.target.value })}>
+                <option value="">Select leave type</option>
+                {types.map((t:any)=><option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            </Field>
+            <Field label="Start date">
+              <Input type="date" value={form.start_date} onChange={(e)=>setForm({ ...form, start_date: e.target.value })} />
+            </Field>
+            <Field label="End date">
+              <Input type="date" value={form.end_date} onChange={(e)=>setForm({ ...form, end_date: e.target.value })} />
+            </Field>
+            <Field label="Reason" className="sm:col-span-2">
+              <Input placeholder="Optional reason" value={form.reason} onChange={(e)=>setForm({ ...form, reason: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+      </FormDialog>
     </div>
   )
 }

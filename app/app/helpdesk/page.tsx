@@ -6,6 +6,9 @@ import { supabase } from '@/lib/supabase'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 import { Search } from 'lucide-react'
 import { apiJson } from '@/lib/api'
 
@@ -17,6 +20,7 @@ export default function HelpdeskPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [form, setForm] = useState({ subject: '', description: '', priority: 'medium', assigned_to: '' })
+  const [dialogOpen, setDialogOpen] = useState(false)
 
   const loadData = async () => {
     const ctx = await getSessionContext(); if (!ctx?.companyId) return
@@ -66,41 +70,19 @@ export default function HelpdeskPage() {
     }).catch((e) => console.error('[helpdesk.ticket] notify failed', e))
 
     setForm({ subject: '', description: '', priority: 'medium', assigned_to: '' })
+    setDialogOpen(false)
     await loadData()
   }
 
   return (
     <div className="p-6 lg:p-8 max-w-[1300px] mx-auto animate-fade-in space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">Help Desk</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Manage support tickets and issues</p>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Help Desk</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Manage support tickets and issues</p>
+        </div>
+        <Button onClick={() => setDialogOpen(true)}>New ticket</Button>
       </div>
-
-      <Card className="p-5 border border-primary/15 bg-primary/[0.02]">
-        <div className="flex items-center gap-2.5 mb-4">
-          <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-            <Search className="w-4 h-4 text-primary" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">Create Ticket</h3>
-            <p className="text-[11px] text-muted-foreground/60">Submit a new support request</p>
-          </div>
-        </div>
-        <div className="grid md:grid-cols-3 gap-3">
-          <Input placeholder="Subject *" value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })} />
-          <select className="form-select" value={form.priority} onChange={e => setForm({ ...form, priority: e.target.value })}>
-            <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="urgent">Urgent</option>
-          </select>
-          <select className="form-select" value={form.assigned_to} onChange={e => setForm({ ...form, assigned_to: e.target.value })}>
-            <option value="">Unassigned</option>
-            {employees.map((e: any) => <option key={e.id} value={e.id}>{e.users?.full_name}</option>)}
-          </select>
-        </div>
-        <Input className="mt-3" placeholder="Description" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
-        <div className="mt-4 pt-4 border-t border-border/30">
-          <Button size="sm" onClick={createTicket}>Create Ticket</Button>
-        </div>
-      </Card>
 
       <Card className="p-3">
         <div className="flex flex-col sm:flex-row gap-3">
@@ -167,6 +149,41 @@ export default function HelpdeskPage() {
           </div>
         )}
       </Card>
+
+      <FormDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        title="New support ticket"
+        description="Assign a teammate or leave it unassigned for the company admins."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button onClick={createTicket} disabled={!form.subject}>Create ticket</Button>
+          </>
+        }
+      >
+        <FormSection title="Ticket">
+          <FormGrid columns={2}>
+            <Field label="Subject" className="sm:col-span-2">
+              <Input placeholder="Short summary of the issue" value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })} />
+            </Field>
+            <Field label="Priority">
+              <select className="form-select" value={form.priority} onChange={e => setForm({ ...form, priority: e.target.value })}>
+                <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="urgent">Urgent</option>
+              </select>
+            </Field>
+            <Field label="Assignee">
+              <select className="form-select" value={form.assigned_to} onChange={e => setForm({ ...form, assigned_to: e.target.value })}>
+                <option value="">Unassigned</option>
+                {employees.map((e: any) => <option key={e.id} value={e.id}>{e.users?.full_name}</option>)}
+              </select>
+            </Field>
+            <Field label="Description" className="sm:col-span-2">
+              <Textarea rows={6} placeholder="What happened, and what should be done?" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+      </FormDialog>
     </div>
   )
 }

@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { getSessionContext } from '@/lib/company-context'
 import { Card } from '@/components/ui/card'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -155,30 +157,45 @@ export default function LiabilitiesPage() {
         ))}
       </div>
 
-      {/* Add Loan Form */}
-      {showForm && (
-        <Card className="p-5 border border-primary/15 bg-primary/[0.02] space-y-3">
-          <div className="flex items-center gap-2.5 mb-1">
-            <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center"><Plus className="w-4 h-4 text-primary" /></div>
-            <div>
-              <h3 className="text-sm font-semibold text-foreground">Add Loan / Liability</h3>
-              <p className="text-[11px] text-muted-foreground/60">Interest accrues daily using compound formula</p>
-            </div>
-          </div>
-          <div className="grid md:grid-cols-3 gap-3">
-            <Input placeholder="Loan name *" value={form.liability_name} onChange={(e) => setForm({ ...form, liability_name: e.target.value })} />
-            <Input placeholder="Lender" value={form.lender} onChange={(e) => setForm({ ...form, lender: e.target.value })} />
-            <Input type="number" placeholder="Principal amount *" value={form.principal} onChange={(e) => setForm({ ...form, principal: e.target.value })} />
-            <Input type="number" placeholder="Annual rate % *" value={form.annual_interest_rate} onChange={(e) => setForm({ ...form, annual_interest_rate: e.target.value })} />
-            <Input type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} />
-            <Input type="date" placeholder="Maturity date" value={form.maturity_date} onChange={(e) => setForm({ ...form, maturity_date: e.target.value })} />
-          </div>
-          <div className="pt-3 border-t border-border/30 flex gap-2">
-            <Button size="sm" onClick={createLiability}>Create Loan</Button>
-            <Button size="sm" variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
-          </div>
-        </Card>
-      )}
+      <FormDialog
+        open={showForm}
+        onOpenChange={setShowForm}
+        title="Add loan or liability"
+        description="Interest accrues daily using the compound formula."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
+            <Button onClick={createLiability} disabled={!form.liability_name || !form.principal || !form.annual_interest_rate}>Create loan</Button>
+          </>
+        }
+      >
+        <FormSection title="Loan">
+          <FormGrid columns={2}>
+            <Field label="Loan name">
+              <Input placeholder="e.g. Working capital loan" value={form.liability_name} onChange={(e) => setForm({ ...form, liability_name: e.target.value })} />
+            </Field>
+            <Field label="Lender">
+              <Input placeholder="Bank or person" value={form.lender} onChange={(e) => setForm({ ...form, lender: e.target.value })} />
+            </Field>
+            <Field label="Principal amount">
+              <Input type="number" min={0} placeholder="0" value={form.principal} onChange={(e) => setForm({ ...form, principal: e.target.value })} />
+            </Field>
+            <Field label="Annual rate %">
+              <Input type="number" min={0} step={0.01} placeholder="0" value={form.annual_interest_rate} onChange={(e) => setForm({ ...form, annual_interest_rate: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+        <FormSection title="Schedule">
+          <FormGrid columns={2}>
+            <Field label="Start date">
+              <Input type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} />
+            </Field>
+            <Field label="Maturity date">
+              <Input type="date" value={form.maturity_date} onChange={(e) => setForm({ ...form, maturity_date: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+      </FormDialog>
 
       {/* Liabilities Table */}
       <Card className="overflow-hidden">

@@ -6,6 +6,9 @@ import { supabase } from '@/lib/supabase'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 import { Search } from 'lucide-react'
 
 export default function LegalPage() {
@@ -14,6 +17,7 @@ export default function LegalPage() {
   const [docs, setDocs] = useState<any[]>([])
   const [searchQuery, setSearchQuery] = useState('')
   const [form, setForm] = useState({ name: '', document_type: '', template_content: '' })
+  const [dialogOpen, setDialogOpen] = useState(false)
 
   const loadData = async () => {
     const ctx = await getSessionContext(); if (!ctx?.companyId) return
@@ -29,41 +33,19 @@ export default function LegalPage() {
     if (!companyId || !userId || !form.name || !form.document_type || !form.template_content) return
     await supabase.from('legal_document_templates').insert({ company_id: companyId, name: form.name, document_type: form.document_type, template_content: form.template_content, created_by: userId })
     setForm({ name: '', document_type: '', template_content: '' })
+    setDialogOpen(false)
     await loadData()
   }
 
   return (
     <div className="p-6 lg:p-8 max-w-[1200px] mx-auto animate-fade-in space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">Legal Documents</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Manage legal document templates</p>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Legal Documents</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Manage legal document templates</p>
+        </div>
+        <Button onClick={() => setDialogOpen(true)}>New template</Button>
       </div>
-
-      <Card className="p-5 border border-primary/15 bg-primary/[0.02]">
-        <div className="flex items-center gap-2.5 mb-4">
-          <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-            <Search className="w-4 h-4 text-primary" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">Add Template</h3>
-            <p className="text-[11px] text-muted-foreground/60">Create a new legal document template</p>
-          </div>
-        </div>
-        <div className="grid md:grid-cols-2 gap-3">
-          <Input placeholder="Template name *" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
-          <Input placeholder="Document type *" value={form.document_type} onChange={e => setForm({ ...form, document_type: e.target.value })} />
-        </div>
-        <textarea
-          className="w-full mt-3 border border-input rounded-xl px-3.5 py-2.5 text-sm bg-background placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-ring/30 focus:border-primary/40 transition-all"
-          rows={5}
-          placeholder="Template content *"
-          value={form.template_content}
-          onChange={e => setForm({ ...form, template_content: e.target.value })}
-        />
-        <div className="mt-4 pt-4 border-t border-border/30">
-          <Button size="sm" onClick={addDoc}>Save Template</Button>
-        </div>
-      </Card>
 
       <Card className="p-3">
         <div className="relative">
@@ -109,6 +91,34 @@ export default function LegalPage() {
           </div>
         )}
       </Card>
+
+      <FormDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        title="New legal template"
+        description="Templates are reusable documents your team can send to clients."
+        wide
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button onClick={addDoc} disabled={!form.name || !form.document_type || !form.template_content}>Save template</Button>
+          </>
+        }
+      >
+        <FormSection title="Template">
+          <FormGrid columns={2}>
+            <Field label="Template name">
+              <Input placeholder="e.g. Service agreement" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
+            </Field>
+            <Field label="Document type">
+              <Input placeholder="e.g. Contract" value={form.document_type} onChange={e => setForm({ ...form, document_type: e.target.value })} />
+            </Field>
+          </FormGrid>
+          <Field label="Content">
+            <Textarea rows={10} placeholder="Write the template content..." value={form.template_content} onChange={e => setForm({ ...form, template_content: e.target.value })} />
+          </Field>
+        </FormSection>
+      </FormDialog>
     </div>
   )
 }

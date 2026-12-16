@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { User } from 'lucide-react'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 
 export default function CourseworkPage() {
   const [modules, setModules] = useState<any[]>([])
@@ -17,6 +19,7 @@ export default function CourseworkPage() {
   const [grades, setGrades] = useState<any[]>([])
   const [enrollments, setEnrollments] = useState<any[]>([])
   const [form, setForm] = useState({ module_id: '', student_id: '', day_number: '', marks_obtained: '' })
+  const [dialogOpen, setDialogOpen] = useState(false)
 
   const loadData = async () => {
     const ctx = await getSessionContext()
@@ -28,11 +31,13 @@ export default function CourseworkPage() {
       supabase.from('student_grades_coursework').select('id, student_id, coursework_day_id, marks_obtained, created_at').order('created_at', { ascending: false }),
       supabase.from('student_enrollments').select('*'),
     ])
+    const moduleIds = new Set((mRes.data || []).map((module: any) => module.id))
+    const studentIds = new Set((sRes.data || []).map((student: any) => student.id))
     setModules(mRes.data || [])
-    setDays(dRes.data || [])
+    setDays((dRes.data || []).filter((day: any) => moduleIds.has(day.module_id)))
     setStudents(sRes.data || [])
-    setGrades(gRes.data || [])
-    setEnrollments(eRes.data || [])
+    setGrades((gRes.data || []).filter((grade: any) => studentIds.has(grade.student_id)))
+    setEnrollments((eRes.data || []).filter((row: any) => studentIds.has(row.student_id) && moduleIds.has(row.module_id)))
   }
 
   useEffect(() => { loadData() }, [])
@@ -92,6 +97,7 @@ export default function CourseworkPage() {
     }
 
     setForm({ module_id: '', student_id: '', day_number: '', marks_obtained: '' })
+    setDialogOpen(false)
     await loadData()
   }
 
@@ -126,37 +132,13 @@ export default function CourseworkPage() {
 
   return (
     <div className="p-6 lg:p-8 max-w-[1200px] mx-auto animate-fade-in space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">Coursework</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Record and manage coursework marks</p>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Coursework</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Record and manage coursework marks</p>
+        </div>
+        <Button onClick={() => setDialogOpen(true)}>Add mark</Button>
       </div>
-
-      <Card className="p-5 border border-primary/15 bg-primary/[0.02] space-y-3">
-        <div className="flex items-center gap-2.5 mb-1">
-          <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-            <User className="w-4 h-4 text-primary" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">Add Coursework Mark</h3>
-            <p className="text-[11px] text-muted-foreground/60">Record marks for a student</p>
-          </div>
-        </div>
-        <div className="grid md:grid-cols-4 gap-3">
-          <select className="form-select" value={form.module_id} onChange={e => setForm({ ...form, module_id: e.target.value })}>
-            <option value="">Module</option>
-            {modules.map((module: any) => <option key={module.id} value={module.id}>{module.module_code} - {module.module_name}</option>)}
-          </select>
-          <select className="form-select" value={form.student_id} onChange={e => setForm({ ...form, student_id: e.target.value })}>
-            <option value="">Student</option>
-            {students.map((student: any) => <option key={student.id} value={student.id}>{student.student_id} - {student.full_name}</option>)}
-          </select>
-          <Input type="number" min={1} placeholder="Coursework day number" value={form.day_number} onChange={e => setForm({ ...form, day_number: e.target.value })} />
-          <Input type="number" min={0} max={20} placeholder="Marks (out of 20)" value={form.marks_obtained} onChange={e => setForm({ ...form, marks_obtained: e.target.value })} />
-        </div>
-        <div className="pt-3 border-t border-border/30">
-          <Button size="sm" onClick={saveCoursework}>Save Coursework</Button>
-        </div>
-      </Card>
 
       <Tabs defaultValue="coursework" className="space-y-4">
         <TabsList>
@@ -209,6 +191,42 @@ export default function CourseworkPage() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      <FormDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        title="Add coursework mark"
+        description="Marks are out of 20. Re-saving the same module and day updates the existing mark."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button onClick={saveCoursework} disabled={!form.module_id || !form.student_id || !form.day_number || form.marks_obtained === ''}>Save mark</Button>
+          </>
+        }
+      >
+        <FormSection title="Mark details">
+          <FormGrid columns={2}>
+            <Field label="Module">
+              <select className="form-select" value={form.module_id} onChange={e => setForm({ ...form, module_id: e.target.value })}>
+                <option value="">Select module</option>
+                {modules.map((module: any) => <option key={module.id} value={module.id}>{module.module_code} - {module.module_name}</option>)}
+              </select>
+            </Field>
+            <Field label="Student">
+              <select className="form-select" value={form.student_id} onChange={e => setForm({ ...form, student_id: e.target.value })}>
+                <option value="">Select student</option>
+                {students.map((student: any) => <option key={student.id} value={student.id}>{student.student_id} - {student.full_name}</option>)}
+              </select>
+            </Field>
+            <Field label="Coursework day">
+              <Input type="number" min={1} placeholder="e.g. 1" value={form.day_number} onChange={e => setForm({ ...form, day_number: e.target.value })} />
+            </Field>
+            <Field label="Marks (out of 20)">
+              <Input type="number" min={0} max={20} placeholder="0" value={form.marks_obtained} onChange={e => setForm({ ...form, marks_obtained: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+      </FormDialog>
     </div>
   )
 }

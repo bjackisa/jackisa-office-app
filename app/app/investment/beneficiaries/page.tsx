@@ -19,6 +19,8 @@ import {
   Wallet,
 } from 'lucide-react'
 import Link from 'next/link'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 
 export default function BeneficiariesPage() {
   const [fund, setFund] = useState<any>(null)
@@ -164,48 +166,72 @@ export default function BeneficiariesPage() {
         <div className="px-4 py-3 rounded-lg text-sm font-medium bg-red-50 text-red-600 border border-red-200">{error}</div>
       )}
 
-      {/* Add Form */}
-      {showForm && (
-        <Card className="p-5 space-y-4 border border-primary/15 bg-primary/[0.02]">
-          <div className="flex items-center gap-2.5 mb-1">
-            <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center"><Heart className="w-4 h-4 text-primary" /></div>
-            <div>
-              <h3 className="text-sm font-semibold text-foreground">Add Beneficiary</h3>
-              <p className="text-[11px] text-muted-foreground/60">Remaining allocation: {remainingPct.toFixed(1)}%</p>
-            </div>
-          </div>
-          <div className="grid md:grid-cols-3 gap-3">
-            <Input placeholder="Full name *" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
-            <select className="form-select" value={form.relationship} onChange={(e) => setForm({ ...form, relationship: e.target.value })}>
-              <option value="">Relationship *</option>
-              <option value="spouse">Spouse</option>
-              <option value="child">Child</option>
-              <option value="parent">Parent</option>
-              <option value="sibling">Sibling</option>
-              <option value="other">Other</option>
-            </select>
-            <Input type="number" placeholder={`Share % (max ${remainingPct.toFixed(1)}%) *`} value={form.share_pct} onChange={(e) => setForm({ ...form, share_pct: e.target.value })} min={0.01} max={remainingPct} step={0.01} />
-            <Input placeholder="National ID / Passport" value={form.national_id} onChange={(e) => setForm({ ...form, national_id: e.target.value })} />
-            <Input placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-            <Input placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          </div>
+      <FormDialog
+        open={showForm}
+        onOpenChange={setShowForm}
+        title="Add beneficiary"
+        description={`Remaining allocation: ${remainingPct.toFixed(1)}%. Shares must add up to 100%.`}
+        wide
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
+            <Button onClick={addBeneficiary} disabled={!form.full_name || !form.relationship || !form.share_pct}>Save beneficiary</Button>
+          </>
+        }
+      >
+        <FormSection title="Identity">
+          <FormGrid columns={2}>
+            <Field label="Full name">
+              <Input placeholder="Beneficiary full name" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
+            </Field>
+            <Field label="Relationship">
+              <select className="form-select" value={form.relationship} onChange={(e) => setForm({ ...form, relationship: e.target.value })}>
+                <option value="">Select relationship</option>
+                <option value="spouse">Spouse</option>
+                <option value="child">Child</option>
+                <option value="parent">Parent</option>
+                <option value="sibling">Sibling</option>
+                <option value="other">Other</option>
+              </select>
+            </Field>
+            <Field label={`Share % (max ${remainingPct.toFixed(1)}%)`}>
+              <Input type="number" value={form.share_pct} onChange={(e) => setForm({ ...form, share_pct: e.target.value })} min={0.01} max={remainingPct} step={0.01} />
+            </Field>
+            <Field label="National ID / Passport">
+              <Input placeholder="Optional" value={form.national_id} onChange={(e) => setForm({ ...form, national_id: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+        <FormSection title="Contact">
+          <FormGrid columns={2}>
+            <Field label="Phone">
+              <Input placeholder="2567..." value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            </Field>
+            <Field label="Email">
+              <Input type="email" placeholder="beneficiary@example.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+        <FormSection title="Minor">
           <label className="flex items-center gap-2 cursor-pointer">
             <input type="checkbox" checked={form.is_minor} onChange={(e) => setForm({ ...form, is_minor: e.target.checked })} className="rounded" />
             <span className="text-xs text-muted-foreground">This beneficiary is a minor</span>
           </label>
           {form.is_minor && (
-            <div className="grid md:grid-cols-3 gap-3 p-3 rounded-lg bg-amber-50/50 border border-amber-100">
-              <Input placeholder="Guardian name" value={form.guardian_name} onChange={(e) => setForm({ ...form, guardian_name: e.target.value })} />
-              <Input placeholder="Guardian ID" value={form.guardian_national_id} onChange={(e) => setForm({ ...form, guardian_national_id: e.target.value })} />
-              <Input placeholder="Guardian phone" value={form.guardian_phone} onChange={(e) => setForm({ ...form, guardian_phone: e.target.value })} />
-            </div>
+            <FormGrid columns={2} className="rounded-xl border border-amber-100 bg-amber-50/50 p-4">
+              <Field label="Guardian name">
+                <Input placeholder="Guardian name" value={form.guardian_name} onChange={(e) => setForm({ ...form, guardian_name: e.target.value })} />
+              </Field>
+              <Field label="Guardian ID">
+                <Input placeholder="Guardian ID" value={form.guardian_national_id} onChange={(e) => setForm({ ...form, guardian_national_id: e.target.value })} />
+              </Field>
+              <Field label="Guardian phone">
+                <Input placeholder="2567..." value={form.guardian_phone} onChange={(e) => setForm({ ...form, guardian_phone: e.target.value })} />
+              </Field>
+            </FormGrid>
           )}
-          <div className="pt-3 border-t border-border/30 flex gap-2">
-            <Button size="sm" onClick={addBeneficiary}>Save Beneficiary</Button>
-            <Button size="sm" variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
-          </div>
-        </Card>
-      )}
+        </FormSection>
+      </FormDialog>
 
       {/* Beneficiaries List */}
       {beneficiaries.length === 0 ? (

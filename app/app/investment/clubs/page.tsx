@@ -5,6 +5,8 @@ import { supabase } from '@/lib/supabase'
 import { getSessionContext } from '@/lib/company-context'
 import { ensureFundMemberPosition } from '@/lib/investment-membership'
 import { Card } from '@/components/ui/card'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -143,26 +145,29 @@ export default function InvestmentClubsPage() {
         </Card>
       </div>
 
-      {/* Create Club Form */}
-      {showForm && (
-        <Card className="p-5 border border-primary/15 bg-primary/[0.02] space-y-3">
-          <div className="flex items-center gap-2.5 mb-1">
-            <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center"><Plus className="w-4 h-4 text-primary" /></div>
-            <div>
-              <h3 className="text-sm font-semibold text-foreground">Create Investment Club</h3>
-              <p className="text-[11px] text-muted-foreground/60">You will be assigned as Chair automatically</p>
-            </div>
-          </div>
-          <div className="grid md:grid-cols-2 gap-3">
-            <Input placeholder="Club name *" value={form.club_name} onChange={(e) => setForm({ ...form, club_name: e.target.value })} />
-            <Input placeholder="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-          </div>
-          <div className="pt-3 border-t border-border/30 flex gap-2">
-            <Button size="sm" onClick={createClub}>Create Club</Button>
-            <Button size="sm" variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
-          </div>
-        </Card>
-      )}
+      <FormDialog
+        open={showForm}
+        onOpenChange={setShowForm}
+        title="Create investment club"
+        description="You will be assigned as Chair automatically."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
+            <Button onClick={createClub} disabled={!form.club_name}>Create club</Button>
+          </>
+        }
+      >
+        <FormSection title="Club">
+          <FormGrid columns={1}>
+            <Field label="Club name">
+              <Input placeholder="e.g. Riverside Investors" value={form.club_name} onChange={(e) => setForm({ ...form, club_name: e.target.value })} />
+            </Field>
+            <Field label="Description">
+              <Input placeholder="Optional description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+      </FormDialog>
 
       {/* Clubs Grid */}
       {clubs.length === 0 ? (

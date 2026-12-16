@@ -8,6 +8,8 @@ import { examAttempts } from '@/lib/education/standings'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 
 export default function ExamsPage() {
   const [modules, setModules] = useState<any[]>([])
@@ -16,6 +18,7 @@ export default function ExamsPage() {
   const [examGrades, setExamGrades] = useState<any[]>([])
   const [courseworkMarks, setCourseworkMarks] = useState<any[]>([])
   const [form, setForm] = useState({ module_id: '', student_id: '', exam_date: '', marks_obtained: '' })
+  const [dialogOpen, setDialogOpen] = useState(false)
 
   const loadData = async () => {
     const ctx = await getSessionContext()
@@ -27,11 +30,13 @@ export default function ExamsPage() {
       supabase.from('student_grades_coursework').select('student_id, coursework_day_id, marks_obtained'),
       supabase.from('student_grades_final_exam').select('id, student_id, final_exam_id, marks_obtained, created_at').order('created_at', { ascending: false }),
     ])
+    const moduleIds = new Set((mRes.data || []).map((module: any) => module.id))
+    const studentIds = new Set((sRes.data || []).map((student: any) => student.id))
     setModules(mRes.data || [])
-    setExams(eRes.data || [])
+    setExams((eRes.data || []).filter((exam: any) => moduleIds.has(exam.module_id)))
     setStudents(sRes.data || [])
-    setCourseworkMarks(cwRes.data || [])
-    setExamGrades(egRes.data || [])
+    setCourseworkMarks((cwRes.data || []).filter((row: any) => studentIds.has(row.student_id)))
+    setExamGrades((egRes.data || []).filter((row: any) => studentIds.has(row.student_id)))
   }
 
   useEffect(() => { loadData() }, [])
@@ -91,6 +96,7 @@ export default function ExamsPage() {
     }
 
     setForm({ module_id: '', student_id: '', exam_date: '', marks_obtained: '' })
+    setDialogOpen(false)
     await loadData()
   }
 
@@ -112,44 +118,13 @@ export default function ExamsPage() {
 
   return (
     <div className="p-6 lg:p-8 max-w-[1200px] mx-auto animate-fade-in space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">Exams</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Record final exam results</p>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Exams</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Record final exam results</p>
+        </div>
+        <Button onClick={() => setDialogOpen(true)}>Add result</Button>
       </div>
-
-      <Card className="p-5 border border-primary/15 bg-primary/[0.02] space-y-3">
-        <div className="flex items-center gap-2.5 mb-1">
-          <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-            <svg className="w-4 h-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">Add Exam Result</h3>
-            <p className="text-[11px] text-muted-foreground/60">Record marks for a qualified student</p>
-          </div>
-        </div>
-        <div className="grid md:grid-cols-4 gap-3">
-          <select className="form-select" value={form.student_id} onChange={e => setForm({ ...form, student_id: e.target.value })}>
-            <option value="">Qualified student</option>
-            {qualifiedStudents.map((student: any) => <option key={student.id} value={student.id}>{student.student_id} - {student.full_name}</option>)}
-          </select>
-          <select className="form-select" value={form.module_id} onChange={e => setForm({ ...form, module_id: e.target.value })}>
-            <option value="">Module</option>
-            {modules.map((module: any) => <option key={module.id} value={module.id}>{module.module_name}</option>)}
-          </select>
-          <Input type="date" value={form.exam_date} onChange={e => setForm({ ...form, exam_date: e.target.value })} />
-          <Input type="number" min={0} max={100} placeholder="Exam marks (100%)" value={form.marks_obtained} onChange={e => setForm({ ...form, marks_obtained: e.target.value })} />
-        </div>
-        {isRetake && (
-          <div className="rounded-xl px-4 py-3 text-xs bg-amber-500/[0.08] border border-amber-500/25 text-amber-800 dark:text-amber-300">
-            <b>This will be recorded as a retake.</b> This student already has an exam mark of{' '}
-            <b>{Number(priorAttempts[0].grade.marks_obtained)}%</b> on this module. The original exam stays on the transcript, and the module
-            total becomes 50% coursework + 50% of this retake.
-          </div>
-        )}
-        <div className="pt-3 border-t border-border/30">
-          <Button size="sm" onClick={addExamResult}>{isRetake ? 'Save Retake Result' : 'Save Exam Result'}</Button>
-        </div>
-      </Card>
 
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
@@ -184,6 +159,52 @@ export default function ExamsPage() {
         </table>
         </div>
       </Card>
+
+      <FormDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        title="Add exam result"
+        description="Only students with fewer than three missed coursework days are listed."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button onClick={addExamResult} disabled={!form.student_id || !form.module_id || !form.exam_date || form.marks_obtained === ''}>
+              {isRetake ? 'Save retake result' : 'Save exam result'}
+            </Button>
+          </>
+        }
+      >
+        <FormSection title="Result">
+          <FormGrid columns={2}>
+            <Field label="Student">
+              <select className="form-select" value={form.student_id} onChange={e => setForm({ ...form, student_id: e.target.value })}>
+                <option value="">Select qualified student</option>
+                {qualifiedStudents.map((student: any) => <option key={student.id} value={student.id}>{student.student_id} - {student.full_name}</option>)}
+              </select>
+            </Field>
+            <Field label="Module">
+              <select className="form-select" value={form.module_id} onChange={e => setForm({ ...form, module_id: e.target.value })}>
+                <option value="">Select module</option>
+                {modules.map((module: any) => <option key={module.id} value={module.id}>{module.module_name}</option>)}
+              </select>
+            </Field>
+            <Field label="Exam date">
+              <Input type="date" value={form.exam_date} onChange={e => setForm({ ...form, exam_date: e.target.value })} />
+            </Field>
+            <Field label="Marks (out of 100)">
+              <Input type="number" min={0} max={100} placeholder="0" value={form.marks_obtained} onChange={e => setForm({ ...form, marks_obtained: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+
+        {isRetake && (
+          <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.08] px-4 py-3 text-xs text-amber-800 dark:text-amber-300">
+            <b>This will be recorded as a retake.</b> This student already has an exam mark of{' '}
+            <b>{Number(priorAttempts[0].grade.marks_obtained)}%</b> on this module. The original exam stays on the transcript, and the module
+            total becomes 50% coursework + 50% of this retake.
+          </div>
+        )}
+      </FormDialog>
     </div>
   )
 }

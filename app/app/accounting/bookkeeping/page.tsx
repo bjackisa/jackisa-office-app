@@ -7,6 +7,8 @@ import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Search } from 'lucide-react'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 
 export default function BookkeepingPage() {
   const [companyId, setCompanyId] = useState<string | null>(null)
@@ -15,6 +17,7 @@ export default function BookkeepingPage() {
   const [accounts, setAccounts] = useState<any[]>([])
   const [searchQuery, setSearchQuery] = useState('')
   const [form, setForm] = useState({ entry_date: new Date().toISOString().split('T')[0], description: '', reference_number: '', account_id: '', debit: '', credit: '' })
+  const [dialogOpen, setDialogOpen] = useState(false)
 
   const loadData = async () => {
     const ctx = await getSessionContext()
@@ -72,6 +75,7 @@ export default function BookkeepingPage() {
     }
 
     setForm({ entry_date: new Date().toISOString().split('T')[0], description: '', reference_number: '', account_id: '', debit: '', credit: '' })
+    setDialogOpen(false)
     await loadData()
   }
 
@@ -97,9 +101,12 @@ export default function BookkeepingPage() {
 
   return (
     <div className="p-6 lg:p-8 max-w-[1300px] mx-auto animate-fade-in space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">Bookkeeping</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Record journal entries and track bookkeeping totals.</p>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Bookkeeping</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Record journal entries and track bookkeeping totals.</p>
+        </div>
+        <Button onClick={() => setDialogOpen(true)}>New entry</Button>
       </div>
 
       <div className="grid md:grid-cols-3 gap-4 stagger-children">
@@ -115,31 +122,49 @@ export default function BookkeepingPage() {
         ))}
       </div>
 
-      <Card className="p-5 border border-primary/15 bg-primary/[0.02]">
-        <div className="flex items-center gap-2.5 mb-4">
-          <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-            <Search className="w-4 h-4 text-primary" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">Record Entry</h3>
-            <p className="text-[11px] text-muted-foreground/60">Add a new journal entry</p>
-          </div>
-        </div>
-        <div className="grid md:grid-cols-6 gap-3">
-          <Input type="date" value={form.entry_date} onChange={(e) => setForm({ ...form, entry_date: e.target.value })} />
-          <Input placeholder="Description *" className="md:col-span-2" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-          <Input placeholder="Reference" value={form.reference_number} onChange={(e) => setForm({ ...form, reference_number: e.target.value })} />
-          <select className="form-select" value={form.account_id} onChange={(e) => setForm({ ...form, account_id: e.target.value })}>
-            <option value="">Select account *</option>
-            {accounts.map((account) => <option key={account.id} value={account.id}>{account.account_code} - {account.account_name}</option>)}
-          </select>
-          <Input type="number" placeholder="Debit" value={form.debit} onChange={(e) => setForm({ ...form, debit: e.target.value })} />
-          <Input type="number" placeholder="Credit" value={form.credit} onChange={(e) => setForm({ ...form, credit: e.target.value })} />
-        </div>
-        <div className="mt-4 pt-4 border-t border-border/30">
-          <Button size="sm" onClick={createEntry}>Save Entry</Button>
-        </div>
-      </Card>
+      <FormDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        title="Record journal entry"
+        description="Post a single debit or credit line. Use one entry per journal line."
+        wide
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button onClick={createEntry} disabled={!form.description || !form.account_id || (Number(form.debit || 0) <= 0 && Number(form.credit || 0) <= 0)}>Save entry</Button>
+          </>
+        }
+      >
+        <FormSection title="Entry">
+          <FormGrid columns={3}>
+            <Field label="Date">
+              <Input type="date" value={form.entry_date} onChange={(e) => setForm({ ...form, entry_date: e.target.value })} />
+            </Field>
+            <Field label="Description" className="sm:col-span-2">
+              <Input placeholder="What is this entry for?" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+            </Field>
+            <Field label="Reference">
+              <Input placeholder="Optional reference" value={form.reference_number} onChange={(e) => setForm({ ...form, reference_number: e.target.value })} />
+            </Field>
+            <Field label="Account" className="sm:col-span-2">
+              <select className="form-select" value={form.account_id} onChange={(e) => setForm({ ...form, account_id: e.target.value })}>
+                <option value="">Select account</option>
+                {accounts.map((account) => <option key={account.id} value={account.id}>{account.account_code} - {account.account_name}</option>)}
+              </select>
+            </Field>
+          </FormGrid>
+        </FormSection>
+        <FormSection title="Amount" description="Enter a debit or a credit. Leave the other field empty.">
+          <FormGrid columns={2}>
+            <Field label="Debit">
+              <Input type="number" min={0} placeholder="0" value={form.debit} onChange={(e) => setForm({ ...form, debit: e.target.value })} />
+            </Field>
+            <Field label="Credit">
+              <Input type="number" min={0} placeholder="0" value={form.credit} onChange={(e) => setForm({ ...form, credit: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+      </FormDialog>
 
       <Card className="p-3">
         <div className="relative">

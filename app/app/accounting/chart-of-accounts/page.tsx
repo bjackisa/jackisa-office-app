@@ -6,6 +6,8 @@ import { getSessionContext } from '@/lib/company-context'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 
 const accountTypes = ['asset', 'liability', 'equity', 'revenue', 'expense']
 
@@ -13,6 +15,7 @@ export default function ChartOfAccountsPage() {
   const [companyId, setCompanyId] = useState<string | null>(null)
   const [accounts, setAccounts] = useState<any[]>([])
   const [form, setForm] = useState({ account_code: '', account_name: '', account_type: 'asset', currency: 'UGX' })
+  const [dialogOpen, setDialogOpen] = useState(false)
 
   const loadData = async () => {
     const ctx = await getSessionContext()
@@ -45,6 +48,7 @@ export default function ChartOfAccountsPage() {
     })
 
     setForm({ account_code: '', account_name: '', account_type: 'asset', currency: 'UGX' })
+    setDialogOpen(false)
     await loadData()
   }
 
@@ -56,9 +60,12 @@ export default function ChartOfAccountsPage() {
 
   return (
     <div className="p-6 lg:p-8 max-w-[1200px] mx-auto animate-fade-in space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">Chart of Accounts</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Create and analyze your company ledger accounts</p>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Chart of Accounts</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Create and analyze your company ledger accounts</p>
+        </div>
+        <Button onClick={() => setDialogOpen(true)}>New account</Button>
       </div>
 
       <div className="grid md:grid-cols-5 gap-3">
@@ -71,26 +78,35 @@ export default function ChartOfAccountsPage() {
         ))}
       </div>
 
-      <Card className="p-5 border border-primary/15 bg-primary/[0.02] space-y-3">
-        <div className="flex items-center gap-2.5 mb-1">
-          <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-            <svg className="w-4 h-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">Add Account</h3>
-            <p className="text-[11px] text-muted-foreground/60">Create a new ledger account</p>
-          </div>
-        </div>
-        <div className="grid md:grid-cols-4 gap-3">
-          <Input placeholder="Account code (e.g. 1001)" value={form.account_code} onChange={(e) => setForm({ ...form, account_code: e.target.value })} />
-          <Input placeholder="Account name" value={form.account_name} onChange={(e) => setForm({ ...form, account_name: e.target.value })} />
-          <select className="form-select" value={form.account_type} onChange={(e) => setForm({ ...form, account_type: e.target.value })}>{accountTypes.map((type) => <option key={type} value={type}>{type}</option>)}</select>
-          <Input placeholder="Currency" value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value.toUpperCase() })} />
-        </div>
-        <div className="pt-3 border-t border-border/30">
-          <Button size="sm" onClick={createAccount}>Create Account</Button>
-        </div>
-      </Card>
+      <FormDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        title="New ledger account"
+        description="Use a code that fits your chart structure, for example 1001 for cash."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button onClick={createAccount} disabled={!form.account_code || !form.account_name}>Create account</Button>
+          </>
+        }
+      >
+        <FormSection title="Account">
+          <FormGrid columns={2}>
+            <Field label="Account code">
+              <Input placeholder="e.g. 1001" value={form.account_code} onChange={(e) => setForm({ ...form, account_code: e.target.value })} />
+            </Field>
+            <Field label="Account name">
+              <Input placeholder="e.g. Cash at bank" value={form.account_name} onChange={(e) => setForm({ ...form, account_name: e.target.value })} />
+            </Field>
+            <Field label="Type">
+              <select className="form-select" value={form.account_type} onChange={(e) => setForm({ ...form, account_type: e.target.value })}>{accountTypes.map((type) => <option key={type} value={type}>{type}</option>)}</select>
+            </Field>
+            <Field label="Currency">
+              <Input placeholder="UGX" value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value.toUpperCase() })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+      </FormDialog>
 
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">

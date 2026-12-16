@@ -6,6 +6,8 @@ import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Search } from 'lucide-react'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 
 export default function AffiliatePage() {
   const [companyId, setCompanyId] = useState<string | null>(null)
@@ -13,35 +15,20 @@ export default function AffiliatePage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [form, setForm] = useState({ affiliate_name: '', commission_percent: '' })
+  const [dialogOpen, setDialogOpen] = useState(false)
   const loadData = async () => { const ctx = await getSessionContext(); if (!ctx?.companyId) return; setCompanyId(ctx.companyId); const { data } = await supabase.from('affiliate_programs').select('*').eq('company_id', ctx.companyId).order('created_at', { ascending: false }); setPrograms(data || []) }
   useEffect(()=>{loadData()},[])
   const filtered = programs.filter((p)=>{const s=!searchQuery||p.affiliate_name?.toLowerCase().includes(searchQuery.toLowerCase()); const st=!statusFilter||p.status===statusFilter; return s&&st})
-  const addProgram = async () => { if (!companyId || !form.affiliate_name || !form.commission_percent) return; await supabase.from('affiliate_programs').insert({ company_id: companyId, affiliate_name: form.affiliate_name, commission_percent: Number(form.commission_percent), status: 'active' }); setForm({ affiliate_name: '', commission_percent: '' }); await loadData() }
+  const addProgram = async () => { if (!companyId || !form.affiliate_name || !form.commission_percent) return; await supabase.from('affiliate_programs').insert({ company_id: companyId, affiliate_name: form.affiliate_name, commission_percent: Number(form.commission_percent), status: 'active' }); setForm({ affiliate_name: '', commission_percent: '' }); setDialogOpen(false); await loadData() }
   return (
     <div className="p-6 lg:p-8 max-w-[1100px] mx-auto animate-fade-in space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">Affiliate Program</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Manage affiliate partnerships and commissions</p>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Affiliate Program</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Manage affiliate partnerships and commissions</p>
+        </div>
+        <Button onClick={() => setDialogOpen(true)}>New affiliate</Button>
       </div>
-
-      <Card className="p-5 border border-primary/15 bg-primary/[0.02]">
-        <div className="flex items-center gap-2.5 mb-4">
-          <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-            <Search className="w-4 h-4 text-primary" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">Add Affiliate</h3>
-            <p className="text-[11px] text-muted-foreground/60">Register a new affiliate partner</p>
-          </div>
-        </div>
-        <div className="grid md:grid-cols-2 gap-3">
-          <Input placeholder="Affiliate name *" value={form.affiliate_name} onChange={e => setForm({ ...form, affiliate_name: e.target.value })} />
-          <Input type="number" placeholder="Commission % *" value={form.commission_percent} onChange={e => setForm({ ...form, commission_percent: e.target.value })} />
-        </div>
-        <div className="mt-4 pt-4 border-t border-border/30">
-          <Button size="sm" onClick={addProgram}>Add Affiliate</Button>
-        </div>
-      </Card>
 
       <Card className="p-3">
         <div className="flex flex-col sm:flex-row gap-3">
@@ -77,6 +64,30 @@ export default function AffiliatePage() {
           </table>
         </div>
       </Card>
+
+      <FormDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        title="New affiliate"
+        description="Affiliates are active immediately. Their commission is applied to attributed sales."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button onClick={addProgram} disabled={!form.affiliate_name || !form.commission_percent}>Add affiliate</Button>
+          </>
+        }
+      >
+        <FormSection title="Affiliate">
+          <FormGrid columns={2}>
+            <Field label="Affiliate name">
+              <Input placeholder="Partner or person" value={form.affiliate_name} onChange={e => setForm({ ...form, affiliate_name: e.target.value })} />
+            </Field>
+            <Field label="Commission %">
+              <Input type="number" min={0} max={100} step={0.01} placeholder="0" value={form.commission_percent} onChange={e => setForm({ ...form, commission_percent: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+      </FormDialog>
     </div>
   )
 }

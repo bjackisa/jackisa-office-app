@@ -12,6 +12,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { ChevronDown, Plus, Search, Zap, Link2, Copy, CheckCircle, XCircle, GraduationCap, Pencil, Trash2, AlertTriangle } from 'lucide-react'
 import { getSessionContext } from '@/lib/company-context'
 import { supabase } from '@/lib/supabase'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 import { logEcosystemEvent } from '@/lib/ecosystem'
 import { apiFetch } from '@/lib/api'
 
@@ -33,6 +35,8 @@ async function studentApi(body: Record<string, unknown>) {
 
 export default function StudentsPage() {
   const [companyId, setCompanyId] = useState<string | null>(null)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [linkDialogOpen, setLinkDialogOpen] = useState(false)
   const [students, setStudents] = useState<any[]>([])
   const [modules, setModules] = useState<any[]>([])
   const [enrollments, setEnrollments] = useState<any[]>([])
@@ -165,11 +169,9 @@ export default function StudentsPage() {
     }
 
     if (created?.id && form.module_ids.length > 0) {
-      const enrollmentsWithCompany = form.module_ids.map((moduleId) => ({ student_id: created.id, module_id: moduleId, company_id: companyId }))
-      const insertRes = await supabase.from('student_enrollments').insert(enrollmentsWithCompany)
-      if (insertRes.error) {
-        await supabase.from('student_enrollments').insert(form.module_ids.map((moduleId) => ({ student_id: created.id, module_id: moduleId })))
-      }
+      await supabase.from('student_enrollments').insert(
+        form.module_ids.map((moduleId) => ({ student_id: created.id, module_id: moduleId }))
+      )
     }
 
     // Ecosystem: log student enrollment event
@@ -180,6 +182,7 @@ export default function StudentsPage() {
     }
 
     setForm({ full_name: '', email: '', phone: '', guardian_name: '', guardian_phone: '', guardian_email: '', module_ids: [] })
+    setDialogOpen(false)
     await loadData()
   }
 
@@ -228,15 +231,10 @@ export default function StudentsPage() {
     if (toAdd.length > 0) {
       const { error } = await supabase
         .from('student_enrollments')
-        .insert(toAdd.map((moduleId) => ({ student_id: studentId, module_id: moduleId, company_id: companyId })))
+        .insert(toAdd.map((moduleId) => ({ student_id: studentId, module_id: moduleId })))
       // 23505 = the student was already enrolled by someone else; that is the
       // state we wanted anyway.
-      if (error && error.code !== '23505') {
-        const retry = await supabase
-          .from('student_enrollments')
-          .insert(toAdd.map((moduleId) => ({ student_id: studentId, module_id: moduleId })))
-        if (retry.error && retry.error.code !== '23505') throw retry.error
-      }
+      if (error && error.code !== '23505') throw error
     }
   }
 
@@ -347,6 +345,7 @@ export default function StudentsPage() {
       })
       if (!json.ok) throw new Error(json.error || 'Could not create the link')
       setEcosystemMsg('Student invite link created, copy it and share with your students.')
+      setLinkDialogOpen(false)
       setLinkForm({ label: '', programme: '', maxUses: '', requiresApproval: true })
       await loadData()
     } catch (e: any) {
@@ -427,9 +426,15 @@ export default function StudentsPage() {
 
   return (
     <div className="p-6 lg:p-8 max-w-[1400px] mx-auto animate-fade-in space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">Student Management</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Add non-user students and enroll them in one or many modules</p>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Student Management</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Add non-user students and enroll them in one or many modules</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => setLinkDialogOpen(true)}><Link2 className="w-4 h-4 mr-2" />Invite students</Button>
+          <Button onClick={() => setDialogOpen(true)}><Plus className="w-4 h-4 mr-2" />Add student</Button>
+        </div>
       </div>
 
       {ecosystemMsg && (
@@ -441,23 +446,48 @@ export default function StudentsPage() {
         </Card>
       )}
 
-      <Card className="p-5 border border-primary/15 bg-primary/[0.02] space-y-4">
-        <div className="grid md:grid-cols-2 gap-3">
-          <Input placeholder="Student full name" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
-          <Input placeholder="Student email (optional)" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          <Input placeholder="Student phone (for WhatsApp, optional)" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-          <Input placeholder="Guardian name (optional)" value={form.guardian_name} onChange={(e) => setForm({ ...form, guardian_name: e.target.value })} />
-          <Input placeholder="Guardian phone (for WhatsApp, optional)" value={form.guardian_phone} onChange={(e) => setForm({ ...form, guardian_phone: e.target.value })} />
-          <Input placeholder="Guardian email (optional)" value={form.guardian_email} onChange={(e) => setForm({ ...form, guardian_email: e.target.value })} />
-        </div>
-        <p className="text-xs text-muted-foreground">Add a guardian phone or email and marks, report cards and receipts are sent to them automatically over WhatsApp and email.</p>
+      <FormDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        title="Add student"
+        description="Create a student record and optionally enroll them in one or many modules. Guardian contact details are used for automatic marks, report cards and receipts."
+        wide
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button onClick={addStudent} disabled={!form.full_name}>Add student</Button>
+          </>
+        }
+      >
+        <FormSection title="Student">
+          <FormGrid columns={2}>
+            <Field label="Full name">
+              <Input placeholder="Student full name" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
+            </Field>
+            <Field label="Email">
+              <Input type="email" placeholder="student@example.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            </Field>
+            <Field label="Phone / WhatsApp">
+              <Input placeholder="2567..." value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
 
-        <div className="rounded-xl border p-3 space-y-3">
-          <div>
-            <p className="font-medium text-sm">Enroll in modules</p>
-            <p className="text-xs text-muted-foreground">Open the dropdown and tick one or many modules for this student.</p>
-          </div>
+        <FormSection title="Guardian" description="Marks, report cards and receipts are sent to these contacts automatically.">
+          <FormGrid columns={2}>
+            <Field label="Guardian name">
+              <Input placeholder="Guardian name" value={form.guardian_name} onChange={(e) => setForm({ ...form, guardian_name: e.target.value })} />
+            </Field>
+            <Field label="Guardian phone">
+              <Input placeholder="2567..." value={form.guardian_phone} onChange={(e) => setForm({ ...form, guardian_phone: e.target.value })} />
+            </Field>
+            <Field label="Guardian email" className="sm:col-span-2">
+              <Input type="email" placeholder="guardian@example.com" value={form.guardian_email} onChange={(e) => setForm({ ...form, guardian_email: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
 
+        <FormSection title="Modules" description="Select every module this student is enrolled in.">
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="outline" className="w-full justify-between">
@@ -474,12 +504,10 @@ export default function StudentsPage() {
                 <Button variant="outline" size="sm" onClick={() => setForm((prev) => ({ ...prev, module_ids: modules.map((module) => module.id) }))}>Select all</Button>
                 <Button variant="ghost" size="sm" onClick={() => setForm((prev) => ({ ...prev, module_ids: [] }))}>Clear</Button>
               </div>
-
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input className="pl-9" placeholder="Search modules by code or name" value={moduleSearch} onChange={(e) => setModuleSearch(e.target.value)} />
               </div>
-
               <div className="max-h-52 overflow-y-auto border border-input rounded-xl divide-y">
                 {filteredModules.map((module) => {
                   const checked = form.module_ids.includes(module.id)
@@ -493,13 +521,10 @@ export default function StudentsPage() {
                     </div>
                   )
                 })}
-                {filteredModules.length === 0 && (
-                  <p className="px-3 py-4 text-sm text-muted-foreground">No modules match your search.</p>
-                )}
+                {filteredModules.length === 0 && <p className="px-3 py-4 text-sm text-muted-foreground">No modules match your search.</p>}
               </div>
             </PopoverContent>
           </Popover>
-
           <div className="flex flex-wrap gap-2">
             {form.module_ids.length === 0 && <p className="text-xs text-muted-foreground">No modules selected yet.</p>}
             {form.module_ids.map((moduleId) => {
@@ -508,30 +533,21 @@ export default function StudentsPage() {
               return <Badge key={moduleId} variant="secondary">{module.module_code}</Badge>
             })}
           </div>
-        </div>
-
-        <Button onClick={addStudent}><Plus className="w-4 h-4 mr-2" />Enroll Student</Button>
-      </Card>
+        </FormSection>
+      </FormDialog>
 
       <Card className="p-5 space-y-4">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center"><GraduationCap className="w-4 h-4 text-primary" /></div>
           <div>
-            <h3 className="text-sm font-semibold text-foreground">Enrol students by link or request</h3>
-            <p className="text-[11px] text-muted-foreground/60">Share one link, students self-register and, if you require approval, you admit them here.</p>
+            <h3 className="text-sm font-semibold text-foreground">Student links and requests</h3>
+            <p className="text-[11px] text-muted-foreground/60">Share a link so students self-register. Requests wait here for your decision.</p>
           </div>
         </div>
 
-        <div className="grid md:grid-cols-4 gap-3">
-          <Input placeholder="Label (e.g. BSc CS intake)" value={linkForm.label} onChange={(e) => setLinkForm({ ...linkForm, label: e.target.value })} />
-          <Input placeholder="Programme" value={linkForm.programme} onChange={(e) => setLinkForm({ ...linkForm, programme: e.target.value })} />
-          <Input type="number" placeholder="Max uses (blank = unlimited)" value={linkForm.maxUses} onChange={(e) => setLinkForm({ ...linkForm, maxUses: e.target.value })} />
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            <input type="checkbox" checked={linkForm.requiresApproval} onChange={(e) => setLinkForm({ ...linkForm, requiresApproval: e.target.checked })} />
-            Require approval
-          </label>
-        </div>
-        <Button onClick={createStudentLink} disabled={busy}><Link2 className="w-4 h-4 mr-2" />{busy ? 'Creating…' : 'Create student link'}</Button>
+        {studentLinks.length === 0 && studentRequests.length === 0 && (
+          <p className="text-xs text-muted-foreground/60">No active links or pending requests.</p>
+        )}
 
         {studentLinks.length > 0 && (
           <div className="rounded-xl border divide-y">
@@ -800,6 +816,37 @@ export default function StudentsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <FormDialog
+        open={linkDialogOpen}
+        onOpenChange={setLinkDialogOpen}
+        title="Create student link"
+        description="Students use one link to self-register. Limit uses or require approval if you need control."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setLinkDialogOpen(false)}>Cancel</Button>
+            <Button onClick={createStudentLink} disabled={busy}>{busy ? 'Creating…' : 'Create link'}</Button>
+          </>
+        }
+      >
+        <FormSection title="Link">
+          <FormGrid columns={2}>
+            <Field label="Label">
+              <Input placeholder="e.g. BSc CS intake" value={linkForm.label} onChange={(e) => setLinkForm({ ...linkForm, label: e.target.value })} />
+            </Field>
+            <Field label="Programme">
+              <Input placeholder="Programme" value={linkForm.programme} onChange={(e) => setLinkForm({ ...linkForm, programme: e.target.value })} />
+            </Field>
+            <Field label="Max uses">
+              <Input type="number" min={1} placeholder="Blank = unlimited" value={linkForm.maxUses} onChange={(e) => setLinkForm({ ...linkForm, maxUses: e.target.value })} />
+            </Field>
+          </FormGrid>
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <input type="checkbox" checked={linkForm.requiresApproval} onChange={(e) => setLinkForm({ ...linkForm, requiresApproval: e.target.checked })} />
+            Require approval before students are admitted
+          </label>
+        </FormSection>
+      </FormDialog>
     </div>
   )
 }

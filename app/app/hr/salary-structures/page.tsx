@@ -7,6 +7,8 @@ import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Wallet, Plus, Search } from 'lucide-react'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 
 export default function SalaryStructuresPage() {
   const [companyId, setCompanyId] = useState<string | null>(null)
@@ -15,6 +17,7 @@ export default function SalaryStructuresPage() {
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [form, setForm] = useState({ employee_id: '', basic_salary: '', housing_allowance: '0', transport_allowance: '0', medical_allowance: '0', effective_from: new Date().toISOString().split('T')[0] })
+  const [dialogOpen, setDialogOpen] = useState(false)
 
   const loadData = async () => {
     setLoading(true)
@@ -61,6 +64,7 @@ export default function SalaryStructuresPage() {
     })
 
     setForm({ employee_id: '', basic_salary: '', housing_allowance: '0', transport_allowance: '0', medical_allowance: '0', effective_from: new Date().toISOString().split('T')[0] })
+    setDialogOpen(false)
     await loadData()
   }
 
@@ -70,36 +74,57 @@ export default function SalaryStructuresPage() {
 
   return (
     <div className="p-6 lg:p-8 max-w-[1200px] mx-auto space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">Salary Structures</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Create and maintain employee salary structures</p>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Salary Structures</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Create and maintain employee salary structures</p>
+        </div>
+        <Button onClick={() => setDialogOpen(true)}><Plus className="w-4 h-4 mr-2" />New structure</Button>
       </div>
 
-      <Card className="p-5 border border-primary/15 bg-primary/[0.02] space-y-4">
-        <div className="flex items-center gap-2.5 mb-1">
-          <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-            <Plus className="w-4 h-4 text-primary" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">Add Salary Structure</h3>
-            <p className="text-[11px] text-muted-foreground/60">Define salary components for an employee</p>
-          </div>
-        </div>
-        <div className="grid md:grid-cols-3 gap-3">
-          <select className="form-select" value={form.employee_id} onChange={(e) => setForm({ ...form, employee_id: e.target.value })}>
-            <option value="">Select employee</option>
-            {employees.map((employee: any) => <option key={employee.id} value={employee.id}>{employee.users?.full_name || 'Unnamed'}</option>)}
-          </select>
-          <Input type="number" placeholder="Basic salary" value={form.basic_salary} onChange={(e) => setForm({ ...form, basic_salary: e.target.value })} />
-          <Input type="date" value={form.effective_from} onChange={(e) => setForm({ ...form, effective_from: e.target.value })} />
-          <Input type="number" placeholder="Housing allowance" value={form.housing_allowance} onChange={(e) => setForm({ ...form, housing_allowance: e.target.value })} />
-          <Input type="number" placeholder="Transport allowance" value={form.transport_allowance} onChange={(e) => setForm({ ...form, transport_allowance: e.target.value })} />
-          <Input type="number" placeholder="Medical allowance" value={form.medical_allowance} onChange={(e) => setForm({ ...form, medical_allowance: e.target.value })} />
-        </div>
-        <div className="pt-3 border-t border-border/30">
-          <Button size="sm" onClick={saveStructure}>Save Structure</Button>
-        </div>
-      </Card>
+      <FormDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        title="New salary structure"
+        description="Saving a new structure closes the employee's current one and starts the new structure on the effective date."
+        wide
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button onClick={saveStructure} disabled={!form.employee_id || !form.basic_salary}>Save structure</Button>
+          </>
+        }
+      >
+        <FormSection title="Employee">
+          <FormGrid columns={2}>
+            <Field label="Employee">
+              <select className="form-select" value={form.employee_id} onChange={(e) => setForm({ ...form, employee_id: e.target.value })}>
+                <option value="">Select employee</option>
+                {employees.map((employee: any) => <option key={employee.id} value={employee.id}>{employee.users?.full_name || 'Unnamed'}</option>)}
+              </select>
+            </Field>
+            <Field label="Effective from">
+              <Input type="date" value={form.effective_from} onChange={(e) => setForm({ ...form, effective_from: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+        <FormSection title="Salary components">
+          <FormGrid columns={2}>
+            <Field label="Basic salary">
+              <Input type="number" min={0} placeholder="0" value={form.basic_salary} onChange={(e) => setForm({ ...form, basic_salary: e.target.value })} />
+            </Field>
+            <Field label="Housing allowance">
+              <Input type="number" min={0} placeholder="0" value={form.housing_allowance} onChange={(e) => setForm({ ...form, housing_allowance: e.target.value })} />
+            </Field>
+            <Field label="Transport allowance">
+              <Input type="number" min={0} placeholder="0" value={form.transport_allowance} onChange={(e) => setForm({ ...form, transport_allowance: e.target.value })} />
+            </Field>
+            <Field label="Medical allowance">
+              <Input type="number" min={0} placeholder="0" value={form.medical_allowance} onChange={(e) => setForm({ ...form, medical_allowance: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+      </FormDialog>
 
       <Card className="p-3">
         <div className="relative">

@@ -7,6 +7,8 @@ import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Search, Users2 } from 'lucide-react'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 
 export default function DividendsPage() {
   const [companyId, setCompanyId] = useState<string | null>(null)
@@ -18,10 +20,11 @@ export default function DividendsPage() {
   const [distributing, setDistributing] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [form, setForm] = useState({ dividend_date: new Date().toISOString().split('T')[0], total_amount: '', status: 'pending' })
+  const [dialogOpen, setDialogOpen] = useState(false)
   const loadData = async () => { const ctx = await getSessionContext(); if (!ctx?.companyId) return; setCompanyId(ctx.companyId); setUserId(ctx.userId || null); const { data } = await supabase.from('dividends').select('*').eq('company_id', ctx.companyId).order('created_at', { ascending: false }); setDividends(data || []); const { data: allocs } = await supabase.from('dividend_allocations').select('dividend_id, employee_id, allocated_amount').in('dividend_id', (data || []).map((d: any) => d.id)); const grouped: Record<string, any[]> = {}; for (const a of allocs || []) { (grouped[a.dividend_id] ||= []).push(a) }; setAllocations(grouped) }
   useEffect(()=>{loadData()},[])
   const filtered = dividends.filter((d)=>{const s=!searchQuery||d.dividend_date?.includes(searchQuery); const st=!statusFilter||d.status===statusFilter; return s&&st})
-  const addDividend = async () => { if (!companyId || !form.total_amount) return; await supabase.from('dividends').insert({ company_id: companyId, dividend_date: form.dividend_date, total_amount: Number(form.total_amount), status: form.status }); setForm({ dividend_date: new Date().toISOString().split('T')[0], total_amount: '', status: 'pending' }); await loadData() }
+  const addDividend = async () => { if (!companyId || !form.total_amount) return; await supabase.from('dividends').insert({ company_id: companyId, dividend_date: form.dividend_date, total_amount: Number(form.total_amount), status: form.status }); setForm({ dividend_date: new Date().toISOString().split('T')[0], total_amount: '', status: 'pending' }); await loadData(); setDialogOpen(false) }
 
   const distribute = async (dividendId: string) => {
     setDistributing(dividendId)
@@ -78,32 +81,13 @@ export default function DividendsPage() {
   }
   return (
     <div className="p-6 lg:p-8 max-w-[1100px] mx-auto animate-fade-in space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">Dividends</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Manage dividend distributions</p>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Dividends</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Manage dividend distributions</p>
+        </div>
+        <Button onClick={() => setDialogOpen(true)}>New dividend</Button>
       </div>
-
-      <Card className="p-5 border border-primary/15 bg-primary/[0.02]">
-        <div className="flex items-center gap-2.5 mb-4">
-          <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-            <Search className="w-4 h-4 text-primary" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">Create Dividend</h3>
-            <p className="text-[11px] text-muted-foreground/60">Record a new dividend distribution</p>
-          </div>
-        </div>
-        <div className="grid md:grid-cols-3 gap-3">
-          <Input type="date" value={form.dividend_date} onChange={e => setForm({ ...form, dividend_date: e.target.value })} />
-          <Input type="number" placeholder="Total amount *" value={form.total_amount} onChange={e => setForm({ ...form, total_amount: e.target.value })} />
-          <select className="form-select" value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}>
-            <option value="pending">Pending</option><option value="approved">Approved</option><option value="paid">Paid</option>
-          </select>
-        </div>
-        <div className="mt-4 pt-4 border-t border-border/30">
-          <Button size="sm" onClick={addDividend}>Create Dividend</Button>
-        </div>
-      </Card>
 
       <Card className="p-3">
         <div className="flex flex-col sm:flex-row gap-3">
@@ -161,6 +145,35 @@ export default function DividendsPage() {
           </table>
         </div>
       </Card>
+
+      <FormDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        title="New dividend"
+        description="Record the dividend pool now. Distribution to unit holders is a separate, deliberate action."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button onClick={addDividend} disabled={!form.total_amount}>Create dividend</Button>
+          </>
+        }
+      >
+        <FormSection title="Dividend">
+          <FormGrid columns={2}>
+            <Field label="Dividend date">
+              <Input type="date" value={form.dividend_date} onChange={e => setForm({ ...form, dividend_date: e.target.value })} />
+            </Field>
+            <Field label="Total amount">
+              <Input type="number" min={0} placeholder="0" value={form.total_amount} onChange={e => setForm({ ...form, total_amount: e.target.value })} />
+            </Field>
+            <Field label="Status">
+              <select className="form-select" value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}>
+                <option value="pending">Pending</option><option value="approved">Approved</option><option value="paid">Paid</option>
+              </select>
+            </Field>
+          </FormGrid>
+        </FormSection>
+      </FormDialog>
     </div>
   )
 }

@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 import { initials } from '@/lib/format'
 import { useLicense } from '@/lib/lic/useLicense'
 import { TIER_LABELS } from '@/lib/lic/features'
-import { isNavGroup, NAV_SECTIONS, type NavGroup, type NavItem } from '@/lib/nav'
+import { isNavGroup, isNavItemActive, NAV_SECTIONS, type NavGroup, type NavItem } from '@/lib/nav'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { VerificationBadge } from '@/components/verification-badge'
 import {
@@ -96,7 +96,7 @@ export function SidebarContent({
     for (const section of sections) {
       for (const entry of section.items) {
         if (!isNavGroup(entry)) continue
-        const active = entry.items.some((item) => pathname === item.href || pathname.startsWith(item.href + '/'))
+        const active = entry.items.some((item) => isNavItemActive(pathname, item.href))
         if (active) setOpenGroups((current) => (current[entry.label] ? current : { ...current, [entry.label]: true }))
       }
     }
@@ -132,7 +132,7 @@ export function SidebarContent({
     )
 
   const renderItem = (item: NavItem, nested = false) => {
-    const active = pathname === item.href || (item.href !== '/app' && pathname.startsWith(item.href + '/'))
+    const active = isNavItemActive(pathname, item.href)
     if (!isAllowed(item)) {
       return (
         <Tooltip key={item.href}>
@@ -162,7 +162,7 @@ export function SidebarContent({
   }
 
   const renderGroup = (group: NavGroup) => {
-    const active = group.items.some((item) => pathname === item.href || pathname.startsWith(item.href + '/'))
+    const active = group.items.some((item) => isNavItemActive(pathname, item.href))
     const open = openGroups[group.label] ?? active
 
     if (collapsed && !mobile) {

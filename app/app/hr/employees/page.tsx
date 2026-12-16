@@ -16,6 +16,8 @@ import {
   Users, UserCheck, UserX, Building2, Download, UserPlus, Pencil,
 } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 import type { EmployeeStatus } from '@/types'
 import { buildTerminationReferenceNumber, openTerminationLetterWindow } from '@/lib/hr-termination-letter'
 
@@ -427,7 +429,7 @@ export default function EmployeesPage() {
         actions={
           <>
             <Button variant="outline" size="sm" className="h-9" onClick={exportEmployees}><Download className="mr-1.5 h-3.5 w-3.5" /> Export</Button>
-            <Button size="sm" className="h-9" onClick={() => setShowAddForm(!showAddForm)}><Plus className="mr-1.5 h-3.5 w-3.5" /> Add employee</Button>
+            <Button size="sm" className="h-9" onClick={() => setShowAddForm(true)}><Plus className="mr-1.5 h-3.5 w-3.5" /> Add employee</Button>
           </>
         }
       />
@@ -438,33 +440,52 @@ export default function EmployeesPage() {
         </div>
       ) : null}
 
-      {showAddForm ? (
-        <Card className="mt-4 border-line bg-surface p-5">
-          <div className="mb-4 flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary"><UserPlus className="h-4 w-4" /></div>
-            <div>
-              <h3 className="text-[13px] font-semibold">Add employee</h3>
-              <p className="text-[11px] text-muted-foreground">The person must already have a Jackisa account.</p>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <Input placeholder="Employee email *" value={employeeForm.email} onChange={(e) => setEmployeeForm({ ...employeeForm, email: e.target.value })} />
-            <select className="form-select" value={employeeForm.roleId} onChange={(e) => setEmployeeForm({ ...employeeForm, roleId: e.target.value })}>
-              <option value="">Select role *</option>
-              {roles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}
-            </select>
-            <Input placeholder="Employee ID" value={employeeForm.employeeIdNumber} onChange={(e) => setEmployeeForm({ ...employeeForm, employeeIdNumber: e.target.value })} />
-            <Input placeholder="Department" value={employeeForm.department} onChange={(e) => setEmployeeForm({ ...employeeForm, department: e.target.value })} />
-            <Input placeholder="Position" value={employeeForm.position} onChange={(e) => setEmployeeForm({ ...employeeForm, position: e.target.value })} />
-            <Input type="number" placeholder="Salary (UGX)" value={employeeForm.salary} onChange={(e) => setEmployeeForm({ ...employeeForm, salary: e.target.value })} />
-            <Input placeholder="Phone number" value={employeeForm.phoneNumber} onChange={(e) => setEmployeeForm({ ...employeeForm, phoneNumber: e.target.value })} className="md:col-span-2" />
-          </div>
-          <div className="mt-4 flex items-center gap-2 border-t border-line pt-4">
-            <Button size="sm" onClick={handleAddEmployee}>Save employee</Button>
-            <Button size="sm" variant="outline" onClick={() => setShowAddForm(false)}>Cancel</Button>
-          </div>
-        </Card>
-      ) : null}
+      <FormDialog
+        open={showAddForm}
+        onOpenChange={setShowAddForm}
+        title="Add employee"
+        description="The person must already have a Jackisa account. Their email links the account to this workspace."
+        wide
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setShowAddForm(false)}>Cancel</Button>
+            <Button onClick={handleAddEmployee}>Save employee</Button>
+          </>
+        }
+      >
+        <FormSection title="Person">
+          <FormGrid columns={2}>
+            <Field label="Employee email">
+              <Input type="email" placeholder="colleague@company.com" value={employeeForm.email} onChange={(e) => setEmployeeForm({ ...employeeForm, email: e.target.value })} />
+            </Field>
+            <Field label="Phone number">
+              <Input placeholder="+256 ..." value={employeeForm.phoneNumber} onChange={(e) => setEmployeeForm({ ...employeeForm, phoneNumber: e.target.value })} />
+            </Field>
+            <Field label="Employee ID">
+              <Input placeholder="Optional staff number" value={employeeForm.employeeIdNumber} onChange={(e) => setEmployeeForm({ ...employeeForm, employeeIdNumber: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+        <FormSection title="Role and pay">
+          <FormGrid columns={2}>
+            <Field label="Role">
+              <select className="form-select" value={employeeForm.roleId} onChange={(e) => setEmployeeForm({ ...employeeForm, roleId: e.target.value })}>
+                <option value="">Select role</option>
+                {roles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}
+              </select>
+            </Field>
+            <Field label="Department">
+              <Input placeholder="e.g. Finance" value={employeeForm.department} onChange={(e) => setEmployeeForm({ ...employeeForm, department: e.target.value })} />
+            </Field>
+            <Field label="Position">
+              <Input placeholder="e.g. Accountant" value={employeeForm.position} onChange={(e) => setEmployeeForm({ ...employeeForm, position: e.target.value })} />
+            </Field>
+            <Field label="Salary (UGX)">
+              <Input type="number" min={0} placeholder="0" value={employeeForm.salary} onChange={(e) => setEmployeeForm({ ...employeeForm, salary: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+      </FormDialog>
 
       <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5 lg:gap-4">
         <MetricCard label="Team" value={employees.length} icon={Users} />

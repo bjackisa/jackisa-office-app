@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Plus, Search, Check, X, Landmark, Zap } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { logEcosystemEvent, awardAttendancePoints } from '@/lib/ecosystem'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 
 type AttendanceRow = any
 
@@ -116,7 +118,7 @@ export default function AttendancePage() {
           <h1 className="text-2xl font-bold text-foreground tracking-tight">Attendance Management</h1>
           <p className="text-sm text-muted-foreground mt-0.5">Track employee attendance and working hours</p>
         </div>
-        <Button size="sm" onClick={() => setShowForm(!showForm)}>
+        <Button size="sm" onClick={() => setShowForm(true)}>
           <Plus className="w-4 h-4 mr-1.5" />
           Record Attendance
         </Button>
@@ -131,31 +133,43 @@ export default function AttendancePage() {
         </Card>
       )}
 
-      {showForm && (
-        <Card className="mb-6 p-5 border border-primary/15 bg-primary/[0.02]">
-          <div className="flex items-center gap-2.5 mb-4">
-            <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-              <Check className="w-4 h-4 text-primary" />
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-foreground">Record Attendance</h3>
-              <p className="text-[11px] text-muted-foreground/60">Log attendance for an employee</p>
-            </div>
-          </div>
-          <div className="grid md:grid-cols-5 gap-3">
-            <select className="form-select" value={form.employee_id} onChange={(e) => setForm({ ...form, employee_id: e.target.value })}>
-              <option value="">Select employee</option>
-              {employees.map((e: any) => <option key={e.id} value={e.id}>{e.users?.full_name || 'Unnamed'}</option>)}
-            </select>
-            <select className="form-select" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
-              <option value="present">Present</option><option value="absent">Absent</option><option value="late">Late</option><option value="leave">Leave</option>
-            </select>
-            <Input type="time" value={form.clock_in} onChange={(e) => setForm({ ...form, clock_in: e.target.value })} />
-            <Input type="time" value={form.clock_out} onChange={(e) => setForm({ ...form, clock_out: e.target.value })} />
-            <Button size="sm" onClick={handleRecordAttendance}>Save</Button>
-          </div>
-        </Card>
-      )}
+      <FormDialog
+        open={showForm}
+        onOpenChange={setShowForm}
+        title="Record attendance"
+        description={`Attendance is saved for ${dateFilter}. Re-recording the same employee and date updates the existing row.`}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
+            <Button onClick={handleRecordAttendance} disabled={!form.employee_id}>Save attendance</Button>
+          </>
+        }
+      >
+        <FormSection title="Attendance">
+          <FormGrid columns={2}>
+            <Field label="Employee">
+              <select className="form-select" value={form.employee_id} onChange={(e) => setForm({ ...form, employee_id: e.target.value })}>
+                <option value="">Select employee</option>
+                {employees.map((e: any) => <option key={e.id} value={e.id}>{e.users?.full_name || 'Unnamed'}</option>)}
+              </select>
+            </Field>
+            <Field label="Status">
+              <select className="form-select" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+                <option value="present">Present</option><option value="absent">Absent</option><option value="late">Late</option><option value="leave">Leave</option>
+              </select>
+            </Field>
+            <Field label="Clock in">
+              <Input type="time" value={form.clock_in} onChange={(e) => setForm({ ...form, clock_in: e.target.value })} />
+            </Field>
+            <Field label="Clock out">
+              <Input type="time" value={form.clock_out} onChange={(e) => setForm({ ...form, clock_out: e.target.value })} />
+            </Field>
+            <Field label="Notes" className="sm:col-span-2">
+              <Input placeholder="Optional note" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+      </FormDialog>
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6 stagger-children">
         {[

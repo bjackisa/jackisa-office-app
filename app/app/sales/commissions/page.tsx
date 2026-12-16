@@ -9,6 +9,8 @@ import { Input } from '@/components/ui/input'
 import { Search, Landmark, Zap, Banknote } from 'lucide-react'
 import { logEcosystemEvent, allocateToFund } from '@/lib/ecosystem'
 import PaymentModal from '@/components/payment-modal'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 
 export default function CommissionsPage() {
   const [companyId, setCompanyId] = useState<string | null>(null)
@@ -18,6 +20,7 @@ export default function CommissionsPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [form, setForm] = useState({ employee_id: '', sales_order_id: '', commission_rate: '' })
+  const [dialogOpen, setDialogOpen] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
   const [ecosystemMsg, setEcosystemMsg] = useState<string | null>(null)
   const [payCommission, setPayCommission] = useState<any | null>(null)
@@ -49,6 +52,7 @@ export default function CommissionsPage() {
       status: 'pending',
     })
     setForm({ employee_id: '', sales_order_id: '', commission_rate: '' })
+    setDialogOpen(false)
     await loadData()
   }
 
@@ -69,36 +73,13 @@ export default function CommissionsPage() {
 
   return (
     <div className="p-6 lg:p-8 max-w-[1200px] mx-auto animate-fade-in space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">Sales Commissions</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Track and manage sales commissions</p>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Sales Commissions</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Track and manage sales commissions</p>
+        </div>
+        <Button onClick={() => setDialogOpen(true)}>New commission</Button>
       </div>
-
-      <Card className="p-5 border border-primary/15 bg-primary/[0.02]">
-        <div className="flex items-center gap-2.5 mb-4">
-          <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-            <Search className="w-4 h-4 text-primary" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">Record Commission</h3>
-            <p className="text-[11px] text-muted-foreground/60">Assign a commission to an employee</p>
-          </div>
-        </div>
-        <div className="grid md:grid-cols-3 gap-3">
-          <select className="form-select" value={form.employee_id} onChange={e => setForm({ ...form, employee_id: e.target.value })}>
-            <option value="">Select Employee</option>
-            {employees.map((e: any) => <option key={e.id} value={e.id}>{e.users?.full_name}</option>)}
-          </select>
-          <select className="form-select" value={form.sales_order_id} onChange={e => setForm({ ...form, sales_order_id: e.target.value })}>
-            <option value="">Select Order</option>
-            {orders.map((o: any) => <option key={o.id} value={o.id}>{o.order_number} ({Number(o.total_amount).toLocaleString()})</option>)}
-          </select>
-          <Input type="number" placeholder="Rate % *" value={form.commission_rate} onChange={e => setForm({ ...form, commission_rate: e.target.value })} />
-        </div>
-        <div className="mt-4 pt-4 border-t border-border/30">
-          <Button size="sm" onClick={addCommission}>Record Commission</Button>
-        </div>
-      </Card>
 
       {ecosystemMsg && (
         <Card className="p-3 border-emerald-200 bg-emerald-50/80">
@@ -181,6 +162,39 @@ export default function CommissionsPage() {
           metadata={{ employee: payCommission.company_employees?.users?.full_name, order: payCommission.sales_orders?.order_number }}
         />
       )}
+
+      <FormDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        title="Record commission"
+        description="Commission is calculated from the selected order total and starts as pending."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button onClick={addCommission} disabled={!form.employee_id || !form.sales_order_id || !form.commission_rate}>Record commission</Button>
+          </>
+        }
+      >
+        <FormSection title="Commission">
+          <FormGrid columns={2}>
+            <Field label="Employee">
+              <select className="form-select" value={form.employee_id} onChange={e => setForm({ ...form, employee_id: e.target.value })}>
+                <option value="">Select employee</option>
+                {employees.map((e: any) => <option key={e.id} value={e.id}>{e.users?.full_name}</option>)}
+              </select>
+            </Field>
+            <Field label="Sales order">
+              <select className="form-select" value={form.sales_order_id} onChange={e => setForm({ ...form, sales_order_id: e.target.value })}>
+                <option value="">Select order</option>
+                {orders.map((o: any) => <option key={o.id} value={o.id}>{o.order_number} ({Number(o.total_amount).toLocaleString()})</option>)}
+              </select>
+            </Field>
+            <Field label="Rate %">
+              <Input type="number" min={0} max={100} step={0.01} placeholder="0" value={form.commission_rate} onChange={e => setForm({ ...form, commission_rate: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+      </FormDialog>
     </div>
   )
 }

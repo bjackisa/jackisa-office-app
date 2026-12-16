@@ -24,8 +24,8 @@ export default function EducationDashboard() {
       const [mRes, sRes, cRes, eRes, schRes] = await Promise.all([
         supabase.from('education_modules').select('id, module_code, module_name').eq('company_id', ctx.companyId),
         supabase.from('students').select('id').eq('company_id', ctx.companyId),
-        supabase.from('student_grades_coursework').select('id, marks_obtained'),
-        supabase.from('student_grades_final_exam').select('id, marks_obtained'),
+        supabase.from('student_grades_coursework').select('id, student_id, marks_obtained'),
+        supabase.from('student_grades_final_exam').select('id, student_id, marks_obtained'),
         supabase
           .from('lecture_schedules')
           .select('id, day_name, start_time, education_modules(module_code, module_name)')
@@ -33,11 +33,13 @@ export default function EducationDashboard() {
           .limit(6),
       ])
 
+      const moduleIds = new Set((mRes.data || []).map((m: any) => m.id))
+      const studentIds = new Set((sRes.data || []).map((student: any) => student.id))
       setModules(mRes.data || [])
       setStudents(sRes.data || [])
-      setCw(cRes.data || [])
-      setExams(eRes.data || [])
-      setSchedules(schRes.data || [])
+      setCw((cRes.data || []).filter((row: any) => studentIds.has(row.student_id)))
+      setExams((eRes.data || []).filter((row: any) => studentIds.has(row.student_id)))
+      setSchedules((schRes.data || []).filter((row: any) => !row.module_id || moduleIds.has(row.module_id)))
       setLoading(false)
     }
 

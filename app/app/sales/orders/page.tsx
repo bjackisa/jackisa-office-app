@@ -10,6 +10,8 @@ import { Input } from '@/components/ui/input'
 import { Search, Landmark, TrendingUp, Banknote } from 'lucide-react'
 import { logEcosystemEvent, allocateToFund } from '@/lib/ecosystem'
 import PaymentModal from '@/components/payment-modal'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 
 export default function SalesOrdersPage() {
   const [companyId, setCompanyId] = useState<string | null>(null)
@@ -18,6 +20,7 @@ export default function SalesOrdersPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [form, setForm] = useState({ customer_name: '', customer_email: '', customer_phone: '', order_date: new Date().toISOString().split('T')[0], subtotal: '', tax_amount: '', notes: '' })
+  const [dialogOpen, setDialogOpen] = useState(false)
   const [fundAllocMsg, setFundAllocMsg] = useState<string | null>(null)
   const [payOrder, setPayOrder] = useState<any | null>(null)
 
@@ -88,39 +91,19 @@ export default function SalesOrdersPage() {
       created_by: userId,
     })
     setForm({ customer_name: '', customer_email: '', customer_phone: '', order_date: new Date().toISOString().split('T')[0], subtotal: '', tax_amount: '', notes: '' })
+    setDialogOpen(false)
     await loadData()
   }
 
   return (
     <div className="p-6 lg:p-8 max-w-[1300px] mx-auto animate-fade-in space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">Sales Orders</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Create and manage sales orders</p>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Sales Orders</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Create and manage sales orders</p>
+        </div>
+        <Button onClick={() => setDialogOpen(true)}>New order</Button>
       </div>
-
-      <Card className="p-5 border border-primary/15 bg-primary/[0.02]">
-        <div className="flex items-center gap-2.5 mb-4">
-          <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-            <Search className="w-4 h-4 text-primary" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">Create Order</h3>
-            <p className="text-[11px] text-muted-foreground/60">Add a new sales order</p>
-          </div>
-        </div>
-        <div className="grid md:grid-cols-4 gap-3">
-          <Input placeholder="Customer *" value={form.customer_name} onChange={e => setForm({ ...form, customer_name: e.target.value })} />
-          <Input placeholder="Email" value={form.customer_email} onChange={e => setForm({ ...form, customer_email: e.target.value })} />
-          <Input placeholder="Phone" value={form.customer_phone} onChange={e => setForm({ ...form, customer_phone: e.target.value })} />
-          <Input type="date" value={form.order_date} onChange={e => setForm({ ...form, order_date: e.target.value })} />
-          <Input type="number" placeholder="Subtotal *" value={form.subtotal} onChange={e => setForm({ ...form, subtotal: e.target.value })} />
-          <Input type="number" placeholder="Tax" value={form.tax_amount} onChange={e => setForm({ ...form, tax_amount: e.target.value })} />
-          <Input className="md:col-span-2" placeholder="Notes" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} />
-        </div>
-        <div className="mt-4 pt-4 border-t border-border/30">
-          <Button size="sm" onClick={createOrder}>Create Order</Button>
-        </div>
-      </Card>
 
       {fundAllocMsg && (
         <Card className="p-3 border-emerald-200 bg-emerald-50/80">
@@ -203,6 +186,50 @@ export default function SalesOrdersPage() {
           metadata={{ order_number: payOrder.order_number, customer: payOrder.customer_name }}
         />
       )}
+
+      <FormDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        title="New sales order"
+        description="Orders start as drafts. Marking one paid triggers the customer receipt and fund allocation."
+        wide
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button onClick={createOrder} disabled={!form.customer_name || !form.subtotal}>Create order</Button>
+          </>
+        }
+      >
+        <FormSection title="Customer">
+          <FormGrid columns={2}>
+            <Field label="Customer name" className="sm:col-span-2">
+              <Input placeholder="Customer or company" value={form.customer_name} onChange={e => setForm({ ...form, customer_name: e.target.value })} />
+            </Field>
+            <Field label="Email">
+              <Input type="email" placeholder="customer@example.com" value={form.customer_email} onChange={e => setForm({ ...form, customer_email: e.target.value })} />
+            </Field>
+            <Field label="Phone / WhatsApp">
+              <Input placeholder="2567..." value={form.customer_phone} onChange={e => setForm({ ...form, customer_phone: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+        <FormSection title="Order">
+          <FormGrid columns={2}>
+            <Field label="Order date">
+              <Input type="date" value={form.order_date} onChange={e => setForm({ ...form, order_date: e.target.value })} />
+            </Field>
+            <Field label="Subtotal">
+              <Input type="number" min={0} placeholder="0" value={form.subtotal} onChange={e => setForm({ ...form, subtotal: e.target.value })} />
+            </Field>
+            <Field label="Tax">
+              <Input type="number" min={0} placeholder="0" value={form.tax_amount} onChange={e => setForm({ ...form, tax_amount: e.target.value })} />
+            </Field>
+            <Field label="Notes" className="sm:col-span-2">
+              <Input placeholder="Optional notes" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+      </FormDialog>
     </div>
   )
 }

@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Zap } from 'lucide-react'
 import { logEcosystemEvent } from '@/lib/ecosystem'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 
 export default function PerformancePage() {
   const [companyId, setCompanyId] = useState<string | null>(null)
@@ -15,6 +17,7 @@ export default function PerformancePage() {
   const [records, setRecords] = useState<any[]>([])
   const [employees, setEmployees] = useState<any[]>([])
   const [form, setForm] = useState({ employee_id: '', points: '', description: '' })
+  const [dialogOpen, setDialogOpen] = useState(false)
   const [ecosystemMsg, setEcosystemMsg] = useState<string | null>(null)
 
   const loadData = async () => {
@@ -53,6 +56,7 @@ export default function PerformancePage() {
     setTimeout(() => setEcosystemMsg(null), 4000)
 
     setForm({ employee_id: '', points: '', description: '' })
+    setDialogOpen(false)
     await loadData()
   }
 
@@ -69,9 +73,12 @@ export default function PerformancePage() {
 
   return (
     <div className="p-6 lg:p-8 max-w-[1200px] mx-auto animate-fade-in space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">Performance Reviews</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Track and manage employee performance</p>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Performance Reviews</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Track and manage employee performance</p>
+        </div>
+        <Button onClick={() => setDialogOpen(true)}>New review</Button>
       </div>
 
       <div className="grid md:grid-cols-3 gap-4 stagger-children">
@@ -96,25 +103,35 @@ export default function PerformancePage() {
         </Card>
       )}
 
-      <Card className="p-5 border border-primary/15 bg-primary/[0.02] space-y-3">
-        <div className="flex items-center gap-2.5 mb-1">
-          <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-            <svg className="w-4 h-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">Add Performance Record</h3>
-            <p className="text-[11px] text-muted-foreground/60">Rate an employee&apos;s performance</p>
-          </div>
-        </div>
-        <div className="grid md:grid-cols-3 gap-3">
-          <select className="form-select" value={form.employee_id} onChange={(e)=>setForm({ ...form, employee_id: e.target.value })}><option value="">Employee</option>{employees.map((e:any)=><option key={e.id} value={e.id}>{e.users?.full_name || 'Unnamed'}</option>)}</select>
-          <Input type="number" placeholder="Points" value={form.points} onChange={(e)=>setForm({ ...form, points: e.target.value })} />
-          <Input placeholder="Description" value={form.description} onChange={(e)=>setForm({ ...form, description: e.target.value })} />
-        </div>
-        <div className="pt-3 border-t border-border/30">
-          <Button size="sm" onClick={addRecord}>Save Record</Button>
-        </div>
-      </Card>
+      <FormDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        title="New performance review"
+        description="Points can be positive or negative. They feed the employee leaderboard and the fund signal."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button onClick={addRecord} disabled={!form.employee_id || !form.points}>Save review</Button>
+          </>
+        }
+      >
+        <FormSection title="Review">
+          <FormGrid columns={2}>
+            <Field label="Employee">
+              <select className="form-select" value={form.employee_id} onChange={(e)=>setForm({ ...form, employee_id: e.target.value })}>
+                <option value="">Select employee</option>
+                {employees.map((e:any)=><option key={e.id} value={e.id}>{e.users?.full_name || 'Unnamed'}</option>)}
+              </select>
+            </Field>
+            <Field label="Points">
+              <Input type="number" placeholder="e.g. 10 or -5" value={form.points} onChange={(e)=>setForm({ ...form, points: e.target.value })} />
+            </Field>
+            <Field label="Description" className="sm:col-span-2">
+              <Input placeholder="What did the employee do well or poorly?" value={form.description} onChange={(e)=>setForm({ ...form, description: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+      </FormDialog>
 
       <div className="grid md:grid-cols-2 gap-4">
         <Card className="p-5">

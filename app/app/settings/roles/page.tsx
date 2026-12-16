@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Search, Lock, ChevronDown, ChevronRight, Save } from 'lucide-react'
 import { allFeatureSlugs, featureDef, TIER_LABELS } from '@/lib/lic/features'
+import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 
 export default function RolesPage() {
   const [companyId, setCompanyId] = useState<string | null>(null)
@@ -15,6 +17,7 @@ export default function RolesPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [defaultFilter, setDefaultFilter] = useState('')
   const [form, setForm] = useState({ name: '', description: '' })
+  const [dialogOpen, setDialogOpen] = useState(false)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [grants, setGrants] = useState<Record<string, Record<string, boolean>>>({})
   const [savingRole, setSavingRole] = useState<string | null>(null)
@@ -47,6 +50,7 @@ export default function RolesPage() {
     if (!companyId || !form.name) return
     await supabase.from('company_roles').insert({ company_id: companyId, name: form.name, description: form.description || null, is_default: false })
     setForm({ name: '', description: '' })
+    setDialogOpen(false)
     await loadData()
   }
 
@@ -71,29 +75,13 @@ export default function RolesPage() {
 
   return (
     <div className="p-6 lg:p-8 max-w-[1000px] mx-auto animate-fade-in space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">Roles & Permissions</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Decide exactly which modules each role can open</p>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Roles & Permissions</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Decide exactly which modules each role can open</p>
+        </div>
+        <Button onClick={() => setDialogOpen(true)}>New role</Button>
       </div>
-
-      <Card className="p-5 border border-primary/15 bg-primary/[0.02]">
-        <div className="flex items-center gap-2.5 mb-4">
-          <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-            <Search className="w-4 h-4 text-primary" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">Add Role</h3>
-            <p className="text-[11px] text-muted-foreground/60">Create a new role for your team</p>
-          </div>
-        </div>
-        <div className="grid md:grid-cols-2 gap-3">
-          <Input placeholder="Role name *" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
-          <Input placeholder="Description" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
-        </div>
-        <div className="mt-4 pt-4 border-t border-border/30">
-          <Button size="sm" onClick={addRole}>Add Role</Button>
-        </div>
-      </Card>
 
       <Card className="p-3">
         <div className="flex flex-col sm:flex-row gap-3">
@@ -213,6 +201,30 @@ export default function RolesPage() {
           </div>
         )}
       </Card>
+
+      <FormDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        title="New role"
+        description="Roles group module permissions. You can grant access after creating the role."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button onClick={addRole} disabled={!form.name}>Create role</Button>
+          </>
+        }
+      >
+        <FormSection title="Role">
+          <FormGrid columns={1}>
+            <Field label="Role name">
+              <Input placeholder="e.g. Finance manager" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
+            </Field>
+            <Field label="Description">
+              <Input placeholder="Optional description" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+      </FormDialog>
     </div>
   )
 }
