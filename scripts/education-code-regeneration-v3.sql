@@ -1,25 +1,25 @@
--- Regenerate education identifiers into non-sequential, non-guessable formats:
---   modules:  MOD-YYYY-XXXX-XXXX
---   students: STU-YYYY-XXXX-XXXX
+-- Regenerate education identifiers into compact, non-sequential formats:
+--   modules:  M + 7 random characters  (e.g. M2692889)
+--   students: ST + 6 random characters (e.g. ST62UC99)
 --
--- Tokens use Crockford Base32 (no I, L, O or U), so they are easy to read
--- aloud and impossible to infer from another record. Run once.
+-- The alphabet is 2-9 plus A-Z without I and O, so codes are easy to read
+-- aloud and cannot be inferred from another record. Run once.
 
-create or replace function public.education_random_code(p_prefix text, p_year int)
+create or replace function public.education_random_code(p_prefix text, p_length int)
 returns text
 language plpgsql
 volatile
 as $$
 declare
-  alphabet text := '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-  bytes bytea := gen_random_bytes(8);
+  alphabet text := '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  bytes bytea := gen_random_bytes(p_length);
   token text := '';
   i int;
 begin
-  for i in 0..7 loop
+  for i in 0..p_length - 1 loop
     token := token || substr(alphabet, (get_byte(bytes, i) % 32) + 1, 1);
   end loop;
-  return p_prefix || '-' || p_year || '-' || substr(token, 1, 4) || '-' || substr(token, 5, 4);
+  return p_prefix || token;
 end;
 $$;
 
@@ -29,10 +29,10 @@ declare
   next_code text;
   attempts int;
 begin
-  for row in select id, created_at from public.education_modules loop
+  for row in select id from public.education_modules loop
     attempts := 0;
     loop
-      next_code := public.education_random_code('MOD', extract(year from coalesce(row.created_at, now()))::int);
+      next_code := public.education_random_code('M', 7);
       begin
         update public.education_modules set module_code = next_code where id = row.id;
         exit;
@@ -51,10 +51,10 @@ declare
   next_code text;
   attempts int;
 begin
-  for row in select id, created_at from public.students loop
+  for row in select id from public.students loop
     attempts := 0;
     loop
-      next_code := public.education_random_code('STU', extract(year from coalesce(row.created_at, now()))::int);
+      next_code := public.education_random_code('ST', 6);
       begin
         update public.students set student_id = next_code where id = row.id;
         exit;

@@ -48,7 +48,7 @@ export default function ModulesPage() {
     let created: any = null
 
     for (let attempt = 0; attempt < 5 && !created; attempt++) {
-      const moduleCode = nextModuleCode(openingDate.getFullYear())
+      const moduleCode = nextModuleCode()
       const { data, error } = await supabase
         .from('education_modules')
         .insert({
