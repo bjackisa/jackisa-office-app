@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { adminClient, adminAvailable } from '@/lib/lic/peer'
 import { getCaller, getMembership, requireCompanyAdmin } from '@/lib/lic/serverAuth'
 import { checkStudentCap } from '@/lib/lic/caps'
+import { nextStudentNumber } from '@/lib/education/codes'
 import crypto from 'crypto'
 
 export const dynamic = 'force-dynamic'
@@ -90,19 +91,48 @@ export async function POST(req: NextRequest) {
 
         // Find or create the student record for this user.
         let studentId = body.studentId ? String(body.studentId) : null
+        let studentNumber = body.studentNumber ? String(body.studentNumber).trim() : ''
+        if (studentId) {
+          const { data: existing } = await db
+            .from('students')
+            .select('id, student_id')
+            .eq('id', studentId)
+            .eq('company_id', targetCompany)
+            .maybeSingle()
+          if (!existing) return NextResponse.json({ ok: false, error: 'Student not found' }, { status: 404 })
+          studentNumber = existing.student_id || studentNumber
+        }
         if (!studentId) {
           const fullName = [body.firstName, body.lastName].filter(Boolean).join(' ') || caller.email?.split('@')[0] || 'Student'
-          const { data: student } = await db
-            .from('students')
-            .insert({
-              company_id: targetCompany,
-              full_name: fullName,
-              email: caller.email,
-              student_id: body.studentNumber || null,
-            })
-            .select('id')
-            .single()
+          const requestedNumber = studentNumber
+          let student: any = null
+
+          for (let attempt = 0; attempt < 5 && !student; attempt++) {
+            studentNumber = requestedNumber || await nextStudentNumber(db, targetCompany)
+            const { data, error } = await db
+              .from('students')
+              .insert({
+                company_id: targetCompany,
+                full_name: fullName,
+                email: caller.email,
+                student_id: studentNumber,
+              })
+              .select('id, student_id')
+              .single()
+
+            if (!error) {
+              student = data
+              break
+            }
+            if (error.code === '23505' && !requestedNumber) continue
+            return NextResponse.json({
+              ok: false,
+              error: error.code === '23505' ? 'That student number is already in use' : error.message,
+            }, { status: 400 })
+          }
+
           studentId = student?.id || null
+          studentNumber = student?.student_id || studentNumber
         }
         if (!studentId) return NextResponse.json({ ok: false, error: 'Could not create student record' }, { status: 400 })
 
@@ -114,7 +144,7 @@ export async function POST(req: NextRequest) {
               student_id: studentId,
               company_id: targetCompany,
               user_id: caller.id,
-              student_number: body.studentNumber || null,
+              student_number: studentNumber || null,
               programme: body.programme || invite?.programme || null,
               status: autoApprove ? 'active' : 'pending',
               source: inviteToken ? 'invite_link' : 'request',

@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { useCompanyScope } from '@/components/company-scope'
 import { supabase } from '@/lib/supabase'
 import { calculateEightWorkingWeekEndDate } from '@/lib/education'
+import { nextModuleCode } from '@/lib/education/codes'
 import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
 import { Field } from '@/components/finance/primitives'
 
@@ -41,21 +42,28 @@ export default function ModulesPage() {
 
   const createModule = async () => {
     if (!companyId || !userId || !form.module_name || !form.opening_date) return
-    const moduleCode = `MOD-${new Date().getFullYear()}-${String(modules.length + 1).padStart(4, '0')}`
-    const classLabel = new Date(`${form.opening_date}T00:00:00`).toLocaleString(undefined, { month: 'short', year: 'numeric' })
+    const openingDate = new Date(`${form.opening_date}T00:00:00`)
+    const classLabel = openingDate.toLocaleString(undefined, { month: 'short', year: 'numeric' })
     const endDate = calculateEightWorkingWeekEndDate(form.opening_date)
+    let created: any = null
 
-    const { data: created } = await supabase
-      .from('education_modules')
-      .insert({
-        company_id: companyId,
-        module_code: moduleCode,
-        module_name: form.module_name,
-        created_by: userId,
-        description: `Class of ${classLabel} | Runs ${form.opening_date} to ${endDate}`,
-      })
-      .select('id')
-      .single()
+    for (let attempt = 0; attempt < 5 && !created; attempt++) {
+      const moduleCode = await nextModuleCode(supabase, companyId, openingDate.getFullYear())
+      const { data, error } = await supabase
+        .from('education_modules')
+        .insert({
+          company_id: companyId,
+          module_code: moduleCode,
+          module_name: form.module_name,
+          created_by: userId,
+          description: `Class of ${classLabel} | Runs ${form.opening_date} to ${endDate}`,
+        })
+        .select('id')
+        .single()
+
+      if (!error) created = data
+      else if (error.code !== '23505') break
+    }
 
     if (created?.id && form.instructor_id) {
       await supabase.from('lecture_schedules').insert({

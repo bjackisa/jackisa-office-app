@@ -16,6 +16,7 @@ import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dia
 import { Field } from '@/components/finance/primitives'
 import { logEcosystemEvent } from '@/lib/ecosystem'
 import { apiFetch } from '@/lib/api'
+import { nextStudentNumber } from '@/lib/education/codes'
 
 const STATUS_OPTIONS = ['Pending', 'Active', 'Failed', 'Suspended', 'Deceased', 'Graduated']
 
@@ -95,55 +96,40 @@ export default function StudentsPage() {
 
   useEffect(() => { loadData() }, [companyId])
 
-  const generateStudentNumber = async () => {
-    let candidate = ''
-    let isUnique = false
-
-    while (!isUnique) {
-      const buffer = new Uint32Array(2)
-      crypto.getRandomValues(buffer)
-      const randomPart = Array.from(buffer)
-        .map((chunk) => chunk.toString(36).toUpperCase())
-        .join('')
-        .replace(/[^A-Z0-9]/g, '')
-        .slice(0, 8)
-        .padEnd(8, '0')
-
-      candidate = `S-${randomPart}`
-
-      const { data: existing } = await supabase
-        .from('students')
-        .select('id')
-        .eq('company_id', companyId)
-        .eq('student_id', candidate)
-        .maybeSingle()
-
-      isUnique = !existing
-    }
-
-    return candidate
-  }
-
   const addStudent = async () => {
     if (!companyId || !form.full_name) return
 
-    const studentNumber = await generateStudentNumber()
+    let created: any = null
+    let studentNumber = ''
 
-    const createWithStatus = await supabase
-      .from('students')
-      .insert({ company_id: companyId, student_id: studentNumber, full_name: form.full_name, email: form.email || null, phone: form.phone || null, guardian_name: form.guardian_name || null, guardian_phone: form.guardian_phone || null, guardian_email: form.guardian_email || null, status: 'Active' })
-      .select('id')
-      .single()
+    for (let attempt = 0; attempt < 5 && !created; attempt++) {
+      studentNumber = await nextStudentNumber(supabase, companyId)
+      const withStatus = await supabase
+        .from('students')
+        .insert({ company_id: companyId, student_id: studentNumber, full_name: form.full_name, email: form.email || null, phone: form.phone || null, guardian_name: form.guardian_name || null, guardian_phone: form.guardian_phone || null, guardian_email: form.guardian_email || null, status: 'Active' })
+        .select('id')
+        .single()
 
-    const createWithoutStatus = createWithStatus.error
-      ? await supabase
-          .from('students')
-          .insert({ company_id: companyId, student_id: studentNumber, full_name: form.full_name, email: form.email || null, phone: form.phone || null, guardian_name: form.guardian_name || null, guardian_phone: form.guardian_phone || null, guardian_email: form.guardian_email || null })
-          .select('id')
-          .single()
-      : createWithStatus
+      if (!withStatus.error) {
+        created = withStatus.data
+        break
+      }
+      if (withStatus.error.code === '23505') continue
 
-    const created = createWithoutStatus.data
+      const withoutStatus = await supabase
+        .from('students')
+        .insert({ company_id: companyId, student_id: studentNumber, full_name: form.full_name, email: form.email || null, phone: form.phone || null, guardian_name: form.guardian_name || null, guardian_phone: form.guardian_phone || null, guardian_email: form.guardian_email || null })
+        .select('id')
+        .single()
+
+      if (!withoutStatus.error) {
+        created = withoutStatus.data
+        break
+      }
+      if (withoutStatus.error.code !== '23505') break
+    }
+
+    if (!created?.id) return
 
     // Publish the contact details to the licence hub so it can reach the
     // guardian directly when it sends marks and report cards.
@@ -299,6 +285,12 @@ export default function StudentsPage() {
       }
       const { error } = await supabase.from('students').update(patch).eq('id', editing.id).eq('company_id', companyId)
       if (error) throw error
+
+      await supabase
+        .from('student_user_links')
+        .update({ student_number: patch.student_id })
+        .eq('student_id', editing.id)
+        .eq('company_id', companyId)
 
       await syncEnrollments(editing.id, editModuleIds)
 
