@@ -86,7 +86,7 @@ export function SiteFooter() {
         </div>
 
         <div className="flex flex-col gap-4 pt-6 text-[10px] text-white/35 sm:flex-row sm:items-center sm:justify-between">
-          <p>&copy; {new Date().getFullYear()} Jackisa Technologies SMC Limited. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} Jackisa SMC Limited. Licensed to Jackisa Office. All Rights Reserved.</p>
           <div className="flex flex-wrap items-center gap-4">
             <span className="flex items-center gap-1.5"><MapPin className="h-3 w-3" /> Kampala, Uganda</span>
             <Link href="/legal/privacy" className="transition-colors hover:text-white">Privacy</Link>
