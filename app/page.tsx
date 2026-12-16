@@ -149,11 +149,7 @@ export default function HomePage() {
 
         <div className="relative mx-auto flex min-h-[calc(100svh-4.5rem)] max-w-7xl items-center px-5 py-20 sm:px-8 lg:py-24">
           <Reveal className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.05] px-3 py-1.5 text-[9px] font-semibold uppercase tracking-[0.2em] text-white/55 backdrop-blur-md">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,.9)]" />
-              Business OS · Built in Uganda
-            </div>
-            <h1 className="mt-6 max-w-3xl text-[clamp(2.8rem,6.4vw,6rem)] font-semibold leading-[0.9] tracking-[-0.07em]">
+            <h1 className="max-w-3xl text-[clamp(2.8rem,6.4vw,6rem)] font-semibold leading-[0.9] tracking-[-0.07em]">
               Run every part
               <span className="mt-1 block font-editorial italic text-gradient">of the business.</span>
             </h1>
