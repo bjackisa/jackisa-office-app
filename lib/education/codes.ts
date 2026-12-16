@@ -1,9 +1,10 @@
 const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
+const STUDENT_FIRST_ALPHABET = ALPHABET.replace('U', '')
 
-function randomToken(length: number) {
+function randomToken(length: number, alphabet = ALPHABET) {
   const bytes = new Uint8Array(length)
   globalThis.crypto.getRandomValues(bytes)
-  return Array.from(bytes, (byte) => ALPHABET[byte % ALPHABET.length]).join('')
+  return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('')
 }
 
 export function formatStudentNumber(token: string) {
@@ -15,7 +16,7 @@ export function formatModuleCode(token: string) {
 }
 
 export function nextStudentNumber() {
-  return formatStudentNumber(randomToken(6))
+  return formatStudentNumber(randomToken(1, STUDENT_FIRST_ALPHABET) + randomToken(5))
 }
 
 export function nextModuleCode() {

@@ -12,12 +12,15 @@ volatile
 as $$
 declare
   alphabet text := '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  first_alphabet text := '23456789ABCDEFGHJKLMNPQRSTVWXYZ';
   bytes bytea := gen_random_bytes(p_length);
+  chars text;
   token text := '';
   i int;
 begin
   for i in 0..p_length - 1 loop
-    token := token || substr(alphabet, (get_byte(bytes, i) % 32) + 1, 1);
+    chars := case when i = 0 and p_prefix = 'ST' then first_alphabet else alphabet end;
+    token := token || substr(chars, (get_byte(bytes, i) % length(chars)) + 1, 1);
   end loop;
   return p_prefix || token;
 end;
