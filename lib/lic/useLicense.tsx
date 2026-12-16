@@ -20,6 +20,7 @@ export interface LicenseState {
   overrides: Record<string, boolean>
   roleGrants: Record<string, boolean>
   isAdminRole: boolean
+  isSuperAdmin: boolean
   trial: { active: boolean; endsAt: string | null; daysLeft: number | null } | null
   badge: { type: string; color: string; label: string } | null
   companyVerified: boolean
@@ -45,6 +46,7 @@ const defaultState: LicenseState = {
   overrides: {},
   roleGrants: {},
   isAdminRole: false,
+  isSuperAdmin: false,
   trial: null,
   badge: null,
   companyVerified: false,
@@ -76,6 +78,7 @@ export function LicenseProvider({
   employee,
   role,
   userId,
+  isSuperAdmin = false,
   children,
 }: {
   companyId: string | null
@@ -86,6 +89,7 @@ export function LicenseProvider({
   employee: any
   role: any
   userId: string | null
+  isSuperAdmin?: boolean
   children: React.ReactNode
 }) {
   const [state, setState] = useState<LicenseState>(defaultState)
@@ -176,6 +180,7 @@ export function LicenseProvider({
         overrides,
         roleGrants,
         isAdminRole,
+        isSuperAdmin,
         trial: trial
           ? {
               active: ['active', 'reminded'].includes(trial.status) && trialEnds && new Date(trialEnds) > new Date(),
@@ -200,7 +205,7 @@ export function LicenseProvider({
       console.error('[license] load failed', err)
       setState((s) => ({ ...s, loading: false, companyId }))
     }
-  }, [companyId, role?.id, employee?.position, companyVerified, userKycStatus, industry])
+  }, [companyId, role?.id, employee?.position, companyVerified, userKycStatus, industry, isSuperAdmin])
 
   useEffect(() => {
     load()
@@ -251,6 +256,7 @@ export function LicenseProvider({
 
   const access = useCallback(
     (slug: string): FeatureAccess => {
+      if (isSuperAdmin) return { allowed: true }
       // Licence must be valid and within caps for anything to work.
       if (state.status !== 'unknown' && !state.valid) return { allowed: false, reason: 'licence' }
       const ctx: GateContext = {
@@ -260,10 +266,11 @@ export function LicenseProvider({
         overrides: state.overrides,
         roleGrants: state.roleGrants,
         isAdminRole: state.isAdminRole,
+        isSuperAdmin,
       }
       return featureAccess(slug, ctx)
     },
-    [state.tier, state.overrides, state.roleGrants, state.isAdminRole, state.valid, state.status, companyKind, industry]
+    [state.tier, state.overrides, state.roleGrants, state.isAdminRole, state.valid, state.status, companyKind, industry, isSuperAdmin]
   )
 
   const can = useCallback((slug: string) => access(slug).allowed, [access])

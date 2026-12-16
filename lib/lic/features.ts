@@ -102,6 +102,8 @@ export interface GateContext {
   roleGrants?: Record<string, boolean>
   /** True when the role is an admin/owner role and gets everything in-tier. */
   isAdminRole?: boolean
+  /** Platform operators bypass tier, workspace-type and role gates. */
+  isSuperAdmin?: boolean
 }
 
 export type FeatureDenialReason = 'tier' | 'kind' | 'override' | 'role' | 'licence'
@@ -120,6 +122,7 @@ export interface FeatureAccess {
 export function featureAccess(slug: string, ctx: GateContext): FeatureAccess {
   const feature = featureDef(slug)
   if (!feature) return { allowed: true } // unknown feature: do not block
+  if (ctx.isSuperAdmin) return { allowed: true }
 
   if (!isTierAtLeast(ctx.tier, feature.minTier)) {
     return { allowed: false, reason: 'tier', requiredTier: feature.minTier }

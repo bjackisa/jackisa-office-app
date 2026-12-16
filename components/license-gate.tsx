@@ -35,7 +35,7 @@ export function RouteLicenseGate({ children }: { children: React.ReactNode }) {
  * type, role, an explicit override, or a lapsed licence.
  */
 export function LicenseGate({ feature, children }: { feature?: string; children: React.ReactNode }) {
-  const { loading, valid, status, access, tier, trial } = useLicense()
+  const { loading, valid, status, access, tier, trial, isSuperAdmin } = useLicense()
 
   if (loading) {
     return (
@@ -45,7 +45,7 @@ export function LicenseGate({ feature, children }: { feature?: string; children:
     )
   }
 
-  if (!valid && status !== 'unknown') {
+  if (!isSuperAdmin && !valid && status !== 'unknown') {
     return (
       <div className="max-w-lg mx-auto mt-16 p-8 rounded-2xl border border-destructive/20 bg-card text-center">
         <div className="w-14 h-14 rounded-2xl bg-destructive/10 flex items-center justify-center mx-auto mb-5">

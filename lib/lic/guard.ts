@@ -17,6 +17,7 @@ export interface FeatureGate {
   callerId: string
   companyId: string
   isAdminRole: boolean
+  isSuperAdmin: boolean
 }
 
 /**
@@ -35,10 +36,19 @@ export async function requireFeature(
   const caller = await getCaller(req)
   if (!caller) return { error: 'Not signed in', status: 401 }
 
-  const membership = await getMembership(caller.id, companyId)
+  const db = adminClient()
+  const [{ data: userRow }, membership] = await Promise.all([
+    db.from('users').select('role, is_active').eq('id', caller.id).maybeSingle(),
+    getMembership(caller.id, companyId),
+  ])
+  const isSuperAdmin = String((userRow as any)?.role || '').toLowerCase() === 'super_admin' && (userRow as any)?.is_active !== false
+
+  // Platform operators bypass membership, tier, workspace-type and role gates.
+  if (isSuperAdmin) {
+    return { callerId: caller.id, companyId, isAdminRole: membership?.isAdmin ?? true, isSuperAdmin: true }
+  }
   if (!membership) return { error: 'You are not a member of this company', status: 403 }
 
-  const db = adminClient()
   const [{ data: lic }, { data: company }, { data: catalogue }, { data: overrides }, { data: grants }] = await Promise.all([
     db.from('platform_licenses').select('tier, status, expires_at, grace_until').eq('company_id', companyId).eq('is_current', true).maybeSingle(),
     db.from('companies').select('kind, industry').eq('id', companyId).maybeSingle(),
@@ -63,11 +73,12 @@ export async function requireFeature(
     overrides: Object.fromEntries((overrides || []).map((o: any) => [o.feature_slug, o.enabled])),
     roleGrants: Object.fromEntries((grants || []).map((g: any) => [g.feature_slug, g.enabled])),
     isAdminRole: membership.isAdmin,
+    isSuperAdmin: false,
   }
 
   if (!hasFeature(slug, ctx)) {
     return { error: 'Your plan or role does not include this module', status: 403 }
   }
 
-  return { callerId: caller.id, companyId, isAdminRole: membership.isAdmin }
+  return { callerId: caller.id, companyId, isAdminRole: membership.isAdmin, isSuperAdmin: false }
 }

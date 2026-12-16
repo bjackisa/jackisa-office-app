@@ -17,6 +17,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       employee={employee}
       role={role}
       userId={user?.id ?? null}
+      isSuperAdmin={user?.role === 'super_admin'}
     >
       <AppShell
         user={user}
