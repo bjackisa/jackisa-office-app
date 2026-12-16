@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { ChevronDown, Plus, Search, Zap, Link2, Copy, CheckCircle, XCircle, GraduationCap, Pencil, Trash2, AlertTriangle } from 'lucide-react'
-import { getSessionContext } from '@/lib/company-context'
+import { useCompanyScope } from '@/components/company-scope'
 import { supabase } from '@/lib/supabase'
 import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
 import { Field } from '@/components/finance/primitives'
@@ -34,7 +34,7 @@ async function studentApi(body: Record<string, unknown>) {
 }
 
 export default function StudentsPage() {
-  const [companyId, setCompanyId] = useState<string | null>(null)
+  const { companyId } = useCompanyScope()
   const [dialogOpen, setDialogOpen] = useState(false)
   const [linkDialogOpen, setLinkDialogOpen] = useState(false)
   const [students, setStudents] = useState<any[]>([])
@@ -60,13 +60,11 @@ export default function StudentsPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const loadData = async () => {
-    const ctx = await getSessionContext()
-    if (!ctx?.companyId) return
-    setCompanyId(ctx.companyId)
+    if (!companyId) return
 
     const [sRes, mRes] = await Promise.all([
-      supabase.from('students').select('*').eq('company_id', ctx.companyId).order('created_at', { ascending: false }),
-      supabase.from('education_modules').select('id, module_code, module_name').eq('company_id', ctx.companyId).order('module_code'),
+      supabase.from('students').select('*').eq('company_id', companyId).order('created_at', { ascending: false }),
+      supabase.from('education_modules').select('id, module_code, module_name').eq('company_id', companyId).order('module_code'),
     ])
 
     // Enrollments have no company_id, so scope them through this company's
@@ -78,8 +76,8 @@ export default function StudentsPage() {
       : { data: [] as any[] }
 
     const [linksRes, reqRes] = await Promise.all([
-      studentApi({ action: 'list_invites', companyId: ctx.companyId }),
-      studentApi({ action: 'list_requests', companyId: ctx.companyId }),
+      studentApi({ action: 'list_invites', companyId }),
+      studentApi({ action: 'list_requests', companyId }),
     ])
 
     setStudents(sRes.data || [])
@@ -95,7 +93,7 @@ export default function StudentsPage() {
     setStatuses(savedStatuses)
   }
 
-  useEffect(() => { loadData() }, [])
+  useEffect(() => { loadData() }, [companyId])
 
   const generateStudentNumber = async () => {
     let candidate = ''

@@ -5,15 +5,14 @@ import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Users, Calendar, Plus } from 'lucide-react'
 import { Input } from '@/components/ui/input'
-import { getSessionContext } from '@/lib/company-context'
+import { useCompanyScope } from '@/components/company-scope'
 import { supabase } from '@/lib/supabase'
 import { calculateEightWorkingWeekEndDate } from '@/lib/education'
 import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
 import { Field } from '@/components/finance/primitives'
 
 export default function ModulesPage() {
-  const [companyId, setCompanyId] = useState<string | null>(null)
-  const [userId, setUserId] = useState<string | null>(null)
+  const { companyId, userId } = useCompanyScope()
   const [modules, setModules] = useState<any[]>([])
   const [employees, setEmployees] = useState<any[]>([])
   const [enrollments, setEnrollments] = useState<any[]>([])
@@ -22,16 +21,13 @@ export default function ModulesPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
 
   const loadData = async () => {
-    const ctx = await getSessionContext()
-    if (!ctx?.companyId || !ctx.userId) return
-    setCompanyId(ctx.companyId)
-    setUserId(ctx.userId)
+    if (!companyId || !userId) return
 
     const [mRes, eRes, enRes, schRes] = await Promise.all([
-      supabase.from('education_modules').select('*').eq('company_id', ctx.companyId).order('created_at', { ascending: false }),
-      supabase.from('company_employees').select('id, users(full_name)').eq('company_id', ctx.companyId).eq('status', 'active'),
+      supabase.from('education_modules').select('*').eq('company_id', companyId).order('created_at', { ascending: false }),
+      supabase.from('company_employees').select('id, users(full_name)').eq('company_id', companyId).eq('status', 'active'),
       supabase.from('student_enrollments').select('id, student_id, module_id'),
-      supabase.from('lecture_schedules').select('id, module_id, instructor_id, company_employees(users(full_name))').eq('company_id', ctx.companyId),
+      supabase.from('lecture_schedules').select('id, module_id, instructor_id, company_employees(users(full_name))').eq('company_id', companyId),
     ])
 
     const moduleIds = new Set((mRes.data || []).map((module: any) => module.id))
@@ -41,7 +37,7 @@ export default function ModulesPage() {
     setSchedules(schRes.data || [])
   }
 
-  useEffect(() => { loadData() }, [])
+  useEffect(() => { loadData() }, [companyId, userId])
 
   const createModule = async () => {
     if (!companyId || !userId || !form.module_name || !form.opening_date) return

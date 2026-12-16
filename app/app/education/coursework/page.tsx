@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { getSessionContext } from '@/lib/company-context'
+import { useCompanyScope } from '@/components/company-scope'
 import { supabase } from '@/lib/supabase'
 import { notifyStudent } from '@/lib/education/notify-client'
 import { Card } from '@/components/ui/card'
@@ -13,6 +13,7 @@ import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dia
 import { Field } from '@/components/finance/primitives'
 
 export default function CourseworkPage() {
+  const { companyId } = useCompanyScope()
   const [modules, setModules] = useState<any[]>([])
   const [students, setStudents] = useState<any[]>([])
   const [days, setDays] = useState<any[]>([])
@@ -22,12 +23,11 @@ export default function CourseworkPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
 
   const loadData = async () => {
-    const ctx = await getSessionContext()
-    if (!ctx?.companyId) return
+    if (!companyId) return
     const [mRes, dRes, sRes, gRes, eRes] = await Promise.all([
-      supabase.from('education_modules').select('id, module_code, module_name').eq('company_id', ctx.companyId).order('module_code'),
+      supabase.from('education_modules').select('id, module_code, module_name').eq('company_id', companyId).order('module_code'),
       supabase.from('coursework_days').select('id, module_id, day_number, title, max_marks, education_modules(module_name)').order('day_number'),
-      supabase.from('students').select('id, full_name, student_id').eq('company_id', ctx.companyId),
+      supabase.from('students').select('id, full_name, student_id').eq('company_id', companyId),
       supabase.from('student_grades_coursework').select('id, student_id, coursework_day_id, marks_obtained, created_at').order('created_at', { ascending: false }),
       supabase.from('student_enrollments').select('*'),
     ])
@@ -40,7 +40,7 @@ export default function CourseworkPage() {
     setEnrollments((eRes.data || []).filter((row: any) => studentIds.has(row.student_id) && moduleIds.has(row.module_id)))
   }
 
-  useEffect(() => { loadData() }, [])
+  useEffect(() => { loadData() }, [companyId])
 
   const saveCoursework = async () => {
     const { data: sessionData } = await supabase.auth.getSession()
@@ -77,12 +77,11 @@ export default function CourseworkPage() {
 
     // Fire-and-forget: let the hub compute the standing and send the guardian a
     // PDF over WhatsApp/email. A failure here must never block recording marks.
-    const ctx = await getSessionContext()
-    if (ctx?.companyId) {
+    if (companyId) {
       const mod = modules.find((m) => m.id === form.module_id)
       const day = days.find((d) => d.id === courseworkDayId)
       notifyStudent({
-        companyId: ctx.companyId,
+        companyId,
         studentId: form.student_id,
         kind: 'marks',
         module: { code: mod?.module_code, name: mod?.module_name },

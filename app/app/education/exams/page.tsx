@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { getSessionContext } from '@/lib/company-context'
+import { useCompanyScope } from '@/components/company-scope'
 import { supabase } from '@/lib/supabase'
 import { notifyStudent } from '@/lib/education/notify-client'
 import { examAttempts } from '@/lib/education/standings'
@@ -12,6 +12,7 @@ import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dia
 import { Field } from '@/components/finance/primitives'
 
 export default function ExamsPage() {
+  const { companyId } = useCompanyScope()
   const [modules, setModules] = useState<any[]>([])
   const [students, setStudents] = useState<any[]>([])
   const [exams, setExams] = useState<any[]>([])
@@ -21,12 +22,11 @@ export default function ExamsPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
 
   const loadData = async () => {
-    const ctx = await getSessionContext()
-    if (!ctx?.companyId) return
+    if (!companyId) return
     const [mRes, eRes, sRes , cwRes, egRes] = await Promise.all([
-      supabase.from('education_modules').select('id, module_code, module_name').eq('company_id', ctx.companyId).order('module_code'),
+      supabase.from('education_modules').select('id, module_code, module_name').eq('company_id', companyId).order('module_code'),
       supabase.from('final_exams').select('id, module_id, exam_date, max_marks').order('exam_date', { ascending: false }),
-      supabase.from('students').select('id, student_id, full_name').eq('company_id', ctx.companyId),
+      supabase.from('students').select('id, student_id, full_name').eq('company_id', companyId),
       supabase.from('student_grades_coursework').select('student_id, coursework_day_id, marks_obtained'),
       supabase.from('student_grades_final_exam').select('id, student_id, final_exam_id, marks_obtained, created_at').order('created_at', { ascending: false }),
     ])
@@ -39,7 +39,7 @@ export default function ExamsPage() {
     setExamGrades((egRes.data || []).filter((row: any) => studentIds.has(row.student_id)))
   }
 
-  useEffect(() => { loadData() }, [])
+  useEffect(() => { loadData() }, [companyId])
 
   const qualifiedStudents = useMemo(() => students.filter((student) => {
     const studentGrades = courseworkMarks.filter((row) => row.student_id === student.id)
@@ -78,11 +78,10 @@ export default function ExamsPage() {
       recorded_by: userId,
     })
 
-    const ctx = await getSessionContext()
-    if (ctx?.companyId) {
+    if (companyId) {
       const mod = modules.find((m) => m.id === form.module_id)
       notifyStudent({
-        companyId: ctx.companyId,
+        companyId,
         studentId: form.student_id,
         kind: 'marks',
         module: { code: mod?.module_code, name: mod?.module_name },

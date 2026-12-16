@@ -15,7 +15,7 @@ export async function getSessionContext(): Promise<SessionContext | null> {
   const userId = session.user.id
   const fallbackName = session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || 'User'
 
-  const [{ data: userData }, { data: preferredCompany }] = await Promise.all([
+  const [{ data: userData }, { data: preferredCompany }, { data: memberships }] = await Promise.all([
     supabase
       .from('users')
       .select('full_name')
@@ -26,21 +26,19 @@ export async function getSessionContext(): Promise<SessionContext | null> {
       .select('company_id')
       .eq('user_id', userId)
       .maybeSingle(),
-  ])
-
-  let companyId = preferredCompany?.company_id || null
-
-  if (!companyId) {
-    const { data: employeeData } = await supabase
+    supabase
       .from('company_employees')
-      .select('company_id')
+      .select('company_id, created_at')
       .eq('user_id', userId)
       .in('status', ACTIVE_EMPLOYEE_STATUSES)
-      .limit(1)
-      .maybeSingle()
+      .order('created_at', { ascending: true }),
+  ])
 
-    companyId = employeeData?.company_id || null
-  }
+  const companyIds = new Set((memberships || []).map((row) => row.company_id))
+  const preferredId = preferredCompany?.company_id
+  const companyId = preferredId && companyIds.has(preferredId)
+    ? preferredId
+    : memberships?.[0]?.company_id ?? null
 
   return {
     userId,

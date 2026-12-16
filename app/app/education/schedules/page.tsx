@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { getSessionContext } from '@/lib/company-context'
+import { useCompanyScope } from '@/components/company-scope'
 import { supabase } from '@/lib/supabase'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -12,7 +12,7 @@ import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dia
 import { Field } from '@/components/finance/primitives'
 
 export default function SchedulesPage() {
-  const [companyId, setCompanyId] = useState<string | null>(null)
+  const { companyId } = useCompanyScope()
   const [modules, setModules] = useState<any[]>([])
   const [instructors, setInstructors] = useState<any[]>([])
   const [schedules, setSchedules] = useState<any[]>([])
@@ -22,20 +22,18 @@ export default function SchedulesPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
 
   const loadData = async () => {
-    const ctx = await getSessionContext()
-    if (!ctx?.companyId) return
-    setCompanyId(ctx.companyId)
+    if (!companyId) return
     const [mRes, iRes, sRes] = await Promise.all([
-      supabase.from('education_modules').select('id, module_code, module_name').eq('company_id', ctx.companyId).order('module_code'),
-      supabase.from('company_employees').select('id, users(full_name)').eq('company_id', ctx.companyId).eq('status', 'active'),
-      supabase.from('lecture_schedules').select('*, education_modules(module_code, module_name), company_employees(users(full_name))').eq('company_id', ctx.companyId).order('day_name'),
+      supabase.from('education_modules').select('id, module_code, module_name').eq('company_id', companyId).order('module_code'),
+      supabase.from('company_employees').select('id, users(full_name)').eq('company_id', companyId).eq('status', 'active'),
+      supabase.from('lecture_schedules').select('*, education_modules(module_code, module_name), company_employees(users(full_name))').eq('company_id', companyId).order('day_name'),
     ])
     setModules(mRes.data || [])
     setInstructors(iRes.data || [])
     setSchedules(sRes.data || [])
   }
 
-  useEffect(() => { loadData() }, [])
+  useEffect(() => { loadData() }, [companyId])
 
   const filtered = schedules.filter((row:any)=>{const q = searchQuery.toLowerCase(); const matchSearch = !searchQuery || JSON.stringify(row).toLowerCase().includes(q); const matchStatus = !statusFilter || row.status===statusFilter || row.day_name===statusFilter; return matchSearch && matchStatus})
 

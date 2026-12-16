@@ -81,6 +81,7 @@ export function useAuth() {
         .select('company_id, companies(id, name, logo_url)')
         .eq('user_id', authUser.id)
         .in('status', ['active', 'pending_invitation'])
+        .order('created_at', { ascending: true })
 
       const companies = (employeeRecords || []).map((e: any) => ({
         id: e.companies?.id || e.company_id,
@@ -96,7 +97,8 @@ export function useAuth() {
         .eq('user_id', authUser.id)
         .maybeSingle()
 
-      if (activeCompanyData) {
+      const companyIds = new Set(companies.map((company) => company.id))
+      if (activeCompanyData && companyIds.has(activeCompanyData.company_id)) {
         activeCompanyId = activeCompanyData.company_id
       } else if (companies.length > 0) {
         activeCompanyId = companies[0].id

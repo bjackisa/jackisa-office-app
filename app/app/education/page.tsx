@@ -5,10 +5,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { BookOpen, Users, FileText, TrendingUp } from 'lucide-react'
-import { getSessionContext } from '@/lib/company-context'
+import { useCompanyScope } from '@/components/company-scope'
 import { supabase } from '@/lib/supabase'
 
 export default function EducationDashboard() {
+  const { companyId } = useCompanyScope()
   const [loading, setLoading] = useState(true)
   const [modules, setModules] = useState<any[]>([])
   const [students, setStudents] = useState<any[]>([])
@@ -18,18 +19,17 @@ export default function EducationDashboard() {
 
   useEffect(() => {
     const load = async () => {
-      const ctx = await getSessionContext()
-      if (!ctx?.companyId) return
+      if (!companyId) return
 
       const [mRes, sRes, cRes, eRes, schRes] = await Promise.all([
-        supabase.from('education_modules').select('id, module_code, module_name').eq('company_id', ctx.companyId),
-        supabase.from('students').select('id').eq('company_id', ctx.companyId),
+        supabase.from('education_modules').select('id, module_code, module_name').eq('company_id', companyId),
+        supabase.from('students').select('id').eq('company_id', companyId),
         supabase.from('student_grades_coursework').select('id, student_id, marks_obtained'),
         supabase.from('student_grades_final_exam').select('id, student_id, marks_obtained'),
         supabase
           .from('lecture_schedules')
           .select('id, day_name, start_time, education_modules(module_code, module_name)')
-          .eq('company_id', ctx.companyId)
+          .eq('company_id', companyId)
           .limit(6),
       ])
 
@@ -44,7 +44,7 @@ export default function EducationDashboard() {
     }
 
     load()
-  }, [])
+  }, [companyId])
 
   const average = useMemo(() => {
     const courseworkAvg = cw.length ? cw.reduce((a, b) => a + Number(b.marks_obtained || 0), 0) / cw.length : 0

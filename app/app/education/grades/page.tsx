@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { getSessionContext } from '@/lib/company-context'
+import { useCompanyScope } from '@/components/company-scope'
 import { supabase } from '@/lib/supabase'
 import { notifyStudent } from '@/lib/education/notify-client'
 import { examAndRetake, examAttempts, gradeFor, totalFor } from '@/lib/education/standings'
@@ -12,18 +12,16 @@ const STATUS_OPTIONS = ['Pending', 'Active', 'Failed', 'Suspended', 'Deceased', 
 
 export default function GradesPage() {
   const [rows, setRows] = useState<any[]>([])
-  const [companyId, setCompanyId] = useState<string | null>(null)
+  const { companyId } = useCompanyScope()
   const [sending, setSending] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
 
   const load = async () => {
-    const ctx = await getSessionContext()
-    if (!ctx?.companyId) return
-    setCompanyId(ctx.companyId)
+    if (!companyId) return
 
     const [studentsRes, modulesRes] = await Promise.all([
-      supabase.from('students').select('id, student_id, full_name').eq('company_id', ctx.companyId),
-      supabase.from('education_modules').select('id, module_code, module_name').eq('company_id', ctx.companyId).order('module_code'),
+      supabase.from('students').select('id, student_id, full_name').eq('company_id', companyId),
+      supabase.from('education_modules').select('id, module_code, module_name').eq('company_id', companyId).order('module_code'),
     ])
 
     const students = studentsRes.data || []
@@ -106,7 +104,7 @@ export default function GradesPage() {
 
   useEffect(() => {
     load()
-  }, [])
+  }, [companyId])
 
   const updateStatus = async (studentId: string, status: string) => {
     await supabase.from('students').update({ status }).eq('id', studentId).eq('company_id', companyId)
