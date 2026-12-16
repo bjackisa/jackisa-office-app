@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowUpRight } from 'lucide-react'
 import { Reveal } from '@/components/marketing/motion'
@@ -13,6 +14,8 @@ export function CtaBand({
 }) {
   return (
     <section data-nav-dark className="relative overflow-hidden mesh-ink px-5 py-20 text-white sm:px-8 sm:py-28">
+      <Image src="/images/marketing/hero-team.jpg" alt="" fill sizes="100vw" className="object-cover opacity-20" />
+      <div className="pointer-events-none absolute inset-0 bg-[#050914]/75" />
       <div className="pointer-events-none absolute inset-0 hero-grid opacity-50" />
       <div className="relative mx-auto max-w-7xl">
         <Reveal className="max-w-3xl">

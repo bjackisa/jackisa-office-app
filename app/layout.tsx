@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Instrument_Serif, Manrope } from 'next/font/google'
+import { Fraunces, Manrope, Schibsted_Grotesk } from 'next/font/google'
 
 import './globals.css'
 import { Providers } from '@/components/providers'
@@ -12,11 +12,16 @@ const manrope = Manrope({
   display: 'swap',
 })
 
-const instrumentSerif = Instrument_Serif({
+const schibsted = Schibsted_Grotesk({
   subsets: ['latin'],
-  weight: '400',
+  variable: '--font-marketing',
+  display: 'swap',
+})
+
+const fraunces = Fraunces({
+  subsets: ['latin'],
   style: ['normal', 'italic'],
-  variable: '--font-instrument-serif',
+  variable: '--font-fraunces',
   display: 'swap',
 })
 
@@ -41,17 +46,17 @@ export const metadata: Metadata = {
   ],
   applicationName: 'Jackisa Office',
   generator: 'Jackisa Office',
-  authors: [{ name: 'Jackisa OPC', url: 'https://jackisa.com' }],
-  creator: 'Jackisa OPC',
-  publisher: 'Jackisa OPC',
+  authors: [{ name: 'Jackisa Technologies SMC Limited', url: 'https://jackisa.com' }],
+  creator: 'Jackisa Technologies SMC Limited',
+  publisher: 'Jackisa Technologies SMC Limited',
   category: 'business software',
   classification: 'BusinessApplication',
   alternates: { canonical: '/' },
   formatDetection: { email: false, address: false, telephone: false },
   icons: {
-    icon: [{ url: '/jackisa-mark.svg', type: 'image/svg+xml' }],
-    shortcut: ['/jackisa-mark.svg'],
-    apple: [{ url: '/jackisa-mark.svg' }],
+    icon: [{ url: '/jackisa-mark.png', type: 'image/png' }],
+    shortcut: ['/jackisa-mark.png'],
+    apple: [{ url: '/jackisa-mark.png' }],
   },
   openGraph: {
     title: 'Jackisa Office — The business operating system',
@@ -102,7 +107,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${manrope.variable} ${instrumentSerif.variable} segoe-font`}>
+    <html lang="en" suppressHydrationWarning className={`${manrope.variable} ${schibsted.variable} ${fraunces.variable} segoe-font`}>
       <body className="font-sans antialiased bg-background text-foreground">
         <JsonLd data={[organizationSchema, websiteSchema]} />
         <Providers>{children}</Providers>

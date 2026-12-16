@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { ArrowUpRight, Menu, X } from 'lucide-react'
 
-const LOGO = '/jackisa-mark.svg'
+const LOGO = '/jackisa-mark.png'
 
 const NAV = [
   { label: 'Product', href: '/product' },

@@ -20,7 +20,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import {
   Bell,
   BookOpen,
+  Building2,
+  Check,
   ChevronRight,
+  ChevronsUpDown,
   CreditCard,
   FilePlus2,
   FileText,
@@ -57,6 +60,8 @@ export function Topbar({
   companyName,
   companyVerified,
   userVerified,
+  companies = [],
+  onSwitchCompany,
   onLogout,
 }: {
   onOpenCommand: () => void
@@ -69,6 +74,8 @@ export function Topbar({
   companyName: string
   companyVerified?: boolean
   userVerified?: boolean
+  companies?: { id: string; name: string; logo_url: string | null }[]
+  onSwitchCompany?: (id: string) => void
   onLogout?: () => void
 }) {
   const pathname = usePathname()
@@ -199,6 +206,7 @@ export function Topbar({
                 <p className="flex items-center gap-1 truncate text-[10px] leading-tight text-muted-foreground">
                   {companyName}
                   <VerificationBadge kind="company" verified={companyVerified} />
+                  <ChevronsUpDown className="h-2.5 w-2.5 shrink-0 opacity-50" />
                 </p>
               </div>
             </button>
@@ -208,6 +216,15 @@ export function Topbar({
               <p className="text-sm font-semibold">{userName}</p>
               <p className="truncate text-xs text-muted-foreground">{userEmail}</p>
             </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="px-2 pb-1 pt-1 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Workspaces</DropdownMenuLabel>
+            {companies.length ? companies.map((workspace) => (
+              <DropdownMenuItem key={workspace.id} onClick={() => onSwitchCompany?.(workspace.id)} className="gap-2">
+                <Building2 className="h-4 w-4" />
+                <span className="truncate">{workspace.name}</span>
+                {workspace.name === companyName ? <Check className="ml-auto h-3.5 w-3.5 text-primary" /> : null}
+              </DropdownMenuItem>
+            )) : <DropdownMenuItem disabled>No other workspaces</DropdownMenuItem>}
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
               <Link href="/app/settings/company" className="gap-2"><User className="h-4 w-4" /> Profile</Link>

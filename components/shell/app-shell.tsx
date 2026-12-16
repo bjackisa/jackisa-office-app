@@ -79,10 +79,6 @@ export function AppShell({
   }
 
   const sidebarProps = {
-    companyName: company?.name || 'Workspace',
-    companyLogo: company?.logo_url,
-    companies,
-    onSwitchCompany: switchCompany,
     userName: user?.full_name || 'User',
     userEmail: user?.email || '',
     userAvatar: user?.avatar_url,
@@ -104,6 +100,8 @@ export function AppShell({
           userEmail={user?.email || ''}
           userAvatar={user?.avatar_url}
           companyName={company?.name || 'Workspace'}
+          companies={companies}
+          onSwitchCompany={switchCompany}
           companyVerified={Boolean(company?.verified)}
           userVerified={user?.kyc_status === 'verified'}
           onLogout={logout}
@@ -147,17 +145,17 @@ function ShellSkeleton() {
     <div className="flex h-dvh overflow-hidden bg-background">
       <div className="hidden w-[264px] shrink-0 flex-col gap-4 bg-[hsl(var(--sidebar-background))] p-4 lg:flex">
         <div className="flex items-center gap-3">
-          <Skeleton className="h-9 w-9 rounded-xl bg-white/10" />
+          <Skeleton className="h-9 w-9 rounded-xl bg-sidebar-accent" />
           <div className="space-y-1.5">
-            <Skeleton className="h-3 w-24 bg-white/10" />
-            <Skeleton className="h-2 w-16 bg-white/10" />
+            <Skeleton className="h-3 w-24 bg-sidebar-accent" />
+            <Skeleton className="h-2 w-16 bg-sidebar-accent" />
           </div>
         </div>
-        <Skeleton className="h-10 w-full rounded-xl bg-white/10" />
-        <Skeleton className="h-9 w-full rounded-lg bg-white/10" />
+        <Skeleton className="h-10 w-full rounded-xl bg-sidebar-accent" />
+        <Skeleton className="h-9 w-full rounded-lg bg-sidebar-accent" />
         <div className="mt-2 space-y-2">
           {Array.from({ length: 8 }).map((_, index) => (
-            <Skeleton key={index} className="h-8 w-full rounded-lg bg-white/[0.06]" />
+            <Skeleton key={index} className="h-8 w-full rounded-lg bg-sidebar-accent/60" />
           ))}
         </div>
       </div>

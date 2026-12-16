@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
@@ -123,7 +124,8 @@ export type StoryPanel = {
   eyebrow: string
   title: string
   body: string
-  points: string[]
+  image: string
+  imageAlt: string
   metric?: { value: string; label: string }
 }
 
@@ -159,72 +161,80 @@ export function ScrollStory({ panels }: { panels: StoryPanel[] }) {
 
   return (
     <>
-      <section ref={ref} className="relative hidden md:block" style={{ height: `${panels.length * 92}vh` }} aria-label="Product story">
-        <div className="sticky top-0 flex h-screen items-center overflow-hidden">
-          <div
-            className="flex h-full w-full transition-transform duration-700 ease-[cubic-bezier(.2,.8,.2,1)]"
-            style={{ transform: `translate3d(-${index * 100}%, 0, 0)` }}
-          >
-            {panels.map((panel, panelIndex) => (
-              <article key={panel.eyebrow} className="flex h-full w-screen shrink-0 items-center px-6 lg:px-12">
-                <div className="mx-auto grid w-full max-w-7xl gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-blue-300/80">{panel.eyebrow}</p>
-                    <h2 className="mt-4 max-w-xl text-5xl font-semibold leading-[0.98] tracking-[-0.055em] text-white xl:text-6xl">
-                      {panel.title}
-                    </h2>
-                    <p className="mt-5 max-w-md text-sm leading-7 text-white/50">{panel.body}</p>
+      <section ref={ref} data-nav-dark className="relative hidden md:block" style={{ height: `${panels.length * 100}vh` }} aria-label="Product story">
+        <div className="sticky top-0 h-[100svh] overflow-hidden bg-[#050914]">
+          {panels.map((panel, panelIndex) => (
+            <div
+              key={panel.eyebrow}
+              className={cn(
+                'absolute inset-0 transition-[opacity,transform] duration-[1200ms] ease-[cubic-bezier(.2,.8,.2,1)]',
+                index === panelIndex ? 'scale-100 opacity-100' : 'scale-[1.045] opacity-0'
+              )}
+              aria-hidden={index !== panelIndex}
+            >
+              <Image
+                src={panel.image}
+                alt={panel.imageAlt}
+                fill
+                priority={panelIndex === 0}
+                sizes="100vw"
+                className="object-cover"
+              />
+              <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(5,9,20,.96)_0%,rgba(5,9,20,.8)_38%,rgba(5,9,20,.2)_72%,rgba(5,9,20,.3)_100%)]" />
+              <div className="absolute inset-0 bg-[linear-gradient(0deg,rgba(5,9,20,.92)_0%,transparent_45%)]" />
+            </div>
+          ))}
+
+          <div className="relative flex h-full items-center">
+            <div className="mx-auto w-full max-w-7xl px-6 lg:px-12">
+              <div key={index} className="animate-story-in max-w-2xl">
+                <p className="flex items-center gap-3 text-[10px] font-semibold uppercase tracking-[0.24em] text-blue-300/80">
+                  <span className="h-px w-8 bg-blue-300/40" />
+                  {panels[index].eyebrow}
+                </p>
+                <h2 className="mt-5 max-w-2xl text-[clamp(2.8rem,6.4vw,6rem)] font-semibold leading-[0.92] tracking-[-0.06em] text-white">
+                  {panels[index].title}
+                </h2>
+                <p className="mt-6 max-w-lg text-[15px] leading-7 text-white/55">{panels[index].body}</p>
+                {panels[index].metric ? (
+                  <div className="mt-9 inline-flex items-end gap-4 border-l border-white/20 pl-4">
+                    <p className="text-2xl font-semibold tracking-tight text-white">{panels[index].metric?.value}</p>
+                    <p className="pb-0.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">{panels[index].metric?.label}</p>
                   </div>
-                  <div className="glass-panel rounded-[1.75rem] p-6 lg:p-8">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">Chapter {String(panelIndex + 1).padStart(2, '0')}</span>
-                      <span className="font-mono text-[10px] text-white/35">{String(panelIndex + 1).padStart(2, '0')} / {String(panels.length).padStart(2, '0')}</span>
-                    </div>
-                    <div className="mt-6 space-y-3">
-                      {panel.points.map((point) => (
-                        <div key={point} className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.045] p-4">
-                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
-                          <p className="text-[13px] leading-6 text-white/70">{point}</p>
-                        </div>
-                      ))}
-                    </div>
-                    {panel.metric ? (
-                      <div className="mt-6 flex items-end justify-between border-t border-white/10 pt-5">
-                        <p className="text-[10px] uppercase tracking-[0.18em] text-white/35">{panel.metric.label}</p>
-                        <p className="text-2xl font-semibold tracking-tight text-white">{panel.metric.value}</p>
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-              </article>
-            ))}
+                ) : null}
+              </div>
+            </div>
+
+            <p className="pointer-events-none absolute bottom-10 right-6 font-mono text-[clamp(5rem,14vw,12rem)] font-semibold leading-none tracking-[-0.08em] text-white/[0.055] lg:right-12" aria-hidden>
+              {String(index + 1).padStart(2, '0')}
+            </p>
           </div>
 
-          <div className="absolute inset-x-6 bottom-8 lg:inset-x-12">
+          <div className="absolute inset-x-6 bottom-7 lg:inset-x-12">
             <div className="mx-auto flex max-w-7xl items-center gap-4">
-              <span className="font-mono text-[10px] text-white/35">{String(index + 1).padStart(2, '0')}</span>
-              <div className="h-px flex-1 overflow-hidden rounded-full bg-white/10">
-                <div className="h-full bg-white/60" style={{ width: `${progress * 100}%` }} />
+              <span className="font-mono text-[10px] text-white/45">{String(index + 1).padStart(2, '0')}</span>
+              <div className="h-px flex-1 overflow-hidden rounded-full bg-white/15">
+                <div className="h-full bg-white/70 transition-[width] duration-150" style={{ width: `${progress * 100}%` }} />
               </div>
-              <span className="font-mono text-[10px] text-white/35">{String(panels.length).padStart(2, '0')}</span>
+              <span className="font-mono text-[10px] text-white/30">{String(panels.length).padStart(2, '0')}</span>
             </div>
           </div>
         </div>
       </section>
 
-      <div data-nav-dark className="space-y-4 px-5 py-16 md:hidden">
-        {panels.map((panel) => (
-          <article key={panel.eyebrow} className="rounded-3xl border border-white/10 bg-white/[0.04] p-6">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-blue-300/80">{panel.eyebrow}</p>
-            <h2 className="mt-3 text-3xl font-semibold leading-[1.02] tracking-[-0.04em] text-white">{panel.title}</h2>
-            <p className="mt-3 text-sm leading-6 text-white/50">{panel.body}</p>
-            <div className="mt-5 space-y-2.5">
-              {panel.points.map((point) => (
-                <div key={point} className="flex items-start gap-2.5 text-[12px] leading-5 text-white/65">
-                  <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-emerald-400" /> {point}
-                </div>
-              ))}
+      <div data-nav-dark className="space-y-3 px-5 py-14 md:hidden">
+        {panels.map((panel, panelIndex) => (
+          <article key={panel.eyebrow} className="relative overflow-hidden rounded-3xl border border-white/10">
+            <div className="relative aspect-[4/3]">
+              <Image src={panel.image} alt={panel.imageAlt} fill sizes="100vw" className="object-cover" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#050914] via-[#050914]/30 to-transparent" />
             </div>
+            <div className="absolute inset-x-0 bottom-0 p-5">
+              <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-blue-300/80">{panel.eyebrow}</p>
+              <h2 className="mt-2 text-2xl font-semibold leading-[1] tracking-[-0.04em] text-white">{panel.title}</h2>
+              <p className="mt-2 text-[12px] leading-5 text-white/55">{panel.body}</p>
+            </div>
+            <span className="absolute right-4 top-4 font-mono text-[10px] text-white/40">{String(panelIndex + 1).padStart(2, '0')}</span>
           </article>
         ))}
       </div>

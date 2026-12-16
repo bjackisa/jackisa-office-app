@@ -139,7 +139,7 @@ export default function DashboardPage() {
       />
 
       <MonthSummary
-        month={new Date().toLocaleDateString('en-GB', { month: 'long' })}
+        period="All time"
         net={data.metrics.net}
         collected={data.metrics.collected}
         spent={data.metrics.expenses}
@@ -245,7 +245,7 @@ export default function DashboardPage() {
               items={[
                 { id: 'plan', label: 'Plan', value: tier ? tier.charAt(0).toUpperCase() + tier.slice(1) : 'Basic', status: 'active', statusLabel: badge ? 'Verified' : 'Active', href: '/app/settings/license' },
                 { id: 'subscription', label: 'Subscription', value: workspace?.subscription?.tier || '—', status: workspace?.subscription?.status || 'inactive', href: '/app/settings/subscription' },
-                { id: 'team', label: 'Team members', value: data.metrics.employees, status: 'active', statusLabel: 'Active', href: '/app/settings/team' },
+                { id: 'team', label: 'Team members', value: data.metrics.employees, status: 'active', statusLabel: 'Members', href: '/app/hr/employees' },
                 { id: 'storage', label: 'Storage', value: workspace?.storage ? `${workspace.storage.used.toFixed(1)} / ${workspace.storage.total.toFixed(0)} GB` : '—', progress: storagePercent, href: '/app/settings/company' },
               ]}
             />

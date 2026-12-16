@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
 import { ArrowUpRight, Compass, Hammer, Layers3, MapPin, ShieldCheck } from 'lucide-react'
 import { MarketingShell } from '@/components/marketing/marketing-shell'
 import { PageHero } from '@/components/marketing/page-hero'
@@ -10,9 +11,9 @@ import { breadcrumbSchema, marketingMetadata } from '@/lib/seo'
 
 export const metadata: Metadata = marketingMetadata({
   title: 'Company',
-  description: 'Jackisa OPC builds the business operating system from Kampala, Uganda. Our mission, principles and the work behind Jackisa Office.',
+  description: 'Jackisa Technologies SMC Limited builds the business operating system from Kampala, Uganda. Our mission, principles and the work behind Jackisa Office.',
   path: '/company',
-  keywords: ['Jackisa OPC', 'Jackisa Office company', 'Uganda software company', 'business operating system Uganda'],
+  keywords: ['Jackisa Technologies', 'Jackisa Office company', 'Uganda software company', 'business operating system Uganda'],
 })
 
 const PRINCIPLES = [
@@ -36,11 +37,28 @@ export default function CompanyPage() {
       <PageHero
         eyebrow="Company"
         title={<>We build the system <span className="font-editorial italic text-white/50">we wished we had.</span></>}
-        description="Jackisa OPC is a Ugandan software company. Jackisa Office is our answer to the patchwork: one operating system for the whole company, built with the control layer included."
+        description="Jackisa Technologies SMC Limited is a Ugandan software company. Jackisa Office is our answer to the patchwork: one operating system for the whole organisation, built with the control layer included."
         primary={{ label: 'Talk to us', href: '/contact' }}
         secondary={{ label: 'See the product', href: '/product' }}
-        meta={<><span>Kampala, Uganda</span><span>Jackisa OPC</span><span>Built for the long term</span></>}
+        meta={<><span>Kampala, Uganda</span><span>Jackisa Technologies</span><span>Built for the long term</span></>}
       />
+
+      <section className="relative -mt-10 px-5 sm:px-8">
+        <div className="mx-auto grid max-w-7xl grid-cols-3 gap-3">
+          {[
+            ['/images/marketing/hero-team.jpg', 'The team in a working session'],
+            ['/images/marketing/community-meeting.jpg', 'A community meeting in Uganda'],
+            ['/images/marketing/education-class.jpg', 'A classroom in session'],
+          ].map(([src, alt], index) => (
+            <Reveal key={src} delay={index * 60}>
+              <div className={`relative overflow-hidden rounded-3xl border border-line/70 shadow-soft ${index === 1 ? 'aspect-[4/5] md:-mt-8' : 'aspect-[4/5]'}`}>
+                <Image src={src} alt={alt} fill sizes="33vw" className="object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#050914]/45 to-transparent" />
+              </div>
+            </Reveal>
+          ))}
+        </div>
+      </section>
 
       <section className="px-5 py-20 sm:px-8 sm:py-28">
         <div className="mx-auto grid max-w-7xl gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
@@ -66,7 +84,9 @@ export default function CompanyPage() {
         </div>
       </section>
 
-      <section className="relative overflow-hidden mesh-ink px-5 py-20 text-white sm:px-8 sm:py-28">
+      <section data-nav-dark className="relative overflow-hidden mesh-ink px-5 py-20 text-white sm:px-8 sm:py-28">
+        <Image src="/images/marketing/community-meeting.jpg" alt="" fill sizes="100vw" className="object-cover opacity-15" />
+        <div className="pointer-events-none absolute inset-0 bg-[#050914]/80" />
         <div className="pointer-events-none absolute inset-0 hero-grid opacity-40" />
         <div className="relative mx-auto max-w-7xl">
           <Reveal>
@@ -94,8 +114,8 @@ export default function CompanyPage() {
             <h2 className="mt-3 text-[clamp(1.8rem,3.5vw,2.8rem)] font-semibold leading-[1] tracking-[-0.045em]">Bring the whole business into one place.</h2>
             <p className="mt-3 max-w-lg text-sm text-muted-foreground">We work with companies that want a calmer operating standard, not another tool to manage.</p>
           </div>
-          <a href="mailto:hello@jackisa.com" className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-[#070b14] px-5 text-[11px] font-semibold text-white transition-colors hover:bg-[#111827]">
-            hello@jackisa.com <ArrowUpRight className="h-3.5 w-3.5" />
+          <a href="mailto:info@jackisa.com" className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-[#070b14] px-5 text-[11px] font-semibold text-white transition-colors hover:bg-[#111827]">
+            info@jackisa.com <ArrowUpRight className="h-3.5 w-3.5" />
           </a>
         </div>
       </section>

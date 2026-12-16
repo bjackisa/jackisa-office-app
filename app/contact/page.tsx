@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
-import { Clock, Mail, MapPin, MessageSquare, Users } from 'lucide-react'
+import Image from 'next/image'
+import { Clock, Mail, MapPin, MessageCircle, Phone, Users } from 'lucide-react'
 import { MarketingShell } from '@/components/marketing/marketing-shell'
 import { PageHero } from '@/components/marketing/page-hero'
 import { CtaBand } from '@/components/marketing/cta-band'
@@ -16,8 +17,9 @@ export const metadata: Metadata = marketingMetadata({
 })
 
 const CHANNELS = [
-  { icon: Mail, label: 'Email', value: 'hello@jackisa.com', href: 'mailto:hello@jackisa.com' },
-  { icon: MessageSquare, label: 'Support', value: 'Help desk inside the app', href: 'mailto:hello@jackisa.com?subject=Support' },
+  { icon: Mail, label: 'Email', value: 'info@jackisa.com', href: 'mailto:info@jackisa.com' },
+  { icon: Phone, label: 'Phone', value: '+256 702 860347', href: 'tel:+256702860347' },
+  { icon: MessageCircle, label: 'WhatsApp', value: '+256 702 860347', href: 'https://wa.me/256702860347' },
   { icon: MapPin, label: 'Office', value: 'Kampala, Uganda', href: 'https://www.google.com/maps/place/Kampala,+Uganda' },
   { icon: Clock, label: 'Hours', value: 'Mon–Fri, 08:00–18:00 EAT', href: undefined },
 ]
@@ -34,6 +36,23 @@ export default function ContactPage() {
         secondary={{ label: 'See pricing', href: '/pricing' }}
         meta={<><span>Walkthroughs</span><span>Security reviews</span><span>Partnerships</span></>}
       />
+
+      <section className="relative -mt-10 px-5 sm:px-8">
+        <div className="mx-auto grid max-w-7xl grid-cols-3 gap-3">
+          {[
+            ['/images/marketing/hero-team.jpg', 'The team in a working session'],
+            ['/images/marketing/community-meeting.jpg', 'A community meeting in Uganda'],
+            ['/images/marketing/hospitality-reception.jpg', 'A front desk team at work'],
+          ].map(([src, alt], index) => (
+            <Reveal key={src} delay={index * 60}>
+              <div className={`relative overflow-hidden rounded-3xl border border-line/70 shadow-soft ${index === 1 ? 'aspect-[4/5] md:-mt-8' : 'aspect-[4/5]'}`}>
+                <Image src={src} alt={alt} fill sizes="33vw" className="object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#050914]/45 to-transparent" />
+              </div>
+            </Reveal>
+          ))}
+        </div>
+      </section>
 
       <section className="px-5 py-20 sm:px-8 sm:py-28">
         <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[0.85fr_1.15fr]">
@@ -72,10 +91,10 @@ export default function ContactPage() {
       <section className="bg-surface-2/60 px-5 py-16 sm:px-8">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <MessageSquare className="h-5 w-5 text-primary" />
+            <MessageCircle className="h-5 w-5 text-primary" />
             <p className="text-[12px] text-muted-foreground">Prefer a structured walkthrough? Ask for a 30-minute operating review.</p>
           </div>
-          <a href="mailto:hello@jackisa.com?subject=Operating%20review" className="inline-flex h-10 items-center gap-2 rounded-full bg-[#070b14] px-4 text-[11px] font-semibold text-white transition-colors hover:bg-[#111827]">
+          <a href="mailto:info@jackisa.com?subject=Operating%20review" className="inline-flex h-10 items-center gap-2 rounded-full bg-foreground px-4 text-[11px] font-semibold text-background transition-opacity hover:opacity-90">
             Request a review
           </a>
         </div>

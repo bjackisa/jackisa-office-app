@@ -13,9 +13,9 @@ export default function manifest(): MetadataRoute.Manifest {
     categories: ['business', 'finance', 'productivity'],
     icons: [
       {
-        src: '/jackisa-mark.svg',
-        sizes: 'any',
-        type: 'image/svg+xml',
+        src: '/jackisa-mark.png',
+        sizes: '512x512',
+        type: 'image/png',
       },
     ],
   }

@@ -351,8 +351,34 @@ select.form-select:focus,
 
 /* ─── Marketing surface ─────────────────────────────────────────────── */
 .font-editorial {
-  font-family: var(--font-instrument-serif), Georgia, 'Times New Roman', serif;
+  font-family: var(--font-fraunces), Georgia, 'Times New Roman', serif;
   font-weight: 400;
+  font-optical-sizing: auto;
+}
+
+.marketing-root {
+  font-family: var(--font-marketing), 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: 'kern' 1, 'liga' 1, 'calt' 1;
+}
+
+.marketing-root h1,
+.marketing-root h2,
+.marketing-root h3 {
+  text-wrap: balance;
+}
+
+.marketing-root .font-editorial {
+  font-family: var(--font-fraunces), Georgia, 'Times New Roman', serif;
+  font-variation-settings: 'SOFT' 50, 'WONK' 0;
+}
+
+@keyframes story-in {
+  from { opacity: 0; transform: translate3d(0, 18px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.animate-story-in {
+  animation: story-in 700ms cubic-bezier(.2,.8,.2,1) both;
 }
 
 .ink {

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowUpRight, BookOpen, GraduationCap, Landmark, ShieldCheck, Users, Wallet } from 'lucide-react'
+import { ArrowUpRight, BookOpen, GraduationCap, Landmark, Users, Wallet } from 'lucide-react'
 import { MarketingShell } from '@/components/marketing/marketing-shell'
 import { PageHero } from '@/components/marketing/page-hero'
 import { CtaBand } from '@/components/marketing/cta-band'
@@ -26,12 +27,15 @@ const ROLES = [
 ]
 
 const INDUSTRIES = [
-  ['Professional services', 'Projects, invoices, expenses and utilisation in one ledger.'],
-  ['Schools & education', 'Students, staff, fees and academic records on one system.'],
-  ['Funds & investment clubs', 'Capital, NAV, dividends and investor reporting without a second stack.'],
-  ['Groups & holding companies', 'Multiple companies, one operating standard and a clean audit trail.'],
-  ['Retail & distribution', 'Sales orders, commissions, collections and stock-aware finance.'],
-  ['NGOs & associations', 'Programme spend, people and approvals with a defensible trail.'],
+  { title: 'Professional services', copy: 'Projects, invoices, expenses and utilisation in one ledger.', image: '/images/marketing/entrepreneur-desk.jpg', alt: 'A professional working at a laptop' },
+  { title: 'Schools & education', copy: 'Students, staff, fees and academic records on one system.', image: '/images/marketing/education-class.jpg', alt: 'A teacher leading a classroom lesson' },
+  { title: 'Funds & investment clubs', copy: 'Capital, NAV, dividends and investor reporting without a second stack.', image: '/images/marketing/property-agent.jpg', alt: 'A property professional outside a modern building' },
+  { title: 'Groups & holding companies', copy: 'Multiple companies, one operating standard and a clean audit trail.', image: '/images/marketing/hero-team.jpg', alt: 'A leadership team in a meeting' },
+  { title: 'Retail & distribution', copy: 'Sales orders, commissions, collections and stock-aware finance.', image: '/images/marketing/retail-owner.jpg', alt: 'A shop owner at the entrance of a store' },
+  { title: 'NGOs & associations', copy: 'Programme spend, people and approvals with a defensible trail.', image: '/images/marketing/community-meeting.jpg', alt: 'A community meeting outdoors' },
+  { title: 'Hospitality', copy: 'Bookings, expenses, people and daily reconciliation.', image: '/images/marketing/hospitality-reception.jpg', alt: 'A hotel receptionist at the front desk' },
+  { title: 'Construction & property', copy: 'Projects, procurement, approvals and site costs.', image: '/images/marketing/construction-engineers.jpg', alt: 'Engineers in safety equipment' },
+  { title: 'Agriculture & logistics', copy: 'Harvest, movement, stock and settlement.', image: '/images/marketing/agriculture-farm.jpg', alt: 'A farmer inspecting crops' },
 ]
 
 export default function SolutionsPage() {
@@ -41,7 +45,7 @@ export default function SolutionsPage() {
       <PageHero
         eyebrow="Solutions"
         title={<>For the teams that <span className="font-editorial italic text-white/50">keep the business moving.</span></>}
-        description="The same operating system, shaped around the work. Jackisa Office gives every team the surface it needs without giving up the single source of truth underneath."
+        description="The same operating system, shaped around the work. Finance, people, commerce, education and operations each get the surface they need without giving up the single source of truth underneath."
         primary={{ label: 'Start free trial', href: '/auth/register' }}
         secondary={{ label: 'Talk to us', href: '/contact' }}
         meta={<><span>Founders</span><span>Finance</span><span>People</span><span>Operations</span><span>Schools</span><span>Funds</span></>}
@@ -78,12 +82,16 @@ export default function SolutionsPage() {
             <h2 className="mt-4 max-w-2xl text-[clamp(2.2rem,4.5vw,3.8rem)] font-semibold leading-[0.98] tracking-[-0.055em]">Built for the way <span className="font-editorial italic text-white/50">your work actually runs.</span></h2>
           </Reveal>
           <div className="mt-10 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {INDUSTRIES.map(([title, copy], index) => (
-              <Reveal key={title} delay={index * 60}>
-                <div className="glass-panel h-full rounded-3xl p-6">
-                  <p className="font-mono text-[10px] text-white/30">0{index + 1}</p>
-                  <h3 className="mt-6 text-[15px] font-semibold">{title}</h3>
-                  <p className="mt-2 text-[12px] leading-6 text-white/45">{copy}</p>
+            {INDUSTRIES.map((industry, index) => (
+              <Reveal key={industry.title} delay={index * 45}>
+                <div className="group relative aspect-[4/5] overflow-hidden rounded-3xl border border-white/10">
+                  <Image src={industry.image} alt={industry.alt} fill sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="object-cover opacity-80 transition-transform duration-700 group-hover:scale-[1.04]" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#050914] via-[#050914]/25 to-transparent" />
+                  <div className="absolute inset-x-0 bottom-0 p-5">
+                    <p className="font-mono text-[9px] text-white/35">0{index + 1}</p>
+                    <h3 className="mt-2 text-[15px] font-semibold">{industry.title}</h3>
+                    <p className="mt-1 text-[11px] leading-5 text-white/50">{industry.copy}</p>
+                  </div>
                 </div>
               </Reveal>
             ))}
@@ -100,19 +108,22 @@ export default function SolutionsPage() {
             <Link href="/product" className="mt-7 inline-flex items-center gap-2 text-[12px] font-semibold text-primary link-underline">Explore the platform <ArrowUpRight className="h-4 w-4" /></Link>
           </Reveal>
           <Reveal delay={100}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {[
-                ['Finance', 'Ledger, VAT, receivables'],
-                ['People', 'Payroll, leave, performance'],
-                ['Treasury', 'Collections, payouts, reconciliation'],
-                ['Control', 'Roles, approvals, audit'],
-              ].map(([title, copy]) => (
-                <div key={title} className="glass-panel-light rounded-3xl p-5">
-                  <ShieldCheck className="h-4 w-4 text-primary" />
-                  <p className="mt-5 text-[13px] font-semibold">{title}</p>
-                  <p className="mt-1 text-[11px] text-muted-foreground">{copy}</p>
-                </div>
-              ))}
+            <div className="relative aspect-[4/3] overflow-hidden rounded-[2rem] border border-line/70 shadow-elevated">
+              <Image src="/images/marketing/people-team.jpg" alt="A team working from the same operating record" fill sizes="(min-width: 1024px) 55vw, 100vw" className="object-cover" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#050914]/90 via-[#050914]/10 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 grid grid-cols-2 gap-2 p-4 sm:grid-cols-4">
+                {[
+                  ['Finance', 'Ledger'],
+                  ['People', 'Payroll'],
+                  ['Commerce', 'Orders'],
+                  ['Control', 'Audit'],
+                ].map(([title, copy]) => (
+                  <div key={title} className="rounded-2xl border border-white/12 bg-[#050914]/45 p-3 backdrop-blur-md">
+                    <p className="text-[11px] font-semibold text-white">{title}</p>
+                    <p className="mt-0.5 text-[9px] uppercase tracking-[0.12em] text-white/40">{copy}</p>
+                  </div>
+                ))}
+              </div>
             </div>
           </Reveal>
         </div>

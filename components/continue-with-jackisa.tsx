@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Loader2, ShieldCheck } from 'lucide-react'
 
-const JACKISA_LOGO = '/jackisa-mark.svg'
+const JACKISA_LOGO = '/jackisa-mark.png'
 
 /**
  * "Continue with Jackisa", hands off to jackisa.com to authenticate, then

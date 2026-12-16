@@ -17,7 +17,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
-  Building2,
   ChevronDown,
   ChevronsUpDown,
   CreditCard,
@@ -25,19 +24,14 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
-  Settings,
   ShieldCheck,
   Sparkles,
   User,
 } from 'lucide-react'
 
-const LOGO = '/jackisa-mark.svg'
+const LOGO = '/jackisa-mark.png'
 
 export interface SidebarProps {
-  companyName: string
-  companyLogo?: string | null
-  companies?: { id: string; name: string; logo_url: string | null }[]
-  onSwitchCompany?: (id: string) => void
   userName: string
   userEmail: string
   userAvatar?: string | null
@@ -49,10 +43,6 @@ export interface SidebarProps {
 }
 
 export function SidebarContent({
-  companyName,
-  companyLogo,
-  companies = [],
-  onSwitchCompany,
   userName,
   userEmail,
   userAvatar,
@@ -198,8 +188,6 @@ export function SidebarContent({
     )
   }
 
-  const currentCompany = companies.find((company) => company.name === companyName)
-
   return (
     <aside
       className={cn(
@@ -210,12 +198,12 @@ export function SidebarContent({
     >
       <div className={cn('flex items-center gap-2.5 px-4 pb-3 pt-4', collapsed && !mobile && 'flex-col gap-2 px-0')}>
         <div className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sidebar-accent/70 p-1.5 ring-1 ring-sidebar-border', collapsed && !mobile && 'h-8 w-8')}>
-          <img src={companyLogo || LOGO} alt="" className="h-full w-full object-contain" />
+          <img src={LOGO} alt="Jackisa Office" className="h-full w-full object-contain" />
         </div>
         {!collapsed || mobile ? (
           <div className="min-w-0 flex-1">
             <p className="truncate text-[13px] font-semibold tracking-tight text-sidebar-foreground">Jackisa Office</p>
-            <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-sidebar-foreground/45">Enterprise</p>
+            <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-sidebar-foreground/45">Business OS</p>
           </div>
         ) : null}
         {!mobile ? (
@@ -230,39 +218,6 @@ export function SidebarContent({
           </button>
         ) : null}
       </div>
-
-      {!collapsed || mobile ? (
-        <div className="px-3">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button type="button" className="flex w-full items-center gap-2.5 rounded-xl border border-sidebar-border bg-sidebar-accent/60 px-2.5 py-2 text-left transition-colors hover:bg-sidebar-accent/80">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary/10 text-sidebar-primary">
-                  {currentCompany?.logo_url ? <img src={currentCompany.logo_url} alt="" className="h-5 w-5 rounded object-contain" /> : <Building2 className="h-3.5 w-3.5" />}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-sidebar-foreground/90">{companyName}</p>
-                  <p className="text-[10px] text-sidebar-foreground/45">Workspace</p>
-                </div>
-                <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-sidebar-foreground/40" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-56">
-              <DropdownMenuLabel className="text-[11px] uppercase tracking-wider text-muted-foreground">Workspaces</DropdownMenuLabel>
-              {companies.length ? companies.map((company) => (
-                <DropdownMenuItem key={company.id} onClick={() => onSwitchCompany?.(company.id)} className="gap-2">
-                  <Building2 className="h-4 w-4" />
-                  <span className="truncate">{company.name}</span>
-                  {company.name === companyName ? <span className="ml-auto h-1.5 w-1.5 rounded-full bg-primary" /> : null}
-                </DropdownMenuItem>
-              )) : <DropdownMenuItem disabled>No other workspaces</DropdownMenuItem>}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem asChild>
-                <Link href="/app/settings/company" onClick={onNavigate}><Settings className="h-4 w-4" /> Workspace settings</Link>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      ) : null}
 
       <div className="px-3 py-2.5">
         <button

@@ -1,8 +1,11 @@
+import { readFileSync } from 'fs'
 import { ImageResponse } from 'next/og'
 
 export const alt = 'Jackisa Office — The business operating system'
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
+
+const mark = `data:image/png;base64,${readFileSync(process.cwd() + '/public/jackisa-mark.png').toString('base64')}`
 
 export default async function Image() {
   return new ImageResponse(
@@ -31,8 +34,8 @@ export default async function Image() {
           }}
         />
         <div style={{ display: 'flex', alignItems: 'center', gap: 18, position: 'relative' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 56, height: 56, borderRadius: 16, background: 'rgba(255,255,255,.1)', border: '1px solid rgba(255,255,255,.18)', fontSize: 22, fontWeight: 700 }}>
-            J7
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 56, height: 56, borderRadius: 16, background: 'rgba(255,255,255,.1)', border: '1px solid rgba(255,255,255,.18)', padding: 8 }}>
+            <img src={mark} alt="" width={40} height={40} style={{ objectFit: 'contain' }} />
           </div>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', fontSize: 24, fontWeight: 700, letterSpacing: -0.5 }}>Jackisa Office</div>

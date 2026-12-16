@@ -14,7 +14,7 @@ export function ContactForm() {
         event.preventDefault()
         const subject = encodeURIComponent(`Jackisa Office enquiry — ${form.company || form.name}`)
         const body = encodeURIComponent(`Name: ${form.name}\nEmail: ${form.email}\nCompany: ${form.company}\n\n${form.message}`)
-        window.location.href = `mailto:hello@jackisa.com?subject=${subject}&body=${body}`
+        window.location.href = `mailto:info@jackisa.com?subject=${subject}&body=${body}`
         setSent(true)
       }}
     >

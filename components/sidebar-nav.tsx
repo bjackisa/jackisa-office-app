@@ -364,7 +364,7 @@ export function SidebarNav({
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-white/[0.06] p-1.5 flex items-center justify-center flex-shrink-0 ring-1 ring-white/[0.08]">
             <img
-              src="/jackisa-mark.svg"
+              src="/jackisa-mark.png"
               alt="Jackisa Office logo"
               className="h-full w-full object-contain"
             />
@@ -549,7 +549,7 @@ export function SidebarNav({
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-white/[0.06] p-1.5 flex items-center justify-center ring-1 ring-white/[0.08]">
             <img
-              src="/jackisa-mark.svg"
+              src="/jackisa-mark.png"
               alt="Jackisa Office logo"
               className="h-full w-full object-contain"
             />

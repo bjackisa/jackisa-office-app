@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
 import { Check, Fingerprint, KeyRound, LockKeyhole, ScrollText, Server, ShieldCheck, UserCheck } from 'lucide-react'
 import { MarketingShell } from '@/components/marketing/marketing-shell'
 import { PageHero } from '@/components/marketing/page-hero'
@@ -64,7 +65,9 @@ export default function SecurityPage() {
         </div>
       </section>
 
-      <section className="relative overflow-hidden mesh-ink px-5 py-20 text-white sm:px-8 sm:py-28">
+      <section data-nav-dark className="relative overflow-hidden mesh-ink px-5 py-20 text-white sm:px-8 sm:py-28">
+        <Image src="/images/marketing/finance-desk.jpg" alt="" fill sizes="100vw" className="object-cover opacity-15" />
+        <div className="pointer-events-none absolute inset-0 bg-[#050914]/80" />
         <div className="pointer-events-none absolute inset-0 hero-grid opacity-40" />
         <div className="relative mx-auto grid max-w-7xl gap-12 lg:grid-cols-[0.85fr_1.15fr] lg:items-center">
           <Reveal>

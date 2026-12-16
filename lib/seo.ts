@@ -52,17 +52,26 @@ export const softwareApplicationSchema = {
     priceCurrency: 'UGX',
     description: 'Starter plan, billed monthly',
   },
-  publisher: { '@type': 'Organization', name: 'Jackisa OPC', url: 'https://jackisa.com' },
+  publisher: { '@type': 'Organization', name: 'Jackisa Technologies SMC Limited', url: 'https://jackisa.com' },
 }
 
 export const organizationSchema = {
   '@context': 'https://schema.org',
   '@type': 'Organization',
-  name: 'Jackisa OPC',
+  name: 'Jackisa Technologies SMC Limited',
   alternateName: SITE_NAME,
   url: SITE_URL,
-  logo: 'https://res.cloudinary.com/dsijcu1om/image/upload/v1772089958/jackisa.com_logo_cbm52w.png',
-  sameAs: ['https://jackisa.com', 'https://x.com/jackisa', 'https://www.linkedin.com/company/jackisa'],
+  logo: `${SITE_URL}/jackisa-mark.png`,
+  email: 'info@jackisa.com',
+  telephone: '+256702860347',
+  sameAs: [
+    'https://jackisa.com',
+    'https://x.com/bjackisa',
+    'https://www.linkedin.com/in/bjackisa',
+    'https://bsky.app/profile/jackisa.com',
+    'https://facebook.com/bjackisa',
+    'https://youtube.com/@jackisacom',
+  ],
   address: { '@type': 'PostalAddress', addressLocality: 'Kampala', addressCountry: 'UG' },
 }
 
@@ -71,7 +80,7 @@ export const websiteSchema = {
   '@type': 'WebSite',
   name: SITE_NAME,
   url: SITE_URL,
-  publisher: { '@type': 'Organization', name: 'Jackisa OPC', url: 'https://jackisa.com' },
+  publisher: { '@type': 'Organization', name: 'Jackisa Technologies SMC Limited', url: 'https://jackisa.com' },
 }
 
 export function breadcrumbSchema(items: { name: string; path: string }[]) {

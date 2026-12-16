@@ -1,12 +1,15 @@
+import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowLeft, Check, ShieldCheck } from 'lucide-react'
 
-const LOGO = '/jackisa-mark.svg'
+const LOGO = '/jackisa-mark.png'
 
 export function AuthShell({ children, wide = false }: { children: React.ReactNode; wide?: boolean }) {
   return (
     <div className="min-h-dvh bg-background lg:grid lg:grid-cols-[1.02fr_1fr]">
       <aside className="mesh-ink grain relative hidden flex-col justify-between overflow-hidden p-10 text-white lg:flex xl:p-14">
+        <Image src="/images/marketing/hero-team.jpg" alt="" fill sizes="50vw" className="object-cover opacity-40" />
+        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(100deg,rgba(5,9,20,.94)_0%,rgba(5,9,20,.72)_55%,rgba(5,9,20,.5)_100%)]" />
         <div className="pointer-events-none absolute inset-0 hero-grid opacity-60" />
         <div className="pointer-events-none absolute -left-24 bottom-20 h-80 w-80 rounded-full bg-blue-500/20 blur-[100px]" />
         <div className="relative">
