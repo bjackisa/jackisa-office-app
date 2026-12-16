@@ -80,3 +80,5 @@
 - Marketing header `theme="auto"` samples `[data-nav-dark]` at y=80 (hero starts ~73px under the 72px sticky bar); mark both desktop ScrollStory and its mobile fallback. Throttle scroll updates with rAF.
 - Auth layout needs `title: { absolute: ... }` because the root title template appends the brand; `ContinueWithJackisa` uses local `/jackisa-mark.svg`.
 - Dashboard invoice metrics must match `/app/accounting/invoices`: open = `approved|partially_paid|overdue`, balance = `outstanding_amount ?? total - paid`.
+- Password recovery is a server route (`app/api/auth/recover`) that uses the Supabase service role to generate a recovery link and sends it through the lic hub SMTP (`lib/lic/notify.ts`); do not revert to browser-side `resetPasswordForEmail`, which produced "Error sending recovery email".
+- `VerificationBadge` kinds: `individual` blue, `company` gold shield, `super_admin` brighter gold check. `AppShell` passes `isSuperAdmin`; topbar/sidebar show it.
