@@ -57,6 +57,7 @@ export default function AccountingDashboard() {
   return (
     <div className="mx-auto max-w-[1440px] p-5 sm:p-6 lg:p-8">
       <PageHeader
+        eyebrow="Books"
         title="Accounting"
         meta={<><span>Revenue, spending and receivables</span><span className="h-1 w-1 rounded-full bg-faint" /><span>{stats.outstandingCount} open invoices</span></>}
         actions={<Button asChild size="sm" className="h-9"><Link href="/app/accounting/invoices"><FileText className="mr-1.5 h-3.5 w-3.5" /> New invoice</Link></Button>}

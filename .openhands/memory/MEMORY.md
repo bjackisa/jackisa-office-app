@@ -72,15 +72,11 @@
 - Live Android app: private `bjackisa/JackisaStreamAndroid` (`com.jackisa.stream`, versionCode 419, base `https://jackisa.com`); public `bjackisa/jackisaStreamMobile` is an AI Studio prototype. Backend settlement changes need no app release.
 
 
-## Office app: clients, catalog presets & domains (Dec 2026)
-- `jackisa-office-app` has clients, suppliers and Products & Services pages; `catalog_item_variants` hold presets (TLD/plan) that invoice and expense lines pick from, so prices are not typed per document.
-- Spaceship credentials live in `.env.local` (gitignored). Vercel needs `SPACESHIP_API_KEY`, `SPACESHIP_API_SECRET`, `SPACESHIP_API_BASE`; `scripts/push-spaceship-env.mjs` pushes them given a valid `VERCEL_TOKEN` + `VERCEL_PROJECT_ID`.
-- Domains: `company_domains` table + `domain_overview` view; `/app/domains` merges the Spaceship registrar list with client/invoice links. Saving an invoice/expense line that has a domain upserts the link automatically.
-- Prices are **renewal-based and VAT-inclusive**: `(supplier USD + ICANN) × 4,600 × 1.02 × 1.18`, rounded up to 1,000 UGX. ICANN: `.com/.net/.org/.info/.biz` USD 0.18, new gTLDs USD 0.25, `.io/.co` USD 0 (ccTLDs).
-  Domains: `.com` 62k, `.net` 65k, `.org` 66k, `.io` 287k, `.co` 172k, `.store` 116k, `.online/.site` 86k, `.dev` 72k, `.app` 83k, `.info` 123k, `.biz` 106k, `.xyz` 79k.
-  Hosting (Hostinger monthly renewal, API): Ushindi 56k (Single), Daniel 67k (Premium), Abigail 106k (Unlimited), Abigail Pro 155k (Pro), Abigail Pro Plus 266k (Pro Plus), Abigail Pro Max 388k (Pro Max), Earth 108k (KVM 1), Eden 136k (KVM 2), Heaven 239k (KVM 4), Heaven Pro Max 410k (KVM 8). `scripts/hostinger-plans.mjs` re-prints the table from the API.
-- VAT-inclusive math: 66,000 -> net 55,932.20 + VAT 10,067.80. 66k is the `.org` price; `.com` is 62k. The invoice form auto-selects the variant that matches the checked TLD, so the option and rate agree.
-- Invoice, expense, credit note, debit note, client/supplier and catalog item forms are step wizards. `PriceSelect` shows the name on the left and price on the right; the domain check shows only Available/Taken.
-- Catalogue SKUs are system generated as `<COMPANY3>-<CATEGORY3>-<8 chars>`, for example `JAC-DOM-XBB72A4B`. The suffix avoids `0` and `1`. App: `lib/finance/sku.ts`; DB: `scripts/catalog-sku-v1.sql` (backfill, trigger, unique `(company_id, upper(sku))`). All 14 live items are backfilled.
-- Vercel env vars set 2026-12-15 on `v0-jackisa-office-app` (`prj_qXjKBTF6eoFXxig9S9XSZycx5Doc`, team `team_OmCGrajYHkCWAuCcKkm64WAS`): `SPACESHIP_API_KEY`, `SPACESHIP_API_SECRET`, `SPACESHIP_API_BASE`, `HOSTINGER_API_TOKEN`. The previous token is revoked; do not reuse it.
-- `next build` needs `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`, or page-data collection fails.
+## Office app UI redesign (Dec 2026)
+- Plan: `docs/DASHBOARD-REDESIGN-PLAN.md` — "Quiet Enterprise": one shell + tokens + 6 templates + shared DataTable/MetricCard; 64 pages/~19k lines. Phases: foundation → shell → dashboard → finance → people → education/sales → capital/admin → auth → QA.
+- Debt baseline: 26 local stat-card pages, 38 `premium-table`, 41 raw tables, 75 native selects, 13 `window.confirm`, 0 toasts/charts, ThemeProvider/sonner/cmdk/recharts installed but unused.
+- **Vercel deployment:** project `jackisa-daniel-baracks-projects/v0-jackisa-office-app`, production alias `https://office.jackisa.com`, linked via `.vercel/project.json`. Pushing `main` to `github.com/bjackisa/jackisa-office-app` auto-deploys. Vercel uses **pnpm**, not npm: after changing `package.json`, run `npx pnpm@10 install --lockfile-only` and commit `pnpm-lock.yaml`, or the build fails with `ERR_PNPM_OUTDATED_LOCKFILE`. `vercel ls` / `vercel inspect <url> --logs` are authenticated locally.
+- Redesign shipped Dec 16 2026 (commit `dddb39d`): new tokens/shell/dashboard/landing/auth/finance pages, charts, toasts, command palette, theme switching. `npm run build` passes locally; production landing + login verified.
+- Marketing header `theme="auto"` samples `[data-nav-dark]` at y=80 (hero starts ~73px under the 72px sticky bar); mark both desktop ScrollStory and its mobile fallback. Throttle scroll updates with rAF.
+- Auth layout needs `title: { absolute: ... }` because the root title template appends the brand; `ContinueWithJackisa` uses local `/jackisa-mark.svg`.
+- Dashboard invoice metrics must match `/app/accounting/invoices`: open = `approved|partially_paid|overdue`, balance = `outstanding_amount ?? total - paid`.

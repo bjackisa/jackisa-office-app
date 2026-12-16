@@ -47,14 +47,14 @@ function Sparkline({ values, tone = 'default' }: { values: number[]; tone?: Metr
 export function MetricCard({ label, value, delta, trend, icon: Icon, href, hint, tone = 'default', className }: MetricCardProps) {
   const DeltaIcon = delta?.direction === 'down' ? ArrowDownRight : delta?.direction === 'flat' ? Minus : ArrowUpRight
   const body = (
-    <div className={cn('group relative flex h-full flex-col justify-between rounded-xl border border-line bg-surface p-4 transition-colors hover:border-line-strong', href && 'cursor-pointer', className)}>
+    <div className={cn('group relative flex h-full flex-col justify-between rounded-2xl border border-line/60 bg-surface p-5 shadow-soft transition-all hover:-translate-y-0.5 hover:border-line-strong hover:shadow-elevated', href && 'cursor-pointer', className)}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{label}</p>
-          <p className={cn('mt-1.5 truncate text-[24px] font-semibold leading-none tracking-tight tabular-nums', TONE[tone])}>{value}</p>
+          <p className={cn('mt-2 truncate text-[26px] font-semibold leading-none tracking-[-0.035em] tabular-nums', TONE[tone])}>{value}</p>
         </div>
         {Icon ? (
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-muted-foreground">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-muted-foreground ring-1 ring-line/60">
             <Icon className="h-4 w-4" />
           </div>
         ) : null}

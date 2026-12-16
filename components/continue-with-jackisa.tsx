@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Loader2, ShieldCheck } from 'lucide-react'
 
-const JACKISA_LOGO = 'https://jackisa.com/themes/playtag/img/icon.png'
+const JACKISA_LOGO = '/jackisa-mark.svg'
 
 /**
  * "Continue with Jackisa", hands off to jackisa.com to authenticate, then
@@ -66,7 +66,7 @@ export function ContinueWithJackisa({
       {!compact && (
         <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground/60">
           <ShieldCheck className="w-3 h-3" />
-          One account across Jackisa, your profile and photo come with you
+          One account across Jackisa.
         </p>
       )}
     </div>

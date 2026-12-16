@@ -109,7 +109,7 @@ export function AppShell({
           onLogout={logout}
         />
         <TrialBanner />
-        <main id="main-content" className="flex-1 overflow-y-auto pb-20 lg:pb-0">
+        <main id="main-content" className="app-canvas flex-1 overflow-y-auto pb-20 lg:pb-0">
           <CompanyScopeProvider companyId={company?.id ?? null} userId={user?.id ?? null}>
             <RouteLicenseGate>{children}</RouteLicenseGate>
           </CompanyScopeProvider>

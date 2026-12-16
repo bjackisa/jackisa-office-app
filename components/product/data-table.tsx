@@ -39,6 +39,7 @@ export type DataTableProps<T> = {
   className?: string
   virtualized?: boolean
   rowHeight?: number
+  variant?: 'card' | 'flush'
 }
 
 export function DataTable<T>({
@@ -61,6 +62,7 @@ export function DataTable<T>({
   className,
   virtualized = false,
   rowHeight = 52,
+  variant = 'card',
 }: DataTableProps<T>) {
   const router = useRouter()
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -100,8 +102,8 @@ export function DataTable<T>({
   const paddingBottom = virtualized && rows.length ? virtualizer.getTotalSize() - rows[rows.length - 1].end : 0
 
   return (
-    <div className={cn('overflow-hidden rounded-xl border border-line bg-surface', className)}>
-      {toolbar ? <div className="border-b border-line p-3">{toolbar}</div> : null}
+    <div className={cn('overflow-hidden', variant === 'card' ? 'rounded-2xl border border-line/60 bg-surface shadow-soft' : 'bg-transparent', className)}>
+      {toolbar ? <div className={cn('border-b border-line/60', variant === 'card' ? 'p-3' : 'px-0 py-3')}>{toolbar}</div> : null}
 
       {selectable && someSelected ? (
         <div className="flex items-center gap-3 border-b border-line bg-accent/60 px-4 py-2.5">

@@ -138,6 +138,7 @@ export default function ClientsPage() {
   return (
     <div className="mx-auto max-w-[1440px] p-5 sm:p-6 lg:p-8">
       <PageHeader
+        eyebrow="Relationships"
         title="Clients"
         meta={<><span>{totals.clients} clients</span><span className="h-1 w-1 rounded-full bg-faint" /><span>{formatMoney(totals.outstanding, currency)} outstanding</span></>}
         actions={<Button size="sm" className="h-9" onClick={openNew}><UserPlus className="mr-1.5 h-3.5 w-3.5" /> New client</Button>}

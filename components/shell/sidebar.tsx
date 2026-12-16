@@ -31,7 +31,7 @@ import {
   User,
 } from 'lucide-react'
 
-const LOGO = 'https://res.cloudinary.com/dsijcu1om/image/upload/v1772089694/2_en3tei.png'
+const LOGO = '/jackisa-mark.svg'
 
 export interface SidebarProps {
   companyName: string
@@ -116,7 +116,7 @@ export function SidebarContent({
     cn(
       'group relative flex items-center gap-2.5 rounded-lg text-[13px] transition-colors duration-150',
       nested ? 'px-2.5 py-[7px]' : 'px-2.5 py-2',
-      active ? 'bg-white/[0.09] font-medium text-white' : 'text-white/52 hover:bg-white/[0.05] hover:text-white/85',
+      active ? 'bg-sidebar-accent font-medium text-sidebar-foreground' : 'text-sidebar-foreground/55 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground/85',
       collapsed && !mobile && !nested && 'justify-center px-0'
     )
 
@@ -126,7 +126,7 @@ export function SidebarContent({
       return (
         <Tooltip key={item.href}>
           <TooltipTrigger asChild>
-            <div className={cn(itemClass(false, nested), 'cursor-not-allowed text-white/22')} aria-disabled>
+            <div className={cn(itemClass(false, nested), 'cursor-not-allowed text-sidebar-foreground/35')} aria-disabled>
               <item.icon className={cn(nested ? 'h-4 w-4' : 'h-[18px] w-[18px]', 'shrink-0')} />
               {!collapsed || mobile ? <span className="truncate">{item.label}</span> : null}
               {!collapsed || mobile ? <ShieldCheck className="ml-auto h-3 w-3 shrink-0 opacity-40" /> : null}
@@ -181,16 +181,16 @@ export function SidebarContent({
           onClick={() => setOpenGroups((current) => ({ ...current, [group.label]: !open }))}
           className={cn(
             'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] transition-colors duration-150',
-            active ? 'text-white' : 'text-white/52 hover:bg-white/[0.05] hover:text-white/85'
+            active ? 'text-sidebar-foreground' : 'text-sidebar-foreground/55 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground/85'
           )}
           aria-expanded={open}
         >
           <group.icon className={cn('h-[18px] w-[18px] shrink-0', active ? 'text-primary' : 'opacity-80')} />
           <span className="flex-1 truncate text-left">{group.label}</span>
-          <ChevronDown className={cn('h-3.5 w-3.5 text-white/30 transition-transform duration-200', open && 'rotate-180')} />
+          <ChevronDown className={cn('h-3.5 w-3.5 text-sidebar-foreground/45 transition-transform duration-200', open && 'rotate-180')} />
         </button>
         {open ? (
-          <div className="relative ml-[19px] mt-0.5 space-y-0.5 border-l border-white/[0.07] pl-2.5">
+          <div className="relative ml-[19px] mt-0.5 space-y-0.5 border-l border-sidebar-border pl-2.5">
             {group.items.map((item) => renderItem(item, true))}
           </div>
         ) : null}
@@ -203,29 +203,30 @@ export function SidebarContent({
   return (
     <aside
       className={cn(
-        'flex h-full flex-col border-r border-white/[0.06] bg-[hsl(var(--sidebar-background))] text-sidebar-foreground transition-[width] duration-200',
+        'flex h-full flex-col rounded-2xl border border-sidebar-border bg-[hsl(var(--sidebar-background))] text-sidebar-foreground shadow-soft transition-[width] duration-200',
         collapsed && !mobile ? 'w-[72px]' : 'w-[264px]'
       )}
       aria-label="Main navigation"
     >
-      <div className={cn('flex items-center gap-2.5 px-4 pb-3 pt-4', collapsed && !mobile && 'justify-center px-0')}>
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] p-1.5 ring-1 ring-white/[0.08]">
+      <div className={cn('flex items-center gap-2.5 px-4 pb-3 pt-4', collapsed && !mobile && 'flex-col gap-2 px-0')}>
+        <div className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sidebar-accent/70 p-1.5 ring-1 ring-sidebar-border', collapsed && !mobile && 'h-8 w-8')}>
           <img src={companyLogo || LOGO} alt="" className="h-full w-full object-contain" />
         </div>
         {!collapsed || mobile ? (
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] font-semibold tracking-tight text-white">Jackisa Office</p>
-            <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-white/28">Enterprise</p>
+            <p className="truncate text-[13px] font-semibold tracking-tight text-sidebar-foreground">Jackisa Office</p>
+            <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-sidebar-foreground/45">Enterprise</p>
           </div>
         ) : null}
         {!mobile ? (
           <button
             type="button"
             onClick={toggleCollapsed}
-            className={cn('rounded-lg p-1.5 text-white/30 transition-colors hover:bg-white/[0.06] hover:text-white/70', collapsed && 'hidden')}
-            aria-label="Collapse sidebar"
+            className="rounded-lg p-1.5 text-sidebar-foreground/45 transition-colors hover:bg-sidebar-accent/70 hover:text-sidebar-foreground/70"
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            <PanelLeftClose className="h-4 w-4" />
+            {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
           </button>
         ) : null}
       </div>
@@ -234,15 +235,15 @@ export function SidebarContent({
         <div className="px-3">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button type="button" className="flex w-full items-center gap-2.5 rounded-xl border border-white/[0.06] bg-white/[0.04] px-2.5 py-2 text-left transition-colors hover:bg-white/[0.07]">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-blue-300">
+              <button type="button" className="flex w-full items-center gap-2.5 rounded-xl border border-sidebar-border bg-sidebar-accent/60 px-2.5 py-2 text-left transition-colors hover:bg-sidebar-accent/80">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary/10 text-sidebar-primary">
                   {currentCompany?.logo_url ? <img src={currentCompany.logo_url} alt="" className="h-5 w-5 rounded object-contain" /> : <Building2 className="h-3.5 w-3.5" />}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-white/90">{companyName}</p>
-                  <p className="text-[10px] text-white/28">Workspace</p>
+                  <p className="truncate text-xs font-medium text-sidebar-foreground/90">{companyName}</p>
+                  <p className="text-[10px] text-sidebar-foreground/45">Workspace</p>
                 </div>
-                <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-white/25" />
+                <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-sidebar-foreground/40" />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-56">
@@ -268,7 +269,7 @@ export function SidebarContent({
           type="button"
           onClick={onOpenCommand}
           className={cn(
-            'flex w-full items-center gap-2 rounded-lg border border-white/[0.05] bg-white/[0.03] px-2.5 py-2 text-left text-white/32 transition-colors hover:bg-white/[0.06] hover:text-white/65',
+            'flex w-full items-center gap-2 rounded-lg border border-sidebar-border bg-sidebar-accent/50 px-2.5 py-2 text-left text-sidebar-foreground/45 transition-colors hover:bg-sidebar-accent/70 hover:text-sidebar-foreground/70',
             collapsed && !mobile && 'justify-center px-0'
           )}
         >
@@ -276,7 +277,7 @@ export function SidebarContent({
           {!collapsed || mobile ? (
             <>
               <span className="flex-1 text-xs">Search</span>
-              <kbd className="rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[9px] text-white/30">⌘K</kbd>
+              <kbd className="rounded border border-sidebar-border bg-sidebar-accent/60 px-1.5 py-0.5 font-mono text-[9px] text-sidebar-foreground/45">⌘K</kbd>
             </>
           ) : null}
         </button>
@@ -286,9 +287,9 @@ export function SidebarContent({
         {sections.map((section) => (
           <div key={section.label}>
             {!collapsed || mobile ? (
-              <p className="mb-1.5 px-2.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-white/22">{section.label}</p>
+              <p className="mb-1.5 px-2.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-sidebar-foreground/35">{section.label}</p>
             ) : (
-              <div className="mx-auto mb-2 h-px w-6 bg-white/[0.06]" />
+              <div className="mx-auto mb-2 h-px w-6 bg-sidebar-accent/70" />
             )}
             <div className="space-y-0.5">
               {section.items.map((entry) => (isNavGroup(entry) ? renderGroup(entry) : renderItem(entry)))}
@@ -299,33 +300,33 @@ export function SidebarContent({
 
       {!collapsed || mobile ? (
         <div className="px-3 pb-2">
-          <Link href="/app/settings/license" onClick={onNavigate} className="flex items-center gap-2 rounded-lg border border-white/[0.06] bg-white/[0.03] px-2.5 py-2 transition-colors hover:bg-white/[0.06]">
-            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+          <Link href="/app/settings/license" onClick={onNavigate} className="flex items-center gap-2 rounded-lg border border-sidebar-border bg-sidebar-accent/50 px-2.5 py-2 transition-colors hover:bg-sidebar-accent/70">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-success" />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[11px] font-medium text-white/72">{tier ? tier.charAt(0).toUpperCase() + tier.slice(1) : 'Basic'} plan</p>
-              <p className="truncate text-[10px] text-white/28">{trial?.active ? `Trial · ${trial.daysLeft}d left` : 'Manage licence'}</p>
+              <p className="truncate text-[11px] font-medium text-sidebar-foreground/70">{tier ? tier.charAt(0).toUpperCase() + tier.slice(1) : 'Basic'} plan</p>
+              <p className="truncate text-[10px] text-sidebar-foreground/45">{trial?.active ? `Trial · ${trial.daysLeft}d left` : 'Manage licence'}</p>
             </div>
-            {badge ? <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-300">KYC</span> : null}
+            {badge ? <span className="rounded bg-warning-soft px-1.5 py-0.5 text-[9px] font-bold text-warning">KYC</span> : null}
           </Link>
         </div>
       ) : null}
 
-      <div className={cn('border-t border-white/[0.05] p-3', collapsed && !mobile && 'px-2')}>
+      <div className={cn('border-t border-sidebar-border p-3', collapsed && !mobile && 'px-2')}>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" className={cn('flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-white/[0.04]', collapsed && !mobile && 'justify-center px-0')}>
+            <button type="button" className={cn('flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-sidebar-accent/60', collapsed && !mobile && 'justify-center px-0')}>
               {userAvatar ? (
-                <img src={userAvatar} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover ring-2 ring-white/[0.08]" />
+                <img src={userAvatar} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover ring-2 ring-sidebar-border" />
               ) : (
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[11px] font-semibold text-blue-300 ring-2 ring-white/[0.06]">{initials(userName)}</div>
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sidebar-primary/10 text-[11px] font-semibold text-sidebar-primary ring-2 ring-sidebar-border">{initials(userName)}</div>
               )}
               {!collapsed || mobile ? (
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-white/85">{userName}</p>
-                  <p className="truncate text-[10px] text-white/28">{userEmail}</p>
+                  <p className="truncate text-xs font-medium text-sidebar-foreground/85">{userName}</p>
+                  <p className="truncate text-[10px] text-sidebar-foreground/45">{userEmail}</p>
                 </div>
               ) : null}
-              {!collapsed || mobile ? <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-white/25" /> : null}
+              {!collapsed || mobile ? <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-sidebar-foreground/40" /> : null}
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" side="top" className="w-56">
@@ -344,7 +345,7 @@ export function SidebarContent({
 
 export function Sidebar(props: SidebarProps) {
   return (
-    <div className="hidden h-dvh shrink-0 lg:block">
+    <div className="hidden h-dvh shrink-0 p-3 lg:block">
       <SidebarContent {...props} />
     </div>
   )

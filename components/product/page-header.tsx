@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react'
 
 export type PageHeaderProps = {
   title: string
+  eyebrow?: React.ReactNode
   meta?: React.ReactNode
   breadcrumb?: { label: string; href?: string }[]
   actions?: React.ReactNode
@@ -11,9 +12,9 @@ export type PageHeaderProps = {
   className?: string
 }
 
-export function PageHeader({ title, meta, breadcrumb, actions, tabs, className }: PageHeaderProps) {
+export function PageHeader({ title, eyebrow, meta, breadcrumb, actions, tabs, className }: PageHeaderProps) {
   return (
-    <div className={cn('mb-6', className)}>
+    <div className={cn('mb-7 border-b border-line/70 pb-5', className)}>
       {breadcrumb?.length ? (
         <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-1 text-[11px] text-muted-foreground">
           {breadcrumb.map((item, index) => (
@@ -26,8 +27,9 @@ export function PageHeader({ title, meta, breadcrumb, actions, tabs, className }
       ) : null}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h1 className="type-title text-foreground">{title}</h1>
-          {meta ? <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">{meta}</div> : null}
+          {eyebrow ? <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-primary">{eyebrow}</p> : null}
+          <h1 className="text-[1.75rem] font-semibold leading-[1.1] tracking-[-0.045em] text-foreground sm:text-[2rem]">{title}</h1>
+          {meta ? <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">{meta}</div> : null}
         </div>
         {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
       </div>

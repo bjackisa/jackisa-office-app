@@ -7,11 +7,11 @@ import { useLicense } from '@/lib/lic/useLicense'
 import { profileFor } from '@/lib/industries'
 import { useCompanyQuery } from '@/lib/data/query'
 import { attentionFromDashboard, fetchDashboard, fetchWorkspaceOverview } from '@/lib/data/dashboard'
-import { formatMoney, formatNumber, formatRelativeTime } from '@/lib/format'
+import { formatMoney, formatRelativeTime } from '@/lib/format'
 import { PageHeader } from '@/components/product/page-header'
-import { MetricCard } from '@/components/product/metric-card'
 import { SectionCard } from '@/components/product/section-card'
 import { ChartCard } from '@/components/product/chart-card'
+import { MonthSummary } from '@/components/product/month-summary'
 import { CashFlowChart, DonutChart } from '@/components/product/charts'
 import { DataTable, type DataTableColumn } from '@/components/product/data-table'
 import { AttentionList } from '@/components/product/attention-list'
@@ -34,8 +34,6 @@ import {
   HardDrive,
   Headphones,
   RefreshCw,
-  TrendingDown,
-  TrendingUp,
   Users,
   Wallet,
 } from 'lucide-react'
@@ -90,8 +88,6 @@ export default function DashboardPage() {
   if (!data) return null
 
   const attention = attentionFromDashboard(data, { licenceDays: daysRemaining })
-  const collectedTrend = data.cashFlow.map((point) => point.collected)
-  const expenseTrend = data.cashFlow.map((point) => point.spent)
 
   const invoiceColumns: DataTableColumn<(typeof data.invoices)[number]>[] = [
     {
@@ -110,11 +106,11 @@ export default function DashboardPage() {
   ]
 
   const storagePercent = workspace?.storage && workspace.storage.total > 0 ? (workspace.storage.used / workspace.storage.total) * 100 : 0
-  const fundValue = workspace?.fund ? workspace.fund.total_assets - workspace.fund.total_liabilities : 0
 
   return (
     <div className="mx-auto max-w-[1440px] p-5 sm:p-6 lg:p-8">
       <PageHeader
+        eyebrow="Command center"
         title={`${greeting}, ${firstName}`}
         meta={
           <>
@@ -129,11 +125,11 @@ export default function DashboardPage() {
         }
         actions={
           <>
-            <Button variant="outline" size="sm" onClick={refresh} disabled={dashboard.isFetching} className="h-9">
+            <Button variant="outline" size="sm" onClick={refresh} disabled={dashboard.isFetching} className="h-9 rounded-full">
               <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${dashboard.isFetching ? 'animate-spin' : ''}`} />
               Refresh
             </Button>
-            <Button asChild size="sm" className="h-9">
+            <Button asChild size="sm" className="h-9 rounded-full">
               <Link href="/app/accounting/invoices?new=1">
                 <FileText className="mr-1.5 h-3.5 w-3.5" /> New invoice
               </Link>
@@ -142,46 +138,37 @@ export default function DashboardPage() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <MetricCard
-          label="Collected this month"
-          value={formatMoney(data.metrics.collected, 'UGX', true)}
-          icon={TrendingUp}
-          trend={collectedTrend}
-          delta={{ value: data.metrics.collectedDelta, direction: data.metrics.collectedDelta >= 0 ? 'up' : 'down', label: 'vs last month' }}
-          href="/app/payments"
-          tone="success"
-        />
-        <MetricCard
-          label="Outstanding"
-          value={formatMoney(data.metrics.outstanding, 'UGX', true)}
-          icon={FileText}
-          hint={`${data.metrics.outstandingCount} open invoices`}
-          href="/app/accounting/invoices"
-          tone={data.metrics.overdueCount ? 'warning' : 'default'}
-        />
-        <MetricCard
-          label="Expenses this month"
-          value={formatMoney(data.metrics.expenses, 'UGX', true)}
-          icon={TrendingDown}
-          trend={expenseTrend}
-          delta={{ value: data.metrics.expensesDelta, direction: data.metrics.expensesDelta <= 0 ? 'down' : 'up', label: 'vs last month' }}
-          href="/app/accounting/expenses"
-          tone="warning"
-        />
-        <MetricCard
-          label="Net cash"
-          value={formatMoney(data.metrics.net, 'UGX', true)}
-          icon={Wallet}
-          hint={`${formatNumber(data.metrics.clients)} clients · ${formatNumber(data.metrics.employees)} team`}
-          href="/app/accounting"
-          tone={data.metrics.net >= 0 ? 'success' : 'danger'}
-        />
+      <MonthSummary
+        month={new Date().toLocaleDateString('en-GB', { month: 'long' })}
+        net={data.metrics.net}
+        collected={data.metrics.collected}
+        spent={data.metrics.expenses}
+        outstanding={data.metrics.outstanding}
+        overdue={data.metrics.overdue}
+        openInvoices={data.metrics.outstandingCount}
+        clients={data.metrics.clients}
+        employees={data.metrics.employees}
+        delta={data.metrics.collectedDelta}
+        cashFlow={data.cashFlow}
+      />
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <span className="mr-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Shortcuts</span>
+        {QUICK_ACTIONS.map((action) => (
+          <Link
+            key={action.label}
+            href={action.href}
+            className="group inline-flex items-center gap-2 rounded-full border border-line/70 bg-surface px-3 py-1.5 text-[11px] font-medium text-muted-foreground shadow-soft transition-colors hover:border-line-strong hover:text-foreground"
+          >
+            <action.icon className="h-3.5 w-3.5 text-faint transition-colors group-hover:text-primary" />
+            {action.label}
+          </Link>
+        ))}
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="mt-5 grid gap-4 xl:grid-cols-12">
         <ChartCard
-          className="xl:col-span-2"
+          className="xl:col-span-8"
           title="Cash flow"
           description="Collections and spending, last six months"
           action={<Badge variant="secondary" className="text-[10px] font-medium">6 months</Badge>}
@@ -196,6 +183,7 @@ export default function DashboardPage() {
         </ChartCard>
 
         <SectionCard
+          className="xl:col-span-4"
           title="Needs attention"
           description="Items that need a decision"
           action={<Badge variant="secondary" className="text-[10px] font-medium">{attention.length}</Badge>}
@@ -205,15 +193,16 @@ export default function DashboardPage() {
         </SectionCard>
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="mt-4 grid gap-4 xl:grid-cols-12">
         <SectionCard
-          className="xl:col-span-2"
+          className="xl:col-span-8"
           title="Recent invoices"
           description="Latest billing activity"
           action={<Link href="/app/accounting/invoices" className="text-[11px] font-medium text-primary hover:underline">View all</Link>}
           noPadding
         >
           <DataTable
+            variant="flush"
             data={data.invoices.slice(0, 6)}
             columns={invoiceColumns}
             getRowId={(invoice) => invoice.id}
@@ -235,7 +224,7 @@ export default function DashboardPage() {
           />
         </SectionCard>
 
-        <div className="space-y-4">
+        <div className="space-y-4 xl:col-span-4">
           <SectionCard title="Activity" action={<Badge variant="secondary" className="text-[10px] font-medium">{data.activity.length}</Badge>}>
             <ActivityFeed
               compact
@@ -264,7 +253,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-4 grid gap-4 md:grid-cols-3">
         <SectionCard title="Receivables" description="Invoice mix" action={<BarChart3 className="h-3.5 w-3.5 text-faint" />}>
           <DonutChart data={data.composition} height={168} valueFormatter={(value) => formatMoney(value, 'UGX', true)} />
           <div className="mt-2 space-y-1.5">
@@ -280,28 +269,9 @@ export default function DashboardPage() {
         <SectionCard title="Subscription" action={<StatusBadge status={workspace?.subscription?.status || 'inactive'} />}>
           <p className="text-2xl font-semibold capitalize tracking-tight">{workspace?.subscription?.tier || tier || 'Basic'}</p>
           <p className="mt-1 text-[11px] text-muted-foreground">{data.metrics.employees} team members · {workspace?.subscription?.status || 'No subscription'}</p>
-          <Button asChild variant="outline" size="sm" className="mt-4 w-full">
+          <Button asChild variant="outline" size="sm" className="mt-4 w-full rounded-full">
             <Link href="/app/settings/subscription">Manage plan</Link>
           </Button>
-        </SectionCard>
-
-        <SectionCard title="Investment fund" action={workspace?.fund ? <Badge variant="secondary" className="text-[10px]">{workspace.ecosystemToday} events</Badge> : null}>
-          {workspace?.fund ? (
-            <>
-              <p className="truncate text-[13px] font-medium">{workspace.fund.fund_name || 'Workspace fund'}</p>
-              <p className="mt-1 font-mono text-xl font-semibold tabular-nums">{formatMoney(fundValue, workspace.fund.currency, true)}</p>
-              <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
-                <span>NAV {workspace.fund.nav_per_unit.toFixed(2)}</span>
-                <span className={workspace.fund.trailing_annual_return >= 0 ? 'text-success' : 'text-danger'}>{workspace.fund.trailing_annual_return >= 0 ? '+' : ''}{(workspace.fund.trailing_annual_return * 100).toFixed(1)}%</span>
-              </div>
-              <Button asChild variant="outline" size="sm" className="mt-4 w-full"><Link href="/app/investment">Open fund</Link></Button>
-            </>
-          ) : (
-            <>
-              <p className="text-[13px] text-muted-foreground">No fund yet.</p>
-              <Button asChild variant="outline" size="sm" className="mt-4 w-full"><Link href="/app/investment">Create a fund</Link></Button>
-            </>
-          )}
         </SectionCard>
 
         <SectionCard title="Storage" action={<HardDrive className="h-3.5 w-3.5 text-faint" />}>
@@ -311,19 +281,6 @@ export default function DashboardPage() {
           <p className="mt-2 text-[11px] text-muted-foreground">{storagePercent.toFixed(0)}% of your plan</p>
         </SectionCard>
       </div>
-
-      <SectionCard className="mt-4" title="Quick actions" description="Common tasks in this workspace">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-          {QUICK_ACTIONS.map((action) => (
-            <Link key={action.label} href={action.href} className="group flex items-center gap-2.5 rounded-lg border border-line bg-surface px-3 py-2.5 transition-colors hover:border-line-strong hover:bg-surface-2">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
-                <action.icon className="h-3.5 w-3.5" />
-              </div>
-              <span className="truncate text-[12px] font-medium">{action.label}</span>
-            </Link>
-          ))}
-        </div>
-      </SectionCard>
     </div>
   )
 }

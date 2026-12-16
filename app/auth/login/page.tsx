@@ -160,7 +160,7 @@ export default function LoginPage() {
         <span className="h-px flex-1 bg-line" />
       </div>
 
-      <ContinueWithJackisa redirect={`${typeof window !== 'undefined' ? window.location.origin : ''}/auth/callback`} />
+      <ContinueWithJackisa />
 
       <p className="mt-6 text-center text-[12px] text-muted-foreground">
         New to Jackisa Office? <Link href="/auth/register" className="font-semibold text-primary hover:underline">Create an account</Link>

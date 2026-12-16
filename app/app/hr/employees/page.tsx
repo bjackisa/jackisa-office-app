@@ -421,6 +421,7 @@ export default function EmployeesPage() {
   return (
     <div className="mx-auto max-w-[1440px] p-5 sm:p-6 lg:p-8">
       <PageHeader
+        eyebrow="People"
         title="Employees"
         meta={<><span>{employees.length} team members</span><span className="h-1 w-1 rounded-full bg-faint" /><span>{departments.length} departments</span></>}
         actions={

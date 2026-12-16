@@ -6,6 +6,7 @@ export type DashboardInvoice = {
   customer_name: string
   total_amount: number
   paid_amount: number
+  outstanding_amount: number | null
   status: string
   due_date: string
   invoice_date: string
@@ -31,14 +32,26 @@ export type DashboardExpense = {
   status: string
 }
 
+export type DashboardCreditNote = {
+  id: string
+  invoice_id: string | null
+  invoice_number: string | null
+  amount: number
+  credit_date: string
+  status: string
+  payment_id: string | null
+  customer_name: string | null
+  payment_method: string | null
+}
+
 export type DashboardData = {
   metrics: {
     collected: number
-    collectedDelta: number
+    collectedDelta: number | null
     outstanding: number
     outstandingCount: number
     expenses: number
-    expensesDelta: number
+    expensesDelta: number | null
     net: number
     overdue: number
     overdueCount: number
@@ -74,10 +87,10 @@ export async function fetchDashboard({ companyId }: { companyId: string }): Prom
   const prevMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1)
   const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1)
 
-  const [invoicesRes, expensesRes, paymentsRes, payrollRes, clientsRes, employeesRes] = await Promise.all([
+  const [invoicesRes, expensesRes, paymentsRes, creditNotesRes, payrollRes, customersRes, employeesRes] = await Promise.all([
     supabase
       .from('invoices')
-      .select('id, invoice_number, customer_name, total_amount, paid_amount, status, due_date, invoice_date')
+      .select('id, invoice_number, customer_name, total_amount, paid_amount, outstanding_amount, status, due_date, invoice_date')
       .eq('company_id', companyId)
       .order('invoice_date', { ascending: false })
       .limit(500),
@@ -94,51 +107,77 @@ export async function fetchDashboard({ companyId }: { companyId: string }): Prom
       .order('initiated_at', { ascending: false })
       .limit(500),
     supabase
+      .from('credit_notes')
+      .select('id, invoice_id, invoice_number, amount, credit_date, status, payment_id, customer_name, payment_method')
+      .eq('company_id', companyId)
+      .eq('status', 'approved')
+      .order('credit_date', { ascending: false })
+      .limit(500),
+    supabase
       .from('payroll_runs')
       .select('id, status, period_start, period_end, total_net, employee_count')
       .eq('company_id', companyId)
       .order('created_at', { ascending: false })
       .limit(3),
-    supabase.from('clients').select('id', { count: 'exact', head: true }).eq('company_id', companyId),
+    supabase.from('customers').select('id', { count: 'exact', head: true }).eq('company_id', companyId).in('role', ['customer', 'both']),
     supabase.from('company_employees').select('id', { count: 'exact', head: true }).eq('company_id', companyId).eq('status', 'active'),
   ])
 
   const invoices = (invoicesRes.data || []) as DashboardInvoice[]
   const expenses = (expensesRes.data || []) as DashboardExpense[]
   const payments = (paymentsRes.data || []) as DashboardPayment[]
+  const creditNotes = (creditNotesRes.data || []) as DashboardCreditNote[]
   const payroll = (payrollRes.data || []) as DashboardData['payroll']
 
-  const successfulCollections = payments.filter((p) => p.direction === 'collection' && p.status === 'success')
-  const collected = successfulCollections
-    .filter((p) => new Date(p.initiated_at) >= monthStart)
-    .reduce((sum, p) => sum + Number(p.gross_amount || 0), 0)
-  const previousCollected = successfulCollections
-    .filter((p) => new Date(p.initiated_at) >= prevMonthStart && new Date(p.initiated_at) < monthStart)
-    .reduce((sum, p) => sum + Number(p.gross_amount || 0), 0)
+  const nextMonthStart = new Date(now.getFullYear(), now.getMonth() + 1, 1)
+  const collectionPayments = payments.filter((p) => p.direction === 'collection' && p.status === 'success')
+  const paymentIdsInCreditNotes = new Set(creditNotes.map((note) => note.payment_id).filter(Boolean))
+  const collectionsBetween = (from: Date, to: Date) => {
+    const fromNotes = creditNotes
+      .filter((note) => {
+        const date = new Date(note.credit_date)
+        return date >= from && date < to
+      })
+      .reduce((sum, note) => sum + Number(note.amount || 0), 0)
+    const fromPayments = collectionPayments
+      .filter((payment) => {
+        if (payment.module === 'invoicing' || paymentIdsInCreditNotes.has(payment.id)) return false
+        const date = new Date(payment.initiated_at)
+        return date >= from && date < to
+      })
+      .reduce((sum, payment) => sum + Number(payment.gross_amount || 0), 0)
+    return fromNotes + fromPayments
+  }
+  const collected = collectionsBetween(monthStart, nextMonthStart)
+  const previousCollected = collectionsBetween(prevMonthStart, monthStart)
 
-  const monthExpenses = expenses.filter((e) => new Date(e.expense_date) >= monthStart && e.status !== 'rejected')
-  const prevMonthExpenses = expenses.filter((e) => new Date(e.expense_date) >= prevMonthStart && new Date(e.expense_date) < monthStart && e.status !== 'rejected')
+  const excludedExpense = (status: string) => status === 'rejected' || status === 'cancelled'
+  const monthExpenses = expenses.filter((e) => new Date(e.expense_date) >= monthStart && !excludedExpense(e.status))
+  const prevMonthExpenses = expenses.filter((e) => new Date(e.expense_date) >= prevMonthStart && new Date(e.expense_date) < monthStart && !excludedExpense(e.status))
   const expenseTotal = monthExpenses.reduce((sum, e) => sum + Number(e.amount || 0), 0)
   const prevExpenseTotal = prevMonthExpenses.reduce((sum, e) => sum + Number(e.amount || 0), 0)
 
-  const openInvoices = invoices.filter((invoice) => !['paid', 'cancelled', 'draft'].includes(invoice.status))
-  const outstanding = openInvoices.reduce((sum, invoice) => sum + Math.max(Number(invoice.total_amount || 0) - Number(invoice.paid_amount || 0), 0), 0)
+  const balance = (invoice: DashboardInvoice) =>
+    Math.max(Number(invoice.outstanding_amount ?? Number(invoice.total_amount || 0) - Number(invoice.paid_amount || 0)), 0)
+  const openInvoices = invoices.filter((invoice) => ['approved', 'partially_paid', 'overdue'].includes(invoice.status))
+  const outstanding = openInvoices.reduce((sum, invoice) => sum + balance(invoice), 0)
   const overdueInvoices = openInvoices.filter((invoice) => invoice.due_date && new Date(invoice.due_date) < now)
 
   const cashFlow = Array.from({ length: 6 }).map((_, index) => {
     const date = new Date(sixMonthsAgo.getFullYear(), sixMonthsAgo.getMonth() + index, 1)
     const key = monthKey(date)
-    const collectedInMonth = successfulCollections
-      .filter((p) => monthKey(new Date(p.initiated_at)) === key)
-      .reduce((sum, p) => sum + Number(p.gross_amount || 0), 0)
+    const monthEnd = new Date(date.getFullYear(), date.getMonth() + 1, 1)
+    const collectedInMonth = collectionsBetween(date, monthEnd)
     const spentInMonth = expenses
-      .filter((e) => e.status !== 'rejected' && monthKey(new Date(e.expense_date)) === key)
+      .filter((e) => !excludedExpense(e.status) && monthKey(new Date(e.expense_date)) === key)
       .reduce((sum, e) => sum + Number(e.amount || 0), 0)
     return { label: MONTHS[date.getMonth()], collected: collectedInMonth, spent: spentInMonth }
   })
 
-  const paid = invoices.filter((invoice) => invoice.status === 'paid').reduce((sum, invoice) => sum + Number(invoice.total_amount || 0), 0)
-  const overdue = overdueInvoices.reduce((sum, invoice) => sum + Math.max(Number(invoice.total_amount || 0) - Number(invoice.paid_amount || 0), 0), 0)
+  const paid = invoices
+    .filter((invoice) => invoice.status !== 'cancelled')
+    .reduce((sum, invoice) => sum + Number(invoice.paid_amount || 0), 0)
+  const overdue = overdueInvoices.reduce((sum, invoice) => sum + balance(invoice), 0)
   const notYetDue = outstanding - overdue
   const composition = [
     { name: 'Paid', value: paid },
@@ -147,6 +186,15 @@ export async function fetchDashboard({ companyId }: { companyId: string }): Prom
   ].filter((item) => item.value > 0)
 
   const activity: DashboardData['activity'] = [
+    ...creditNotes.slice(0, 8).map((note) => ({
+      id: `credit-${note.id}`,
+      title: `Payment received${note.invoice_number ? ` · ${note.invoice_number}` : ''}`,
+      meta: `${note.customer_name || 'Invoice collection'} · ${note.payment_method || 'Payment'}`,
+      time: note.credit_date,
+      href: '/app/accounting/invoices',
+      tone: 'success' as const,
+      kind: 'payment' as const,
+    })),
     ...payments.slice(0, 8).map((payment) => ({
       id: `payment-${payment.id}`,
       title: payment.description || (payment.direction === 'collection' ? 'Payment collected' : 'Payment sent'),
@@ -181,15 +229,15 @@ export async function fetchDashboard({ companyId }: { companyId: string }): Prom
   return {
     metrics: {
       collected,
-      collectedDelta: previousCollected ? ((collected - previousCollected) / previousCollected) * 100 : 0,
+      collectedDelta: previousCollected ? ((collected - previousCollected) / previousCollected) * 100 : null,
       outstanding,
       outstandingCount: openInvoices.length,
       expenses: expenseTotal,
-      expensesDelta: prevExpenseTotal ? ((expenseTotal - prevExpenseTotal) / prevExpenseTotal) * 100 : 0,
+      expensesDelta: prevExpenseTotal ? ((expenseTotal - prevExpenseTotal) / prevExpenseTotal) * 100 : null,
       net: collected - expenseTotal,
       overdue,
       overdueCount: overdueInvoices.length,
-      clients: clientsRes.count || 0,
+      clients: customersRes.count || 0,
       employees: employeesRes.count || 0,
     },
     cashFlow,

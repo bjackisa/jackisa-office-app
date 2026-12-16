@@ -74,11 +74,14 @@ export default function InvoicesPage() {
   }), [invoices, search, statusFilter])
 
   const active = invoices.filter((invoice) => invoice.status !== 'cancelled')
+  const open = active.filter((invoice) => ['approved', 'partially_paid', 'overdue'].includes(String(invoice.status)))
+  const balance = (invoice: any) => Number(invoice.outstanding_amount ?? Number(invoice.total_amount || 0) - Number(invoice.paid_amount || 0))
+  const today = new Date()
   const totals = {
     invoiced: active.reduce((sum, invoice) => sum + Number(invoice.total_amount || 0), 0),
     collected: invoices.reduce((sum, invoice) => sum + Number(invoice.paid_amount || 0), 0),
-    outstanding: active.filter((invoice) => ['approved', 'partially_paid', 'overdue'].includes(String(invoice.status))).reduce((sum, invoice) => sum + Number(invoice.outstanding_amount || 0), 0),
-    overdue: invoices.filter((invoice) => invoice.status === 'overdue').reduce((sum, invoice) => sum + Number(invoice.outstanding_amount || 0), 0),
+    outstanding: open.reduce((sum, invoice) => sum + balance(invoice), 0),
+    overdue: open.filter((invoice) => invoice.due_date && new Date(invoice.due_date) < today).reduce((sum, invoice) => sum + balance(invoice), 0),
   }
 
   const openNew = () => { setEditing(null); setDialogOpen(true) }
@@ -177,6 +180,7 @@ export default function InvoicesPage() {
   return (
     <div className="mx-auto max-w-[1440px] p-5 sm:p-6 lg:p-8">
       <PageHeader
+        eyebrow="Billing"
         title="Invoices"
         meta={<><span>{invoices.length} invoices</span><span className="h-1 w-1 rounded-full bg-faint" /><span>{formatMoney(totals.outstanding, currency)} outstanding</span></>}
         actions={<Button size="sm" className="h-9" onClick={openNew}><Plus className="mr-1.5 h-3.5 w-3.5" /> New invoice</Button>}

@@ -75,7 +75,7 @@ export function Topbar({
   const trail = findNavTrail(pathname)
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface/85 px-3 backdrop-blur-xl sm:px-5">
+    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line/70 bg-background/80 px-4 backdrop-blur-xl sm:px-6">
       <div className="flex min-w-0 items-center gap-2.5">
         <Button variant="ghost" size="icon" className="h-9 w-9 lg:hidden" onClick={onOpenMobile} aria-label="Open navigation">
           <Menu className="h-5 w-5" />
@@ -100,7 +100,7 @@ export function Topbar({
         <button
           type="button"
           onClick={onOpenCommand}
-          className="hidden h-9 items-center gap-2 rounded-lg border border-line bg-surface-2 px-3 text-xs text-muted-foreground transition-colors hover:border-line-strong hover:text-foreground md:flex"
+          className="hidden h-9 items-center gap-2 rounded-full border border-line bg-surface px-3.5 text-xs text-muted-foreground shadow-soft transition-colors hover:border-line-strong hover:text-foreground md:flex"
         >
           <Search className="h-3.5 w-3.5" />
           <span className="w-24 text-left lg:w-32">Search</span>
@@ -115,7 +115,7 @@ export function Topbar({
           <Tooltip>
             <TooltipTrigger asChild>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" className="ml-1 h-9 gap-1.5 px-2.5 sm:px-3">
+                <Button size="sm" className="ml-1 h-9 gap-1.5 rounded-full px-3 sm:px-4">
                   <Plus className="h-4 w-4" />
                   <span className="hidden sm:inline">New</span>
                 </Button>

@@ -1,17 +1,17 @@
 import Link from 'next/link'
 import { ArrowLeft, Check, ShieldCheck } from 'lucide-react'
 
-const LOGO = 'https://res.cloudinary.com/dsijcu1om/image/upload/v1772089694/2_en3tei.png'
+const LOGO = '/jackisa-mark.svg'
 
 export function AuthShell({ children, wide = false }: { children: React.ReactNode; wide?: boolean }) {
   return (
     <div className="min-h-dvh bg-background lg:grid lg:grid-cols-[1.02fr_1fr]">
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-[hsl(222_40%_8%)] p-10 text-white lg:flex xl:p-14">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,hsl(217_91%_60%/0.14),transparent_55%)]" />
-        <div className="pointer-events-none absolute inset-0 opacity-[0.05]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '28px 28px' }} />
+      <aside className="mesh-ink grain relative hidden flex-col justify-between overflow-hidden p-10 text-white lg:flex xl:p-14">
+        <div className="pointer-events-none absolute inset-0 hero-grid opacity-60" />
+        <div className="pointer-events-none absolute -left-24 bottom-20 h-80 w-80 rounded-full bg-blue-500/20 blur-[100px]" />
         <div className="relative">
           <Link href="/" className="inline-flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.06] p-1.5 ring-1 ring-white/10">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.08] p-1 ring-1 ring-white/15">
               <img src={LOGO} alt="" className="h-full w-full object-contain" />
             </span>
             <span className="text-[15px] font-semibold tracking-tight">Jackisa Office</span>
@@ -20,8 +20,9 @@ export function AuthShell({ children, wide = false }: { children: React.ReactNod
 
         <div className="relative max-w-md">
           <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-blue-300/70">Business operations</p>
-          <h2 className="mt-4 text-4xl font-semibold leading-[1.08] tracking-[-0.035em] xl:text-[2.75rem]">
-            The calm way to run the whole business.
+          <h2 className="mt-4 text-4xl font-semibold leading-[1.02] tracking-[-0.045em] xl:text-[3.1rem]">
+            The calm way to run
+            <span className="mt-1 block font-editorial italic text-white/50">the whole business.</span>
           </h2>
           <p className="mt-4 text-sm leading-relaxed text-white/45">
             Finance, people, payments and compliance in one connected workspace.
@@ -42,10 +43,10 @@ export function AuthShell({ children, wide = false }: { children: React.ReactNod
         </div>
       </aside>
 
-      <main className="flex min-h-dvh flex-col">
+      <main className="mesh-light flex min-h-dvh flex-col">
         <header className="flex h-16 items-center justify-between px-5 sm:px-8">
           <Link href="/" className="flex items-center gap-2.5 lg:hidden">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[hsl(222_40%_8%)] p-1.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#070b14] p-1">
               <img src={LOGO} alt="" className="h-full w-full object-contain" />
             </span>
             <span className="text-[13px] font-semibold">Jackisa Office</span>
@@ -58,7 +59,7 @@ export function AuthShell({ children, wide = false }: { children: React.ReactNod
           <div className={wide ? 'w-full max-w-[680px]' : 'w-full max-w-[420px]'}>{children}</div>
         </div>
         <footer className="px-5 pb-5 text-center text-[10px] text-muted-foreground sm:px-8">
-          By continuing you agree to our <Link href="/terms" className="underline underline-offset-2 hover:text-foreground">Terms</Link> and <Link href="/privacy" className="underline underline-offset-2 hover:text-foreground">Privacy Policy</Link>.
+          By continuing you agree to our <Link href="/legal/terms" className="underline underline-offset-2 hover:text-foreground">Terms</Link> and <Link href="/legal/privacy" className="underline underline-offset-2 hover:text-foreground">Privacy Policy</Link>.
         </footer>
       </main>
     </div>
