@@ -85,3 +85,5 @@
 - Top plan is **Platinum** (`platinum_1m`/`platinum_12m`); marketing previously called it Enterprise. Never present Enterprise as a plan. `lib/lic/features.ts` still has an internal `enterprise` rank for legacy only.
 - Feature denials must be explained by `useLicense().access(slug)` (`tier`/`kind`/`role`/`override`/`licence`). Only `tier` shows an upgrade CTA; `LicenseGate` and sidebar tooltips must not say "higher plan" for workspace-type or role blocks.
 - Education/students/coursework are allowed for `company` kind (plus institution/ngo), so Growth/Platinum company workspaces can use the education module.
+- `users.role='super_admin'` bypasses all feature gates (tier, kind, role, lapsed licence) in both the client context and `requireFeature()`; server guard also bypasses membership.
+- Jackisa Technologies is company-verified (gold badge) as of 2026-12-16.
