@@ -30,7 +30,7 @@ function shell(heading: string, bodyHtml: string): string {
       ${bodyHtml}
     </div>
     <p style="text-align:center;color:#94a3b8;font-size:12px;margin:18px 0 0">
-      Sent by ${BRAND} &middot; <a href="${BRAND_URL}" style="color:#94a3b8">${BRAND_URL}</a>
+      Sent by ${BRAND} &middot; <a href="${BRAND_URL}" style="color:#94a3b8">${BRAND_URL}</a><br>Powered by Jackisa Technologies
     </p>
   </div>
 </body></html>`
