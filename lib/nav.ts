@@ -77,6 +77,7 @@ export const ROUTE_FEATURE: Record<string, string> = {
   '/app/education/coursework': 'coursework',
   '/app/sales': 'sales',
   '/app/sales/commissions': 'commissions',
+  '/app/sales/jumia': 'sales',
   '/app/affiliate': 'affiliate',
   '/app/investment': 'investment',
   '/app/investment/my-portfolio': 'unit_trust',
@@ -202,6 +203,7 @@ export const NAV_SECTIONS: NavSection[] = [
         items: [
           { label: 'Overview', href: '/app/sales', icon: TrendingUp, feature: 'sales' },
           { label: 'Sales orders', href: '/app/sales/orders', icon: ShoppingCart, feature: 'sales' },
+          { label: 'Jumia orders', href: '/app/sales/jumia', icon: Package, feature: 'sales' },
           { label: 'Commissions', href: '/app/sales/commissions', icon: DollarSign, feature: 'commissions' },
           { label: 'Store commissions', href: '/app/sales/commission', icon: PercentIcon, superAdminOnly: true },
         ],
