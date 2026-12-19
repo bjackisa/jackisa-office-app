@@ -83,6 +83,7 @@ export function AppShell({
     userEmail: user?.email || '',
     userAvatar: user?.avatar_url,
     isSuperAdmin: user?.role === 'super_admin',
+    userVerified: user?.kyc_status === 'verified',
     onLogout: logout,
     onOpenCommand: () => setCommandOpen(true),
   }

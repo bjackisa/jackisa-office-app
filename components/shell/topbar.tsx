@@ -223,10 +223,15 @@ export function Topbar({
                 <VerificationBadge
                   kind={isSuperAdmin ? 'super_admin' : 'individual'}
                   verified={isSuperAdmin || userVerified}
-                  showLabel={isSuperAdmin}
+                  showLabel
                 />
               </div>
               <p className="truncate text-xs text-muted-foreground">{userEmail}</p>
+              {companyVerified ? (
+                <div className="mt-1.5">
+                  <VerificationBadge kind="company" verified showLabel />
+                </div>
+              ) : null}
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuLabel className="px-2 pb-1 pt-1 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Workspaces</DropdownMenuLabel>

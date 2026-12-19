@@ -38,6 +38,7 @@ export interface SidebarProps {
   userEmail: string
   userAvatar?: string | null
   isSuperAdmin?: boolean
+  userVerified?: boolean
   onLogout?: () => void
   onOpenCommand: () => void
   onNavigate?: () => void
@@ -49,6 +50,7 @@ export function SidebarContent({
   userEmail,
   userAvatar,
   isSuperAdmin = false,
+  userVerified = false,
   onLogout,
   onOpenCommand,
   onNavigate,
@@ -300,7 +302,10 @@ export function SidebarContent({
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-1 truncate text-xs font-medium text-sidebar-foreground/85">
                     {userName}
-                    {isSuperAdmin ? <VerificationBadge kind="super_admin" verified /> : null}
+                    <VerificationBadge
+                      kind={isSuperAdmin ? 'super_admin' : 'individual'}
+                      verified={isSuperAdmin || userVerified}
+                    />
                   </p>
                   <p className="truncate text-[10px] text-sidebar-foreground/45">{userEmail}</p>
                 </div>
@@ -312,7 +317,11 @@ export function SidebarContent({
             <DropdownMenuLabel className="font-normal">
               <div className="flex items-center gap-1.5">
                 <p className="text-sm font-semibold text-foreground">{userName}</p>
-                {isSuperAdmin ? <VerificationBadge kind="super_admin" verified showLabel /> : null}
+                <VerificationBadge
+                  kind={isSuperAdmin ? 'super_admin' : 'individual'}
+                  verified={isSuperAdmin || userVerified}
+                  showLabel
+                />
               </div>
               <p className="truncate text-[11px] text-muted-foreground">{userEmail}</p>
             </DropdownMenuLabel>
