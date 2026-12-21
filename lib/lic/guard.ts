@@ -12,6 +12,7 @@ import { adminClient, adminAvailable } from './peer'
 import { getCaller, getMembership } from './serverAuth'
 import { hasFeature, registerFeatureCatalogue, type GateContext } from './features'
 import { profileFor } from '@/lib/industries'
+import { isPlatformAdmin } from '@/lib/platform-admin'
 
 export interface FeatureGate {
   callerId: string
@@ -41,7 +42,11 @@ export async function requireFeature(
     db.from('users').select('role, is_active').eq('id', caller.id).maybeSingle(),
     getMembership(caller.id, companyId),
   ])
-  const isSuperAdmin = String((userRow as any)?.role || '').toLowerCase() === 'super_admin' && (userRow as any)?.is_active !== false
+  const isSuperAdmin = isPlatformAdmin({
+    email: caller.email,
+    role: (userRow as any)?.role,
+    is_active: (userRow as any)?.is_active,
+  })
 
   // Platform operators bypass membership, tier, workspace-type and role gates.
   if (isSuperAdmin) {

@@ -97,7 +97,7 @@ export function LicenseProvider({
 
   const load = useCallback(async () => {
     if (!companyId) {
-      setState((s) => ({ ...s, loading: false, companyId: null }))
+      setState((s) => ({ ...s, loading: false, companyId: null, isSuperAdmin }))
       return
     }
 

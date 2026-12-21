@@ -11,6 +11,8 @@
  * the proxy and the unlock API route need.
  */
 
+import { isPlatformAdmin } from '@/lib/platform-admin'
+
 export const BYPASS_COOKIE = 'jo_maint_bypass'
 export const BYPASS_TTL_SECONDS = 60 * 60 * 8
 
@@ -62,16 +64,15 @@ export async function isValidBypass(cookieValue: string | undefined): Promise<bo
 
 export async function isSuperAdmin(supabaseUrl: string, serviceRoleKey: string, userId: string): Promise<boolean> {
   const res = await fetch(
-    `${supabaseUrl}/rest/v1/users?select=role,is_active&id=eq.${encodeURIComponent(userId)}&limit=1`,
+    `${supabaseUrl}/rest/v1/users?select=email,role,is_active&id=eq.${encodeURIComponent(userId)}&limit=1`,
     {
       headers: { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` },
       cache: 'no-store',
     }
   )
   if (!res.ok) return false
-  const rows = (await res.json().catch(() => [])) as Array<{ role?: string; is_active?: boolean }>
+  const rows = (await res.json().catch(() => [])) as Array<{ email?: string; role?: string; is_active?: boolean }>
   const row = rows[0]
   if (!row) return false
-  if (row.is_active === false) return false
-  return String(row.role || '').toLowerCase() === 'super_admin'
+  return isPlatformAdmin(row)
 }

@@ -7,6 +7,7 @@
 import { NextRequest } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { adminClient, adminAvailable } from './peer'
+import { isPlatformAdmin } from '@/lib/platform-admin'
 
 export interface Caller {
   id: string
@@ -47,13 +48,23 @@ export interface Membership {
 export async function getMembership(userId: string, companyId: string): Promise<Membership | null> {
   if (!adminAvailable()) return null
   const db = adminClient()
-  const { data } = await db
-    .from('company_employees')
-    .select('company_id, company_role_id, position, status, company_roles(name)')
-    .eq('user_id', userId)
-    .eq('company_id', companyId)
-    .eq('status', 'active')
-    .maybeSingle()
+  const [{ data: userRow }, { data }] = await Promise.all([
+    db.from('users').select('email, role, is_active').eq('id', userId).maybeSingle(),
+    db
+      .from('company_employees')
+      .select('company_id, company_role_id, position, status, company_roles(name)')
+      .eq('user_id', userId)
+      .eq('company_id', companyId)
+      .eq('status', 'active')
+      .maybeSingle(),
+  ])
+  if (isPlatformAdmin({
+    email: (userRow as any)?.email,
+    role: (userRow as any)?.role,
+    is_active: (userRow as any)?.is_active,
+  })) {
+    return platformMembership(companyId)
+  }
   if (data) {
     const roleName = (data as any).company_roles?.name ?? null
     const haystack = `${roleName || ''} ${data.position || ''}`.toLowerCase()
@@ -99,20 +110,28 @@ export async function requireMember(req: NextRequest, companyId: string): Promis
   return { caller, membership }
 }
 
+export async function isPlatformSuperAdmin(caller: Caller): Promise<boolean> {
+  if (isPlatformAdmin({ email: caller.email })) return true
+  if (!adminAvailable()) return false
+  const { data } = await adminClient().from('users').select('role, is_active').eq('id', caller.id).maybeSingle()
+  return isPlatformAdmin({ email: caller.email, role: (data as any)?.role, is_active: (data as any)?.is_active })
+}
+
+function platformMembership(companyId: string): Membership {
+  return { companyId, roleId: null, roleName: 'Platform Owner', position: 'Platform Owner', isAdmin: true }
+}
+
 /**
  * Require a platform super-admin. Used for the package/feature catalogue, which
  * changes what every tenant can buy, deliberately narrower than a company admin.
- * A super-admin is a row in `users` with role = 'super_admin' (the enum value),
- * which is how the platform owner account is flagged.
+ * The platform owner email is a permanent override; other operators use the
+ * `users.role = 'super_admin'` enum value.
  */
 export async function requireSuperAdmin(req: NextRequest): Promise<{ caller: Caller } | { error: string; status: number }> {
   const caller = await getCaller(req)
   if (!caller) return { error: 'Not signed in', status: 401 }
   if (!adminAvailable()) return { error: 'Not configured', status: 500 }
-  const db = adminClient()
-  const { data } = await db.from('users').select('role, is_active').eq('id', caller.id).maybeSingle()
-  const role = String((data as any)?.role || '').toLowerCase()
-  if (role !== 'super_admin' || (data as any)?.is_active === false) {
+  if (!(await isPlatformSuperAdmin(caller))) {
     return { error: 'Platform administrator access is required', status: 403 }
   }
   return { caller }

@@ -4,6 +4,7 @@ const ACTIVE_EMPLOYEE_STATUSES = ['active', 'pending_invitation']
 
 export interface SessionContext {
   userId: string
+  email: string | null
   displayName: string
   companyId: string | null
 }
@@ -42,6 +43,7 @@ export async function getSessionContext(): Promise<SessionContext | null> {
 
   return {
     userId,
+    email: session.user.email ?? null,
     displayName: userData?.full_name || fallbackName,
     companyId,
   }

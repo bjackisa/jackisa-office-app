@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import type { User, Company, CompanyEmployee, CompanyRole } from '@/types'
+import { isPlatformOwnerEmail } from '@/lib/platform-admin'
 
 export interface AuthState {
   user: User | null
@@ -41,6 +42,7 @@ export function useAuth() {
         .maybeSingle()
 
       const fallbackName = authUser.user_metadata?.full_name || authUser.email?.split('@')[0] || 'User'
+      const platformOwner = isPlatformOwnerEmail(authUser.email)
 
       if (!userData) {
         const { data: createdUser } = await supabase
@@ -50,7 +52,7 @@ export function useAuth() {
               id: authUser.id,
               email: authUser.email || '',
               full_name: fallbackName,
-              role: 'company_admin',
+              role: platformOwner ? 'super_admin' : 'company_admin',
             },
             { onConflict: 'id' }
           )
@@ -73,6 +75,10 @@ export function useAuth() {
             updated_at: new Date().toISOString(),
           }
         }
+      }
+
+      if (userData && platformOwner) {
+        userData = { ...userData, role: 'super_admin', is_active: true }
       }
 
       // Get all companies user belongs to

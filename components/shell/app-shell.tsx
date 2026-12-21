@@ -12,6 +12,7 @@ import { RouteLicenseGate } from '@/components/license-gate'
 import { CompanyScopeProvider } from '@/components/company-scope'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
+import { isPlatformAdmin } from '@/lib/platform-admin'
 
 export function AppShell({
   user,
@@ -82,7 +83,7 @@ export function AppShell({
     userName: user?.full_name || 'User',
     userEmail: user?.email || '',
     userAvatar: user?.avatar_url,
-    isSuperAdmin: user?.role === 'super_admin',
+    isSuperAdmin: isPlatformAdmin(user),
     userVerified: user?.kyc_status === 'verified',
     onLogout: logout,
     onOpenCommand: () => setCommandOpen(true),
@@ -105,7 +106,7 @@ export function AppShell({
           onSwitchCompany={switchCompany}
           companyVerified={Boolean(company?.verified)}
           userVerified={user?.kyc_status === 'verified'}
-          isSuperAdmin={user?.role === 'super_admin'}
+          isSuperAdmin={isPlatformAdmin(user)}
           onLogout={logout}
         />
         <TrialBanner />

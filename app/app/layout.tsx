@@ -3,6 +3,7 @@
 import { useAuth } from '@/lib/hooks/useAuth'
 import { LicenseProvider } from '@/lib/lic/useLicense'
 import { AppShell } from '@/components/shell/app-shell'
+import { isPlatformAdmin } from '@/lib/platform-admin'
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, company, companies, employee, role, loading, logout, switchCompany } = useAuth()
@@ -17,7 +18,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       employee={employee}
       role={role}
       userId={user?.id ?? null}
-      isSuperAdmin={user?.role === 'super_admin'}
+      isSuperAdmin={isPlatformAdmin(user)}
     >
       <AppShell
         user={user}

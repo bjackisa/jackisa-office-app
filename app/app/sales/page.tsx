@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/card'
 import { ShoppingCart, TrendingUp, Users, DollarSign, ClipboardList, Percent } from 'lucide-react'
 import { getSessionContext } from '@/lib/company-context'
 import { supabase } from '@/lib/supabase'
+import { isPlatformAdmin } from '@/lib/platform-admin'
 
 type Stats = {
   sales: number
@@ -38,10 +39,10 @@ export default function SalesDashboard() {
       const [{ data: orders }, { data: commissions }, { data: user }] = await Promise.all([
         supabase.from('sales_orders').select('total_amount').eq('company_id', ctx.companyId),
         supabase.from('sales_commissions').select('commission_amount').eq('company_id', ctx.companyId),
-        supabase.from('users').select('role').eq('id', ctx.userId).maybeSingle(),
+        supabase.from('users').select('role, is_active').eq('id', ctx.userId).maybeSingle(),
       ])
 
-      const isSuperAdmin = user?.role === 'super_admin'
+      const isSuperAdmin = isPlatformAdmin({ email: ctx.email, role: user?.role, is_active: user?.is_active })
       let platformCommission = 0
 
       if (isSuperAdmin) {
