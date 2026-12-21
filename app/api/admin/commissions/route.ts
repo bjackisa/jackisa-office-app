@@ -12,7 +12,7 @@ type MerchantRow = {
   commission_bps: number
   commission_vat_bps: number
   commission_vat_inclusive: boolean
-  payout_rail: 'mm' | 'gwallet'
+  payout_rail: 'mm' | 'gwallet' | 'none'
   payout_msisdn: string | null
   payout_wallet_email: string | null
   payout_name: string | null
@@ -155,8 +155,8 @@ export async function POST(req: NextRequest) {
   }
 
   const payoutRail = String(body?.payout_rail || 'mm').toLowerCase()
-  if (payoutRail !== 'mm' && payoutRail !== 'gwallet') {
-    return NextResponse.json({ ok: false, error: 'payout_rail must be mm or gwallet' }, { status: 400 })
+  if (payoutRail !== 'mm' && payoutRail !== 'gwallet' && payoutRail !== 'none') {
+    return NextResponse.json({ ok: false, error: 'payout_rail must be mm, gwallet or none' }, { status: 400 })
   }
 
   const commissionBps = parseBps(body?.commission_bps)
@@ -185,7 +185,7 @@ export async function POST(req: NextRequest) {
     commission_bps: commissionBps,
     commission_vat_bps: commissionVatBps,
     commission_vat_inclusive: commissionVatInclusive,
-    payout_rail: payoutRail as 'mm' | 'gwallet',
+    payout_rail: payoutRail as 'mm' | 'gwallet' | 'none',
     payout_msisdn: payoutMsisdn || null,
     payout_wallet_email: payoutWalletEmail || null,
     payout_name: payoutName || null,

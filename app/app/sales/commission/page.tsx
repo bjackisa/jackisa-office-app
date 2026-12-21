@@ -29,7 +29,7 @@ type Setting = {
   commission_bps: number
   commission_vat_bps?: number
   commission_vat_inclusive?: boolean
-  payout_rail: 'mm' | 'gwallet'
+  payout_rail: 'mm' | 'gwallet' | 'none'
   payout_msisdn?: string | null
   payout_wallet_email?: string | null
   payout_name?: string | null
@@ -44,7 +44,7 @@ type Editor = {
   peer: string
   display_name: string
   commission_bps: number
-  payout_rail: 'mm' | 'gwallet'
+  payout_rail: 'mm' | 'gwallet' | 'none'
   payout_msisdn: string
   payout_wallet_email: string
   payout_name: string
@@ -78,6 +78,7 @@ function phone(value?: string | null) {
 }
 
 function destination(row: Setting) {
+  if (row.payout_rail === 'none') return ''
   return row.payout_rail === 'gwallet'
     ? row.payout_wallet_email || ''
     : row.payout_msisdn || ''
@@ -289,14 +290,18 @@ export default function CommissionsPage() {
                     </TableCell>
                     <TableCell>
                       <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-                        {row.payout_rail === 'gwallet'
-                          ? <Wallet className="w-4 h-4" />
-                          : <Smartphone className="w-4 h-4" />}
-                        {row.payout_rail === 'gwallet' ? 'JPesa wallet' : 'Mobile money'}
+                        {row.payout_rail === 'none'
+                          ? <Percent className="w-4 h-4" />
+                          : row.payout_rail === 'gwallet'
+                            ? <Wallet className="w-4 h-4" />
+                            : <Smartphone className="w-4 h-4" />}
+                        {row.payout_rail === 'none' ? 'No payout' : row.payout_rail === 'gwallet' ? 'JPesa wallet' : 'Mobile money'}
                       </span>
                     </TableCell>
                     <TableCell>
-                      {dest ? (
+                      {row.payout_rail === 'none' ? (
+                        <span className="text-sm text-muted-foreground">Commission only</span>
+                      ) : dest ? (
                         <span className="text-sm text-foreground">
                           {row.payout_rail === 'gwallet' ? dest : phone(dest)}
                         </span>
@@ -390,10 +395,11 @@ export default function CommissionsPage() {
                     <select
                       className="mt-1.5 h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
                       value={editor.payout_rail}
-                      onChange={(e) => update({ payout_rail: e.target.value as 'mm' | 'gwallet' })}
+                      onChange={(e) => update({ payout_rail: e.target.value as 'mm' | 'gwallet' | 'none' })}
                     >
                       <option value="mm">Mobile money</option>
                       <option value="gwallet">JPesa wallet</option>
+                      <option value="none">No payout (commission only)</option>
                     </select>
                   </div>
                 </div>
@@ -475,7 +481,7 @@ export default function CommissionsPage() {
                   label="VAT"
                   value={`${percent(viewing.commission_vat_bps ?? 1800)} ${viewing.commission_vat_inclusive !== false ? 'inclusive' : 'exclusive'}`}
                 />
-                <DetailRow label="Payout rail" value={viewing.payout_rail === 'gwallet' ? 'JPesa wallet' : 'Mobile money'} />
+                <DetailRow label="Payout rail" value={viewing.payout_rail === 'none' ? 'No payout (commission only)' : viewing.payout_rail === 'gwallet' ? 'JPesa wallet' : 'Mobile money'} />
                 <DetailRow label="Mobile number" value={viewing.payout_msisdn ? phone(viewing.payout_msisdn) : ''} />
                 <DetailRow label="JPesa wallet email" value={viewing.payout_wallet_email || ''} />
                 <DetailRow label="Account name" value={viewing.payout_name || ''} />
