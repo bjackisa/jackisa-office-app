@@ -9,6 +9,7 @@
 
 import { supabase } from '@/lib/supabase'
 import { postEntry, type LedgerLine } from '@/lib/ledger'
+import { nextDocumentNumber } from '@/lib/finance/numbering'
 
 export const NSSF_EMPLOYEE_RATE = 0.05
 export const NSSF_EMPLOYER_RATE = 0.10
@@ -146,7 +147,7 @@ export async function createPayrollRun(params: {
   return { runId: run.id, count: slips.length }
 }
 
-/** Approve a run: freeze it and post the payroll journal. */
+/** Approve a run: freeze it, post the payroll journal, and create an expense + debit note. */
 export async function approvePayrollRun(runId: string, userId: string): Promise<{ error?: string }> {
   const { data: run } = await supabase.from('payroll_runs').select('*').eq('id', runId).single()
   if (!run) return { error: 'Payroll run not found' }
@@ -175,6 +176,78 @@ export async function approvePayrollRun(runId: string, userId: string): Promise<
     lines,
     createdBy: userId,
   })
+
+  // Create an expense for the salary cost so it appears in the expense ledger
+  // and can be settled through a debit note.
+  try {
+    const netSalary = Number(run.total_net || 0)
+    if (netSalary > 0) {
+      const expenseNumber = await nextDocumentNumber(run.company_id, 'expense')
+      const { data: expense } = await supabase
+        .from('expenses')
+        .insert({
+          company_id: run.company_id,
+          expense_number: expenseNumber,
+          expense_date: run.period_end,
+          category: 'salaries',
+          description: `Payroll ${run.period_start} to ${run.period_end}`,
+          amount: netSalary,
+          items: [{ name: 'Net salaries', quantity: 1, unit_price: netSalary, amount: netSalary }],
+          payee_name: 'Payroll',
+          status: 'approved',
+          outstanding_amount: netSalary,
+          paid_amount: 0,
+          currency: 'UGX',
+          created_by: userId,
+          updated_by: userId,
+          subtotal: netSalary,
+          tax_amount: 0,
+          tax_mode: 'exclusive',
+          tax_rate: 0,
+          others: [],
+          others_total: 0,
+          discount_type: 'none',
+          discount_value: 0,
+          discount_amount: 0,
+          discount_code: null,
+          notes: `Auto-generated from payroll run ${runId}`,
+        })
+        .select('id, expense_number')
+        .single()
+
+      if (expense) {
+        // Create a debit note linked to the expense so the salary is debited
+        // against available funds (Accounts Payable → Cash).
+        const debitNumber = await nextDocumentNumber(run.company_id, 'debit_note')
+        await supabase
+          .from('debit_notes')
+          .insert({
+            company_id: run.company_id,
+            receipt_number: debitNumber,
+            debit_note_number: debitNumber,
+            debit_date: run.period_end,
+            amount: netSalary,
+            reason: `Salary settlement for payroll ${run.period_start} to ${run.period_end}`,
+            created_by: userId,
+            status: 'approved',
+            currency: 'UGX',
+            payment_method: 'bank_transfer',
+            balance_after: 0,
+            expense_id: expense.id,
+            vendor_id: null,
+            payee_name: 'Payroll',
+            payee_email: null,
+            payee_phone: null,
+            expense_number: expense.expense_number,
+            metadata: { source: 'payroll_run', payroll_run_id: runId },
+          })
+      }
+    }
+  } catch (e) {
+    // Best-effort: never block payroll approval if the expense/debit note fails.
+    console.error('[payroll] expense/debit note creation failed', e)
+  }
+
   return {}
 }
 

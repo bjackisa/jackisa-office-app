@@ -293,9 +293,21 @@ const builders: Record<string, Builder> = {
     subject: `Support ticket ${s(data.reference, '')}: ${s(data.subject, '')}`,
     html:
       p(`A new support ticket has been opened for ${s(companyName)}.`) +
-      table(row('Reference', s(data.reference)) + row('Subject', s(data.subject)) + row('Priority', s(data.priority, 'normal'))),
-    text: `New support ticket ${data.reference}: ${data.subject}.`,
+      table(row('Reference', s(data.reference)) + row('Subject', s(data.subject)) + row('Priority', s(data.priority, 'normal'))) +
+      p(`<a href="${s(data.ticketUrl)}" style="color:#2563eb">Open and respond to ticket ${s(data.reference)}</a>`),
+    text: `New support ticket ${data.reference}: ${data.subject}. Open and respond: ${data.ticketUrl}`,
     template: 'helpdesk_ticket',
+  }),
+
+  'helpdesk.reply': ({ companyName, data }) => ({
+    subject: `Reply on ticket ${s(data.reference, '')}: ${s(data.subject, '')}`,
+    html:
+      p(`Hello ${s(data.repliedToName, 'there')},`) +
+      p(`${s(data.responderName, 'Someone')} has replied to support ticket <strong>${s(data.reference)}</strong>.`) +
+      table(row('Reference', s(data.reference)) + row('Subject', s(data.subject)) + row('Reply', s(data.reply))) +
+      p(`<a href="${s(data.ticketUrl)}" style="color:#2563eb">Open and respond to ticket ${s(data.reference)}</a>`),
+    text: `Reply on ticket ${data.reference}: ${data.subject}. ${data.reply}. Open and respond: ${data.ticketUrl}`,
+    template: 'helpdesk_reply',
   }),
 
   'student.enrolled': ({ companyName, data }) => ({

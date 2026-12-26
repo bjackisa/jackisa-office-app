@@ -8,7 +8,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Plus, Search, Send, XCircle, Trash2, ExternalLink } from 'lucide-react'
 import { formatMoney } from '@/lib/finance/money'
+import { formatMoney as formatMoneyCompact } from '@/lib/format'
 import { sendDocument } from '@/lib/finance/actions'
+import { MetricCard } from '@/components/product/metric-card'
+import { FileText, Banknote, AlertCircle, Pencil } from 'lucide-react'
 import PaymentForm, { type OpenDocument } from '@/components/finance/payment-form'
 import { StatusPill } from '@/components/finance/primitives'
 import { useFinanceSetup } from '@/components/finance/use-setup'
@@ -93,6 +96,13 @@ export default function DebitNotesPage() {
     [expenses]
   )
 
+  const debitStats = {
+    issued: notes.reduce((sum, note) => sum + Number(note.amount || 0), 0),
+    settled: notes.filter((n) => n.status === 'approved').reduce((sum, note) => sum + Number(note.amount || 0), 0),
+    pending: notes.filter((n) => n.status === 'draft').reduce((sum, note) => sum + Number(note.amount || 0), 0),
+    count: notes.length,
+  }
+
   const filtered = useMemo(
     () =>
       notes.filter((note) => {
@@ -147,6 +157,13 @@ export default function DebitNotesPage() {
           <Plus className="w-4 h-4 mr-1.5" />
           New voucher
         </Button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4 mb-6">
+        <MetricCard label="Issued" value={formatMoneyCompact(debitStats.issued, currency, true)} icon={FileText} hint={`${debitStats.count} vouchers`} />
+        <MetricCard label="Settled" value={formatMoneyCompact(debitStats.settled, currency, true)} icon={Banknote} tone="success" />
+        <MetricCard label="Pending" value={formatMoneyCompact(debitStats.pending, currency, true)} icon={Pencil} tone={debitStats.pending ? 'warning' : 'default'} />
+        <MetricCard label="Count" value={debitStats.count} icon={AlertCircle} tone="default" hint="Total vouchers" />
       </div>
 
       {notice && (

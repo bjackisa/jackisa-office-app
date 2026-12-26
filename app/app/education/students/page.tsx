@@ -43,7 +43,7 @@ export default function StudentsPage() {
   const [enrollments, setEnrollments] = useState<any[]>([])
   const [statuses, setStatuses] = useState<Record<string, string>>({})
   const [moduleSearch, setModuleSearch] = useState('')
-  const [form, setForm] = useState({ full_name: '', email: '', phone: '', guardian_name: '', guardian_phone: '', guardian_email: '', module_ids: [] as string[] })
+  const [form, setForm] = useState({ full_name: '', email: '', phone: '', guardian_name: '', guardian_phone: '', guardian_email: '', tuition_amount: '', module_ids: [] as string[] })
   const [ecosystemMsg, setEcosystemMsg] = useState<string | null>(null)
   const [studentLinks, setStudentLinks] = useState<any[]>([])
   const [studentRequests, setStudentRequests] = useState<any[]>([])
@@ -106,7 +106,7 @@ export default function StudentsPage() {
       studentNumber = nextStudentNumber()
       const withStatus = await supabase
         .from('students')
-        .insert({ company_id: companyId, student_id: studentNumber, full_name: form.full_name, email: form.email || null, phone: form.phone || null, guardian_name: form.guardian_name || null, guardian_phone: form.guardian_phone || null, guardian_email: form.guardian_email || null, status: 'Active' })
+        .insert({ company_id: companyId, student_id: studentNumber, full_name: form.full_name, email: form.email || null, phone: form.phone || null, guardian_name: form.guardian_name || null, guardian_phone: form.guardian_phone || null, guardian_email: form.guardian_email || null, status: 'Active', tuition_amount: form.tuition_amount ? Number(form.tuition_amount) : null })
         .select('id')
         .single()
 
@@ -118,7 +118,7 @@ export default function StudentsPage() {
 
       const withoutStatus = await supabase
         .from('students')
-        .insert({ company_id: companyId, student_id: studentNumber, full_name: form.full_name, email: form.email || null, phone: form.phone || null, guardian_name: form.guardian_name || null, guardian_phone: form.guardian_phone || null, guardian_email: form.guardian_email || null })
+        .insert({ company_id: companyId, student_id: studentNumber, full_name: form.full_name, email: form.email || null, phone: form.phone || null, guardian_name: form.guardian_name || null, guardian_phone: form.guardian_phone || null, guardian_email: form.guardian_email || null, status: 'Active', tuition_amount: form.tuition_amount ? Number(form.tuition_amount) : null })
         .select('id')
         .single()
 
@@ -158,14 +158,62 @@ export default function StudentsPage() {
       )
     }
 
-    // Ecosystem: log student enrollment event
-    if (created?.id) {
-      await logEcosystemEvent({ companyId, eventType: 'student_enrolled', sourceTable: 'students', sourceId: created.id, payload: { full_name: form.full_name, modules: form.module_ids.length } })
-      setEcosystemMsg(`${form.full_name} enrolled successfully. Ecosystem event logged, tuition invoice can be auto-generated.`)
+    // Auto-create tuition invoices for enrolled modules that have a fee.
+    if (created?.id && form.module_ids.length > 0) {
+      const { data: modules } = await supabase
+        .from('education_modules')
+        .select('id, module_code, module_name, tuition_fee')
+        .in('id', form.module_ids)
+        .eq('company_id', companyId)
+
+      const admin = await supabase
+        .from('company_employees')
+        .select('user_id')
+        .eq('company_id', companyId)
+        .eq('status', 'active')
+        .order('created_at', { ascending: true })
+        .limit(1)
+        .maybeSingle()
+
+      for (const module of modules || []) {
+        const fee = Number(module.tuition_fee || 0)
+        if (!fee || fee <= 0) continue
+
+        const invNumber = `EDU-${String(Math.floor(Math.random() * 999999)).padStart(6, '0')}`
+        await supabase.from('invoices').insert({
+          company_id: companyId,
+          invoice_number: invNumber,
+          invoice_date: new Date().toISOString().slice(0, 10),
+          due_date: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+          customer_name: form.full_name,
+          customer_email: form.email || null,
+          subtotal: fee,
+          tax_amount: 0,
+          tax_mode: 'exclusive',
+          tax_rate: 0,
+          total_amount: fee,
+          outstanding_amount: fee,
+          paid_amount: 0,
+          status: 'sent',
+          notes: `Auto-generated: Enrollment in ${module.module_name}`,
+          created_by: admin?.data?.user_id || null,
+        })
+      }
+
+      // Ecosystem: log student enrollment event
+      if (created?.id) {
+        await logEcosystemEvent({ companyId, eventType: 'student_enrolled', sourceTable: 'students', sourceId: created.id, payload: { full_name: form.full_name, modules: form.module_ids.length, invoices: (modules || []).filter((m) => Number(m.tuition_fee || 0) > 0).length } })
+        setEcosystemMsg(`${form.full_name} enrolled successfully. Tuition invoices auto-generated for enrolled courses with fees.`)
+        setTimeout(() => setEcosystemMsg(null), 5000)
+      }
+    } else if (created?.id) {
+      // Ecosystem: log student enrollment event
+      await logEcosystemEvent({ companyId, eventType: 'student_enrolled', sourceTable: 'students', sourceId: created.id, payload: { full_name: form.full_name, modules: 0 } })
+      setEcosystemMsg(`${form.full_name} enrolled successfully.`)
       setTimeout(() => setEcosystemMsg(null), 5000)
     }
 
-    setForm({ full_name: '', email: '', phone: '', guardian_name: '', guardian_phone: '', guardian_email: '', module_ids: [] })
+    setForm({ full_name: '', email: '', phone: '', guardian_name: '', guardian_phone: '', guardian_email: '', tuition_amount: '', module_ids: [] })
     setDialogOpen(false)
     await loadData()
   }
@@ -459,6 +507,9 @@ export default function StudentsPage() {
             </Field>
             <Field label="Phone / WhatsApp">
               <Input placeholder="2567..." value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            </Field>
+            <Field label="Tuition amount">
+              <Input type="number" placeholder="0" value={form.tuition_amount} onChange={(e) => setForm({ ...form, tuition_amount: e.target.value })} />
             </Field>
           </FormGrid>
         </FormSection>

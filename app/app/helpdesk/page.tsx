@@ -50,8 +50,11 @@ export default function HelpdeskPage() {
       reported_by: userId,
     })
 
-    // Notify the assignee (or the company admins) that a ticket needs them.
+    // Notify the assignee (or the company admins). The engine resolves email +
+    // WhatsApp recipients from the database, and the template now includes a
+    // direct link to open and respond to the ticket.
     const assignee = employees.find((e) => e.id === form.assigned_to)
+    const ticketUrl = `${window.location.origin}/app/helpdesk`
     void apiJson('/api/notify/event', {
       method: 'POST',
       body: JSON.stringify({
@@ -65,6 +68,7 @@ export default function HelpdeskPage() {
           reference: ticketNumber,
           subject: form.subject,
           priority: form.priority,
+          ticketUrl,
         },
       }),
     }).catch((e) => console.error('[helpdesk.ticket] notify failed', e))
