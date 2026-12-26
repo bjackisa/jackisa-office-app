@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { getSessionContext } from '@/lib/company-context'
+import { cn } from '@/lib/utils'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -216,26 +217,20 @@ export default function SalaryStructuresPage() {
                   <td className="text-right font-mono tabular-nums text-muted-foreground">{(Number(row.housing_allowance || 0) + Number(row.transport_allowance || 0) + Number(row.medical_allowance || 0)).toLocaleString()}</td>
                   <td className="text-right font-mono font-bold tabular-nums text-foreground">{total(row).toLocaleString()}</td>
                   <td className="text-center">
-                    <label className="flex items-center justify-center gap-1 cursor-pointer">
-                      <input type="checkbox" className="h-4 w-4 rounded border-line" checked={row.nssf_exempt || false} onChange={(e) => {
-                        const checked = e.target.checked
-                        setStructures(prev => prev.map((r: any) => r.id === row.id ? { ...r, nssf_exempt: checked } : r))
-                        supabase.from('salary_structures').update({ nssf_exempt: checked }).eq('id', row.id).eq('company_id', companyId)
-                        // Sync to employee record
-                        supabase.from('company_employees').update({ nssf_exempt: checked }).eq('id', row.employee_id).eq('company_id', companyId)
-                      }} />
-                    </label>
+                    <span className={cn(
+                      'inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-semibold',
+                      row.company_employees?.nssf_exempt ? 'bg-emerald-50 text-emerald-700' : 'bg-muted/50 text-muted-foreground'
+                    )}>
+                      {row.company_employees?.nssf_exempt ? 'Exempt' : 'No'}
+                    </span>
                   </td>
                   <td className="text-center">
-                    <label className="flex items-center justify-center gap-1 cursor-pointer">
-                      <input type="checkbox" className="h-4 w-4 rounded border-line" checked={row.paye_exempt || false} onChange={(e) => {
-                        const checked = e.target.checked
-                        setStructures(prev => prev.map((r: any) => r.id === row.id ? { ...r, paye_exempt: checked } : r))
-                        supabase.from('salary_structures').update({ paye_exempt: checked }).eq('id', row.id).eq('company_id', companyId)
-                        // Sync to employee record
-                        supabase.from('company_employees').update({ paye_exempt: checked }).eq('id', row.employee_id).eq('company_id', companyId)
-                      }} />
-                    </label>
+                    <span className={cn(
+                      'inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-semibold',
+                      row.company_employees?.paye_exempt ? 'bg-emerald-50 text-emerald-700' : 'bg-muted/50 text-muted-foreground'
+                    )}>
+                      {row.company_employees?.paye_exempt ? 'Exempt' : 'No'}
+                    </span>
                   </td>
                   <td className="text-xs text-muted-foreground">{row.effective_from}</td>
                   <td className="text-right">
