@@ -30,8 +30,8 @@ export default function SalaryStructuresPage() {
     setCompanyId(context.companyId)
 
     const [employeesRes, structuresRes] = await Promise.all([
-      supabase.from('company_employees').select('id, users(full_name)').eq('company_id', context.companyId).eq('status', 'active'),
-      supabase.from('salary_structures').select('*, company_employees(users(full_name))').eq('company_id', context.companyId).eq('is_current', true).order('created_at', { ascending: false }),
+      supabase.from('company_employees').select('id, users(full_name), nssf_exempt, paye_exempt').eq('company_id', context.companyId).eq('status', 'active'),
+      supabase.from('salary_structures').select('*, company_employees(users(full_name), nssf_exempt, paye_exempt)').eq('company_id', context.companyId).eq('is_current', true).order('created_at', { ascending: false }),
     ])
 
     setEmployees(employeesRes.data || [])
@@ -207,14 +207,36 @@ export default function SalaryStructuresPage() {
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
           <table className="premium-table">
-            <thead><tr><th>Employee</th><th className="text-right">Basic</th><th className="text-right">Allowances</th><th className="text-right">Total</th><th>Effective</th><th className="text-right">Actions</th></tr></thead>
+            <thead><tr><th>Employee</th><th className="text-right">Basic</th><th className="text-right">Allowances</th><th className="text-right">Total</th><th className="text-center">NSSF</th><th className="text-center">PAYE</th><th>Effective</th><th className="text-right">Actions</th></tr></thead>
             <tbody>
-              {loading ? <tr><td colSpan={6} className="!py-12 text-center text-muted-foreground/60">Loading...</td></tr> : filtered.length === 0 ? <tr><td colSpan={6} className="!py-12 text-center text-muted-foreground/60">No salary structures found.</td></tr> : filtered.map((row: any) => (
+              {loading ? <tr><td colSpan={8} className="!py-12 text-center text-muted-foreground/60">Loading...</td></tr> : filtered.length === 0 ? <tr><td colSpan={8} className="!py-12 text-center text-muted-foreground/60">No salary structures found.</td></tr> : filtered.map((row: any) => (
                 <tr key={row.id} className="group">
                   <td className="font-medium text-foreground">{row.company_employees?.users?.full_name || 'Unknown'}</td>
                   <td className="text-right font-mono tabular-nums">{Number(row.basic_salary || 0).toLocaleString()}</td>
                   <td className="text-right font-mono tabular-nums text-muted-foreground">{(Number(row.housing_allowance || 0) + Number(row.transport_allowance || 0) + Number(row.medical_allowance || 0)).toLocaleString()}</td>
                   <td className="text-right font-mono font-bold tabular-nums text-foreground">{total(row).toLocaleString()}</td>
+                  <td className="text-center">
+                    <label className="flex items-center justify-center gap-1 cursor-pointer">
+                      <input type="checkbox" className="h-4 w-4 rounded border-line" checked={row.nssf_exempt || false} onChange={(e) => {
+                        const checked = e.target.checked
+                        setStructures(prev => prev.map((r: any) => r.id === row.id ? { ...r, nssf_exempt: checked } : r))
+                        supabase.from('salary_structures').update({ nssf_exempt: checked }).eq('id', row.id).eq('company_id', companyId)
+                        // Sync to employee record
+                        supabase.from('company_employees').update({ nssf_exempt: checked }).eq('id', row.employee_id).eq('company_id', companyId)
+                      }} />
+                    </label>
+                  </td>
+                  <td className="text-center">
+                    <label className="flex items-center justify-center gap-1 cursor-pointer">
+                      <input type="checkbox" className="h-4 w-4 rounded border-line" checked={row.paye_exempt || false} onChange={(e) => {
+                        const checked = e.target.checked
+                        setStructures(prev => prev.map((r: any) => r.id === row.id ? { ...r, paye_exempt: checked } : r))
+                        supabase.from('salary_structures').update({ paye_exempt: checked }).eq('id', row.id).eq('company_id', companyId)
+                        // Sync to employee record
+                        supabase.from('company_employees').update({ paye_exempt: checked }).eq('id', row.employee_id).eq('company_id', companyId)
+                      }} />
+                    </label>
+                  </td>
                   <td className="text-xs text-muted-foreground">{row.effective_from}</td>
                   <td className="text-right">
                     <div className="flex items-center justify-end gap-1">
