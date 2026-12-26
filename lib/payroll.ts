@@ -271,7 +271,7 @@ async function createPayrollExpenseAndDebitNote(params: {
         amount,
         reason: description || `Salary settlement${isAdvance ? ' (advance for next period)' : ''}`,
         created_by: userId,
-        status: 'approved',
+        status: 'paid',
         currency: 'UGX',
         payment_method: 'bank_transfer',
         balance_after: 0,
@@ -340,11 +340,16 @@ export async function markPayslipPaid(params: {
 
   if (existing) {
     expenseId = existing.id
+    const paidTotal = round(Number(existing.paid_amount || 0) + amountPaid)
+    const total = Number(existing.amount || 0)
+    const outstanding = round(Math.max(0, total - paidTotal))
+    const expenseStatus = outstanding <= 0 ? 'paid' : 'partial'
     await supabase
       .from('expenses')
       .update({
-        paid_amount: round(Number(existing.paid_amount || 0) + amountPaid),
-        outstanding_amount: round(Math.max(0, Number(existing.amount || 0) - Number(existing.paid_amount || 0) - amountPaid)),
+        paid_amount: paidTotal,
+        outstanding_amount: outstanding,
+        status: expenseStatus,
         updated_at: new Date().toISOString(),
       })
       .eq('id', existing.id)
