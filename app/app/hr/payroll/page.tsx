@@ -464,12 +464,13 @@ export default function PayrollPage() {
         <PaymentModal
           open={!!payEmployee}
           onClose={() => setPayEmployee(null)}
-          onSuccess={async (paymentId?: string) => {
+          onSuccess={async (paymentId?: string, _method?: string, amountPaid?: number) => {
             if (companyId && userId) {
               await markPayslipPaidByEmployee({
                 companyId,
                 employeeId: payEmployee.id,
                 paymentId,
+                amountPaid: amountPaid ?? payEmployee.net,
                 userId,
               })
             }
@@ -482,6 +483,7 @@ export default function PayrollPage() {
           moduleReferenceId={payEmployee.id}
           moduleReferenceType="company_employees"
           amount={payEmployee.net}
+          amountEditable
           recipientPhone={payEmployee.users?.phone || undefined}
           title={`Pay Salary, ${payEmployee.users?.full_name || 'Employee'}`}
           description={`Net salary for ${new Date().toLocaleString('default', { month: 'long', year: 'numeric' })}`}

@@ -150,7 +150,8 @@ export async function createPayrollRun(params: {
   return { runId: run.id, count: slips.length }
 }
 
-/** Approve a run: freeze it, post the payroll journal, and create an expense + debit note. */
+/** Approve a run: freeze it and post the payroll journal. The per-payslip
+ * expense document and debit note are created when the salary is actually paid. */
 export async function approvePayrollRun(runId: string, userId: string): Promise<{ error?: string }> {
   const { data: run } = await supabase.from('payroll_runs').select('*').eq('id', runId).single()
   if (!run) return { error: 'Payroll run not found' }
@@ -180,91 +181,129 @@ export async function approvePayrollRun(runId: string, userId: string): Promise<
     createdBy: userId,
   })
 
-  // Create an expense for the salary cost so it appears in the expense ledger
-  // and can be settled through a debit note.
-  try {
-    const netSalary = Number(run.total_net || 0)
-    if (netSalary > 0) {
-      const expenseNumber = await nextDocumentNumber(run.company_id, 'expense')
-      const { data: expense } = await supabase
-        .from('expenses')
-        .insert({
-          company_id: run.company_id,
-          expense_number: expenseNumber,
-          expense_date: run.period_end,
-          category: 'salaries',
-          description: `Payroll ${run.period_start} to ${run.period_end}`,
-          amount: netSalary,
-          items: [{ name: 'Net salaries', quantity: 1, unit_price: netSalary, amount: netSalary }],
-          payee_name: 'Payroll',
-          status: 'approved',
-          outstanding_amount: netSalary,
-          paid_amount: 0,
-          currency: 'UGX',
-          created_by: userId,
-          updated_by: userId,
-          subtotal: netSalary,
-          tax_amount: 0,
-          tax_mode: 'exclusive',
-          tax_rate: 0,
-          others: [],
-          others_total: 0,
-          discount_type: 'none',
-          discount_value: 0,
-          discount_amount: 0,
-          discount_code: null,
-          notes: `Auto-generated from payroll run ${runId}`,
-        })
-        .select('id, expense_number')
-        .single()
-
-      if (expense) {
-        // Create a debit note linked to the expense so the salary is debited
-        // against available funds (Accounts Payable → Cash).
-        const debitNumber = await nextDocumentNumber(run.company_id, 'debit_note')
-        await supabase
-          .from('debit_notes')
-          .insert({
-            company_id: run.company_id,
-            receipt_number: debitNumber,
-            debit_note_number: debitNumber,
-            debit_date: run.period_end,
-            amount: netSalary,
-            reason: `Salary settlement for payroll ${run.period_start} to ${run.period_end}`,
-            created_by: userId,
-            status: 'approved',
-            currency: 'UGX',
-            payment_method: 'bank_transfer',
-            balance_after: 0,
-            expense_id: expense.id,
-            vendor_id: null,
-            payee_name: 'Payroll',
-            payee_email: null,
-            payee_phone: null,
-            expense_number: expense.expense_number,
-            metadata: { source: 'payroll_run', payroll_run_id: runId },
-          })
-      }
-    }
-  } catch (e) {
-    // Best-effort: never block payroll approval if the expense/debit note fails.
-    console.error('[payroll] expense/debit note creation failed', e)
-  }
+  // The salary cost is recognised in the payroll journal above. The per-payslip
+  // expense document and debit note are created when the salary is actually paid
+  // (see markPayslipPaid), for the amount that was paid, so nothing is duplicated
+  // here and approval never books a payment that has not happened.
 
   return {}
+}
+
+/**
+ * Book the salary expense document + debit note for an amount that was actually paid.
+ * Idempotent: a payment never produces a second expense/debit note.
+ */
+async function createPayrollExpenseAndDebitNote(params: {
+  companyId: string
+  employeeId?: string | null
+  paymentId?: string | null
+  amountPaid: number
+  userId: string
+  isAdvance?: boolean
+  sourcePayslipId?: string | null
+  description?: string
+}): Promise<{ expenseId?: string | null; skipped: boolean }> {
+  const { companyId, employeeId, paymentId, amountPaid, userId, isAdvance = false, sourcePayslipId, description } = params
+  const amount = round(amountPaid)
+  if (!(amount > 0)) return { expenseId: null, skipped: true }
+
+  if (paymentId) {
+    const { data: existing } = await supabase
+      .from('debit_notes')
+      .select('id')
+      .eq('company_id', companyId)
+      .eq('payment_id', paymentId)
+      .maybeSingle()
+    if (existing) return { expenseId: null, skipped: true }
+  }
+
+  const expenseNumber = await nextDocumentNumber(companyId, 'expense')
+  const { data: expense } = await supabase
+    .from('expenses')
+    .insert({
+      company_id: companyId,
+      expense_number: expenseNumber,
+      expense_date: new Date().toISOString().slice(0, 10),
+      category: 'salaries',
+      description: description || `Salary payment${isAdvance ? ' (advance for next period)' : ''}`,
+      amount,
+      items: [{ name: isAdvance ? 'Advance salary' : 'Net salary', quantity: 1, unit_price: amount, amount }],
+      payee_name: 'Payroll',
+      status: 'approved',
+      outstanding_amount: amount,
+      paid_amount: 0,
+      currency: 'UGX',
+      created_by: userId,
+      updated_by: userId,
+      subtotal: amount,
+      tax_amount: 0,
+      tax_mode: 'exclusive',
+      tax_rate: 0,
+      others: [],
+      others_total: 0,
+      discount_type: 'none',
+      discount_value: 0,
+      discount_amount: 0,
+      discount_code: null,
+      notes: `Auto-generated from payroll payment${isAdvance ? ' (advance)' : ''}${sourcePayslipId ? ` for payslip ${sourcePayslipId}` : ''}`,
+    })
+    .select('id, expense_number')
+    .single()
+
+  if (expense) {
+    const debitNumber = await nextDocumentNumber(companyId, 'debit_note')
+    await supabase
+      .from('debit_notes')
+      .insert({
+        company_id: companyId,
+        receipt_number: debitNumber,
+        debit_note_number: debitNumber,
+        debit_date: new Date().toISOString().slice(0, 10),
+        amount,
+        reason: description || `Salary settlement${isAdvance ? ' (advance for next period)' : ''}`,
+        created_by: userId,
+        status: 'approved',
+        currency: 'UGX',
+        payment_method: 'bank_transfer',
+        balance_after: 0,
+        expense_id: expense.id,
+        vendor_id: null,
+        payee_name: 'Payroll',
+        payee_email: null,
+        payee_phone: null,
+        expense_number: expense.expense_number,
+        payment_id: paymentId || null,
+        metadata: {
+          source: isAdvance ? 'payroll_advance' : 'payslip_payment',
+          payslip_id: sourcePayslipId || null,
+          employee_id: employeeId || null,
+          advance: isAdvance,
+          ...(paymentId ? { payment_id: paymentId } : {}),
+        },
+      })
+  }
+
+  return { expenseId: expense?.id ?? null, skipped: false }
 }
 
 /** Mark one payslip paid once its disbursement succeeds; post the cash movement. */
 export async function markPayslipPaid(params: {
   recordId: string
   paymentId?: string
+  amountPaid?: number
   userId: string
 }): Promise<void> {
   const { data: rec } = await supabase.from('payroll_records').select('*').eq('id', params.recordId).single()
   if (!rec) return
+
+  const netSalary = Number(rec.net_salary || 0)
+  const amountPaid = round(Number(params.amountPaid || netSalary))
+  // Payment of the current period happens once: part or full, it is done.
+  const status = amountPaid >= netSalary ? 'paid' : 'partial'
+
   await supabase
     .from('payroll_records')
-    .update({ status: 'paid', payment_id: params.paymentId || null, paid_at: new Date().toISOString() })
+    .update({ status, payment_id: params.paymentId || null, paid_at: new Date().toISOString() })
     .eq('id', params.recordId)
 
   await postEntry({
@@ -273,100 +312,110 @@ export async function markPayslipPaid(params: {
     sourceModule: 'payslip',
     sourceId: params.recordId,
     lines: [
-      { account_code: '2400', debit: Number(rec.net_salary), memo: 'Clear net salary payable' },
-      { account_code: '1000', credit: Number(rec.net_salary), memo: 'Cash disbursed' },
+      { account_code: '2400', debit: amountPaid, memo: 'Clear net salary payable' },
+      { account_code: '1000', credit: amountPaid, memo: 'Cash disbursed' },
     ],
     createdBy: params.userId,
   })
 
-  // Create an expense and debit note for the salary so it is booked against
-  // available funds through the normal expense/payable ledger flow.
-  try {
-    const netSalary = Number(rec.net_salary || 0)
-    if (netSalary > 0) {
-      const expenseNumber = await nextDocumentNumber(rec.company_id, 'expense')
-      const { data: expense } = await supabase
-        .from('expenses')
-        .insert({
-          company_id: rec.company_id,
-          expense_number: expenseNumber,
-          expense_date: new Date().toISOString().slice(0, 10),
-          category: 'salaries',
-          description: `Salary paid for payslip ${rec.id.slice(0, 8)}`,
-          amount: netSalary,
-          items: [{ name: 'Net salary', quantity: 1, unit_price: netSalary, amount: netSalary }],
-          payee_name: 'Payroll',
-          status: 'approved',
-          outstanding_amount: netSalary,
-          paid_amount: 0,
-          currency: 'UGX',
-          created_by: params.userId,
-          updated_by: params.userId,
-          subtotal: netSalary,
-          tax_amount: 0,
-          tax_mode: 'exclusive',
-          tax_rate: 0,
-          others: [],
-          others_total: 0,
-          discount_type: 'none',
-          discount_value: 0,
-          discount_amount: 0,
-          discount_code: null,
-          notes: `Auto-generated from payslip ${rec.id}`,
-        })
-        .select('id, expense_number')
-        .single()
-
-      if (expense) {
-        const debitNumber = await nextDocumentNumber(rec.company_id, 'debit_note')
-        await supabase
-          .from('debit_notes')
-          .insert({
-            company_id: rec.company_id,
-            receipt_number: debitNumber,
-            debit_note_number: debitNumber,
-            debit_date: new Date().toISOString().slice(0, 10),
-            amount: netSalary,
-            reason: `Salary settlement for payslip ${rec.id.slice(0, 8)}`,
-            created_by: params.userId,
-            status: 'approved',
-            currency: 'UGX',
-            payment_method: 'bank_transfer',
-            balance_after: 0,
-            expense_id: expense.id,
-            vendor_id: null,
-            payee_name: 'Payroll',
-            payee_email: null,
-            payee_phone: null,
-            expense_number: expense.expense_number,
-            metadata: { source: 'payslip', payslip_id: rec.id },
-          })
-      }
-    }
-  } catch (e) {
-    // Best-effort: never block salary payment if the expense/debit note fails.
-    console.error('[payroll] expense/debit note creation failed', e)
-  }
+  await createPayrollExpenseAndDebitNote({
+    companyId: rec.company_id,
+    employeeId: rec.employee_id,
+    paymentId: params.paymentId || null,
+    amountPaid,
+    userId: params.userId,
+    isAdvance: false,
+    sourcePayslipId: rec.id,
+    description: `Salary paid for payslip ${rec.id.slice(0, 8)}`,
+  })
 }
 
-/** Mark the current period's payslip for an employee as paid. */
+/** Mark the current period's payslip for an employee as paid.
+ *
+ * The current period is paid once (part or full salary). If that period has
+ * already been settled, this payment is treated as an advance for the next
+ * period and still books an expense + debit note for the amount paid.
+ */
 export async function markPayslipPaidByEmployee(params: {
   companyId: string
   employeeId: string
   paymentId?: string
+  amountPaid?: number
   userId: string
-}): Promise<void> {
-  const { data: rec } = await supabase
+}): Promise<{ paidCurrentPeriod: boolean; isAdvance: boolean }> {
+  const { data: latest } = await supabase
     .from('payroll_records')
-    .select('id')
+    .select('id, employee_id, company_id, net_salary, status, payment_id')
     .eq('company_id', params.companyId)
     .eq('employee_id', params.employeeId)
-    .eq('status', 'draft')
     .order('payroll_period_start', { ascending: false })
     .limit(1)
     .maybeSingle()
-  if (!rec) return
-  await markPayslipPaid({ recordId: rec.id, paymentId: params.paymentId, userId: params.userId })
+
+  const amountPaid = round(Number(params.amountPaid || 0))
+  const isThisPayment = Boolean(params.paymentId) && latest?.payment_id === params.paymentId
+
+  if (!latest) {
+    // No payslip on record for this employee: the payment is an advance.
+    await createPayrollExpenseAndDebitNote({
+      companyId: params.companyId,
+      employeeId: params.employeeId,
+      paymentId: params.paymentId || null,
+      amountPaid,
+      userId: params.userId,
+      isAdvance: true,
+      description: 'Advance salary payment (next period)',
+    })
+    return { paidCurrentPeriod: false, isAdvance: true }
+  }
+
+  if (latest.status === 'draft') {
+    // Current period has never been paid: pay it once (part or full).
+    await markPayslipPaid({ recordId: latest.id, paymentId: params.paymentId, amountPaid, userId: params.userId })
+    return { paidCurrentPeriod: true, isAdvance: false }
+  }
+
+  if (isThisPayment) {
+    // The settlement trigger just marked this period paid for this very
+    // payment. Clear the liability and book the expense/debit note for the
+    // amount actually paid.
+    await postEntry({
+      companyId: latest.company_id,
+      memo: `Salary paid (payslip ${latest.id.slice(0, 8)})`,
+      sourceModule: 'payslip',
+      sourceId: latest.id,
+      lines: [
+        { account_code: '2400', debit: amountPaid, memo: 'Clear net salary payable' },
+        { account_code: '1000', credit: amountPaid, memo: 'Cash disbursed' },
+      ],
+      createdBy: params.userId,
+    })
+    await createPayrollExpenseAndDebitNote({
+      companyId: latest.company_id,
+      employeeId: latest.employee_id,
+      paymentId: params.paymentId,
+      amountPaid,
+      userId: params.userId,
+      isAdvance: false,
+      sourcePayslipId: latest.id,
+      description: `Salary paid for payslip ${latest.id.slice(0, 8)}`,
+    })
+    return { paidCurrentPeriod: true, isAdvance: false }
+  }
+
+  // A previous payment already settled the current period: this is an advance
+  // for the next period. Book the expense/debit note for the amount paid.
+  await createPayrollExpenseAndDebitNote({
+    companyId: latest.company_id,
+    employeeId: latest.employee_id,
+    paymentId: params.paymentId || null,
+    amountPaid,
+    userId: params.userId,
+    isAdvance: true,
+    sourcePayslipId: latest.id,
+    description: `Advance salary payment for payslip ${latest.id.slice(0, 8)} (next period)`,
+  })
+  return { paidCurrentPeriod: false, isAdvance: true }
 }
 
 function round(n: number): number {

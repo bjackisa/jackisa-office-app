@@ -89,7 +89,7 @@ BEGIN
     IF NEW.module_reference_type = 'payroll_run' AND NEW.module_reference_id IS NOT NULL THEN
       UPDATE payroll_records
          SET status = 'paid', payment_id = NEW.id, paid_at = NOW()
-       WHERE payroll_run_id = NEW.module_reference_id AND status <> 'paid';
+       WHERE payroll_run_id = NEW.module_reference_id AND status = 'draft';
     ELSIF NEW.module_reference_type = 'company_employees' AND NEW.module_reference_id IS NOT NULL THEN
       UPDATE payroll_records
          SET status = 'paid', payment_id = NEW.id, paid_at = NOW()
@@ -97,14 +97,14 @@ BEGIN
          SELECT id FROM payroll_records
           WHERE company_id = NEW.company_id
             AND employee_id = NEW.module_reference_id
-            AND status <> 'paid'
+            AND status = 'draft'
           ORDER BY payroll_period_start DESC
           LIMIT 1
        );
     ELSIF NEW.module_reference_id IS NOT NULL THEN
       UPDATE payroll_records
          SET status = 'paid', payment_id = NEW.id, paid_at = NOW()
-       WHERE id = NEW.module_reference_id AND status <> 'paid';
+       WHERE id = NEW.module_reference_id AND status = 'draft';
     END IF;
   END IF;
 
@@ -154,10 +154,10 @@ BEGIN
     IF r.module = 'payroll' AND r.direction = 'disbursement' THEN
       IF r.module_reference_type = 'payroll_run' AND r.module_reference_id IS NOT NULL THEN
         UPDATE payroll_records SET status = 'paid', payment_id = r.id, paid_at = NOW()
-         WHERE payroll_run_id = r.module_reference_id AND status <> 'paid';
+         WHERE payroll_run_id = r.module_reference_id AND status = 'draft';
       ELSIF r.module_reference_id IS NOT NULL THEN
         UPDATE payroll_records SET status = 'paid', payment_id = r.id, paid_at = NOW()
-         WHERE id = r.module_reference_id AND status <> 'paid';
+         WHERE id = r.module_reference_id AND status = 'draft';
       END IF;
     END IF;
   END LOOP;

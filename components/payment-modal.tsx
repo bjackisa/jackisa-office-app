@@ -14,7 +14,7 @@ import { apiFetch } from '@/lib/api'
 interface PaymentModalProps {
   open: boolean
   onClose: () => void
-  onSuccess?: (paymentId: string, method: PaymentMethodType) => void
+  onSuccess?: (paymentId: string, method: PaymentMethodType, amountPaid?: number) => void
   onFailed?: (message: string) => void
   companyId: string
   userId?: string
@@ -28,6 +28,8 @@ interface PaymentModalProps {
   description?: string
   recipientPhone?: string
   metadata?: Record<string, any>
+  /** When true, lets the caller edit the amount (e.g. pay part or full salary). */
+  amountEditable?: boolean
 }
 
 type Step = 'choose' | 'phone' | 'cash' | 'processing' | 'success' | 'failed'
@@ -37,12 +39,13 @@ export default function PaymentModal({
   companyId, userId, direction, module,
   moduleReferenceId, moduleReferenceType,
   amount, currency = 'UGX', title, description,
-  recipientPhone, metadata,
+  recipientPhone, metadata, amountEditable = false,
 }: PaymentModalProps) {
   const [step, setStep] = useState<Step>('choose')
   const [method, setMethod] = useState<PaymentMethodType>('jackisa_pay')
   const [phone, setPhone] = useState(recipientPhone || '')
   const [cashTendered, setCashTendered] = useState('')
+  const [editableAmount, setEditableAmount] = useState(amount)
   const [paymentId, setPaymentId] = useState<string | null>(null)
   const [statusMsg, setStatusMsg] = useState('')
   const [pollCount, setPollCount] = useState(0)
@@ -54,11 +57,12 @@ export default function PaymentModal({
       setMethod('jackisa_pay')
       setPhone(recipientPhone || '')
       setCashTendered('')
+      setEditableAmount(amount)
       setPaymentId(null)
       setStatusMsg('')
       setPollCount(0)
     }
-  }, [open, recipientPhone])
+  }, [open, amount, recipientPhone])
 
   // Poll for payment status
   useEffect(() => {
@@ -71,7 +75,7 @@ export default function PaymentModal({
         if (data.status === 'success') {
           setStep('success')
           setStatusMsg('Payment confirmed!')
-          onSuccess?.(paymentId, method)
+          onSuccess?.(paymentId, method, editableAmount)
         } else if (data.status === 'failed' || data.status === 'timed_out') {
           setStep('failed')
           setStatusMsg(data.message || 'Payment failed')
@@ -119,11 +123,11 @@ export default function PaymentModal({
         paymentMethod: chosenMethod,
         msisdn: phoneNumber || phone || undefined,
         currency,
-        amount,
         description,
         metadata,
         initiatedBy: userId,
-        cashTendered: chosenMethod === 'cash' ? Number(cashTendered) || amount : undefined,
+        amount: editableAmount,
+        cashTendered: chosenMethod === 'cash' ? Number(cashTendered) || editableAmount : undefined,
       }),
     })
     const result = await response.json()
@@ -134,7 +138,7 @@ export default function PaymentModal({
       if (result.success) {
         setStep('success')
         setStatusMsg(`Cash payment recorded. ${result.changeGiven && result.changeGiven > 0 ? `Change: ${currency} ${result.changeGiven.toLocaleString()}` : ''}`)
-        onSuccess?.(result.paymentId, chosenMethod)
+        onSuccess?.(result.paymentId, chosenMethod, editableAmount)
       } else {
         setStep('failed')
         setStatusMsg(result.message)
@@ -186,6 +190,21 @@ export default function PaymentModal({
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
                 {direction === 'collection' ? 'Pay with JPesa' : 'Select payment method'}
               </p>
+
+              {amountEditable && (
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-muted-foreground block mb-1">Amount to pay</label>
+                  <Input
+                    type="number"
+                    value={editableAmount}
+                    onChange={(e) => setEditableAmount(Number(e.target.value) || 0)}
+                    className="text-sm font-mono"
+                  />
+                  <p className="text-[10px] text-muted-foreground/50">
+                    Full salary: {formatAmount(amount)}
+                  </p>
+                </div>
+              )}
 
               {/* Mobile money via JPesa (the only inbound rail) */}
               <button
