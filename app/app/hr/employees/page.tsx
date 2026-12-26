@@ -54,12 +54,18 @@ export default function EmployeesPage() {
       if (!context?.companyId) return
       setCompanyId(context.companyId)
 
-      const [{ data }, { data: roleData }] = await Promise.all([
+      // Load employees with their current salary structure (source of truth for pay)
+      const [{ data: emps }, { data: structs }, { data: roleData }] = await Promise.all([
         supabase
           .from('company_employees')
           .select('*, users(full_name, email, phone, avatar_url), company_roles(name)')
           .eq('company_id', context.companyId)
           .order('created_at', { ascending: false }),
+        supabase
+          .from('salary_structures')
+          .select('employee_id, basic_salary, housing_allowance, transport_allowance, medical_allowance')
+          .eq('company_id', context.companyId)
+          .eq('is_current', true),
         supabase
           .from('company_roles')
           .select('id, name')
@@ -67,7 +73,20 @@ export default function EmployeesPage() {
           .order('name', { ascending: true }),
       ])
 
-      setEmployees(data || [])
+      // Build a map of current salary structure per employee
+      const salaryMap: Record<string, number> = {}
+      for (const s of structs || []) {
+        salaryMap[s.employee_id] = Number(s.basic_salary || 0) + Number(s.housing_allowance || 0) +
+          Number(s.transport_allowance || 0) + Number(s.medical_allowance || 0)
+      }
+
+      // Attach salary from structure (or fallback to legacy salary column)
+      const enriched = (emps || []).map((emp: any) => ({
+        ...emp,
+        salary: salaryMap[emp.id] ?? Number(emp.salary || 0),
+      }))
+
+      setEmployees(enriched)
       setRoles(roleData || [])
     } catch (error) {
       console.error('Failed to load employees:', error)
