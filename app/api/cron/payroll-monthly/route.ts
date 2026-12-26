@@ -38,7 +38,7 @@ async function handle(req: NextRequest) {
 
   const db = adminClient()
 
-  const { data: companiesList } = await db.from('companies').select('id')
+  const { data: companiesList = [] } = await db.from('companies').select('id')
 
   let created = 0
   let skipped = 0
