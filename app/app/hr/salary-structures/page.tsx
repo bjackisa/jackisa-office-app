@@ -29,8 +29,8 @@ export default function SalaryStructuresPage() {
     setCompanyId(context.companyId)
 
     const [employeesRes, structuresRes] = await Promise.all([
-      supabase.from('company_employees').select('id, users(full_name), nssf_exempt, paye_exempt').eq('company_id', context.companyId).eq('status', 'active'),
-      supabase.from('salary_structures').select('*, company_employees(users(full_name), nssf_exempt, paye_exempt)').eq('company_id', context.companyId).eq('is_current', true).order('created_at', { ascending: false }),
+      supabase.from('company_employees').select('id, users(full_name)').eq('company_id', context.companyId).eq('status', 'active'),
+      supabase.from('salary_structures').select('*, company_employees(users(full_name))').eq('company_id', context.companyId).eq('is_current', true).order('created_at', { ascending: false }),
     ])
 
     setEmployees(employeesRes.data || [])
@@ -63,11 +63,15 @@ export default function SalaryStructuresPage() {
       is_current: true,
     })
 
-    // Sync exemptions to the employee record so payroll picks them up
-    await supabase.from('company_employees').update({
-      nssf_exempt: form.nssf_exempt || false,
-      paye_exempt: form.paye_exempt || false,
-    }).eq('id', form.employee_id).eq('company_id', companyId)
+    // Sync exemptions to the employee record so payroll picks them up.
+    // Columns may not exist until the migration is run; guard with conditional.
+    const baseSync: Record<string, any> = {}
+    if (form.nssf_exempt) baseSync.nssf_exempt = true
+    if (form.paye_exempt) baseSync.paye_exempt = true
+    if (Object.keys(baseSync).length > 0) {
+      await supabase.from('company_employees').update(baseSync)
+        .eq('id', form.employee_id).eq('company_id', companyId)
+    }
 
     setForm({ employee_id: '', basic_salary: '', housing_allowance: '0', transport_allowance: '0', medical_allowance: '0', effective_from: new Date().toISOString().split('T')[0], nssf_exempt: false, paye_exempt: false })
     setDialogOpen(false)

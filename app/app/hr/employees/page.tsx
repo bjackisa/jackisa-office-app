@@ -254,22 +254,24 @@ export default function EmployeesPage() {
         throw new Error('No existing user found with that email. Ask the employee to sign up first.')
       }
 
-      const { error } = await supabase
-        .from('company_employees')
-        .insert({
-          company_id: companyId,
-          user_id: user.id,
-          company_role_id: employeeForm.roleId,
-          department: employeeForm.department || null,
-          position: employeeForm.position || null,
-          employee_id_number: employeeForm.employeeIdNumber || null,
-          salary: employeeForm.salary ? Number(employeeForm.salary) : null,
-          phone_number: employeeForm.phoneNumber || null,
-          nssf_exempt: employeeForm.nssfExempt || false,
-          paye_exempt: employeeForm.payeExempt || false,
-          status: 'active',
-          joined_at: new Date().toISOString(),
-        })
+      const baseInsert = {
+        company_id: companyId,
+        user_id: user.id,
+        company_role_id: employeeForm.roleId,
+        department: employeeForm.department || null,
+        position: employeeForm.position || null,
+        employee_id_number: employeeForm.employeeIdNumber || null,
+        salary: employeeForm.salary ? Number(employeeForm.salary) : null,
+        phone_number: employeeForm.phoneNumber || null,
+        status: 'active',
+        joined_at: new Date().toISOString(),
+      } as Record<string, any>
+
+      // Exemption columns may not exist until the migration is run.
+      if (employeeForm.nssfExempt) baseInsert.nssf_exempt = true
+      if (employeeForm.payeExempt) baseInsert.paye_exempt = true
+
+      const { error } = await supabase.from('company_employees').insert(baseInsert)
 
       if (error) throw error
 
@@ -325,19 +327,22 @@ export default function EmployeesPage() {
         if (userErr) throw userErr
       }
 
+      const baseUpdate: Record<string, any> = {
+        company_role_id: editForm.roleId || null,
+        department: editForm.department.trim() || null,
+        position: editForm.position.trim() || null,
+        employee_id_number: editForm.employee_id_number.trim() || null,
+        salary: editForm.salary ? Number(editForm.salary) : null,
+        phone_number: editForm.phone_number.trim() || null,
+        updated_at: new Date().toISOString(),
+      }
+      // Exemption columns may not exist until the migration is run.
+      if (editForm.nssfExempt) baseUpdate.nssf_exempt = true
+      if (editForm.payeExempt) baseUpdate.paye_exempt = true
+
       const { error: empErr } = await supabase
         .from('company_employees')
-        .update({
-          company_role_id: editForm.roleId || null,
-          department: editForm.department.trim() || null,
-          position: editForm.position.trim() || null,
-          employee_id_number: editForm.employee_id_number.trim() || null,
-          salary: editForm.salary ? Number(editForm.salary) : null,
-          phone_number: editForm.phone_number.trim() || null,
-          nssf_exempt: editForm.nssfExempt || false,
-          paye_exempt: editForm.payeExempt || false,
-          updated_at: new Date().toISOString(),
-        })
+        .update(baseUpdate)
         .eq('id', editing.id)
         .eq('company_id', companyId)
       if (empErr) throw empErr
