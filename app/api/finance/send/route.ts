@@ -505,6 +505,53 @@ export async function POST(req: NextRequest) {
     console.error('[finance] status update failed', updateError.message)
   }
 
+  // Auto-create/update VAT record from issued invoices (output VAT from tax).
+  if (kind === 'invoice' && action === 'issue' && loaded.status === 'draft' && loaded.input.totals.tax > 0) {
+    const invoiceDate = loaded.input.date
+    const periodStart = new Date(invoiceDate)
+    periodStart.setDate(1)
+    const periodEnd = new Date(periodStart.getFullYear(), periodStart.getMonth() + 1, 0)
+
+    const periodStartStr = periodStart.toISOString().slice(0, 10)
+    const periodEndStr = periodEnd.toISOString().slice(0, 10)
+
+    const { data: existing } = await db
+      .from('vat_records')
+      .select('id, output_vat, input_vat, total_sales')
+      .eq('company_id', companyId)
+      .eq('period_start', periodStartStr)
+      .eq('period_end', periodEndStr)
+      .maybeSingle()
+
+    const outputVat = Number(loaded.input.totals.tax || 0)
+    const totalSales = Number(loaded.total || 0)
+
+    if (existing) {
+      await db
+        .from('vat_records')
+        .update({
+          output_vat: Number(existing.output_vat || 0) + outputVat,
+          total_sales: Number(existing.total_sales || 0) + totalSales,
+          net_vat_payable: (Number(existing.output_vat || 0) + outputVat) - (Number(existing.input_vat || 0)),
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', existing.id)
+    } else {
+      await db.from('vat_records').insert({
+        company_id: companyId,
+        period_start: periodStartStr,
+        period_end: periodEndStr,
+        total_sales: totalSales,
+        total_purchases: 0,
+        output_vat: outputVat,
+        input_vat: 0,
+        net_vat_payable: outputVat,
+        status: 'draft',
+        created_by: caller.id,
+      })
+    }
+  }
+
   if (kind === 'credit_note' && loaded.parentId) {
     await db.rpc('sync_invoice_financials', { p_invoice_id: loaded.parentId })
   }
