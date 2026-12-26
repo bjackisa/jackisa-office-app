@@ -22,18 +22,21 @@ const PAYE_BANDS = [
   { lower: 10_000_000, upper: Infinity, rate: 0.4 },
 ]
 
-export function calcPAYE(gross: number) {
-  const nssf = round(gross * NSSF_EMPLOYEE_RATE)
+export function calcPAYE(gross: number, overrides?: { nssf?: number; paye?: number }) {
+  const nssf = overrides?.nssf ?? round(gross * NSSF_EMPLOYEE_RATE)
   const taxable = gross - nssf
   let remaining = taxable
-  let paye = 0
-  for (const band of PAYE_BANDS) {
-    if (remaining <= 0) break
-    const width = band.upper === Infinity ? remaining : band.upper - band.lower
-    const amt = Math.min(remaining, width)
-    paye += amt * band.rate
-    remaining -= amt
-  }
+  let paye = overrides?.paye ?? (() => {
+    let total = 0
+    for (const band of PAYE_BANDS) {
+      if (remaining <= 0) break
+      const width = band.upper === Infinity ? remaining : band.upper - band.lower
+      const amt = Math.min(remaining, width)
+      total += amt * band.rate
+      remaining -= amt
+    }
+    return round(total)
+  })()
   paye = round(paye)
   return { nssf, paye, net: round(gross - nssf - paye) }
 }
@@ -275,6 +278,75 @@ export async function markPayslipPaid(params: {
     ],
     createdBy: params.userId,
   })
+
+  // Create an expense and debit note for the salary so it is booked against
+  // available funds through the normal expense/payable ledger flow.
+  try {
+    const netSalary = Number(rec.net_salary || 0)
+    if (netSalary > 0) {
+      const expenseNumber = await nextDocumentNumber(rec.company_id, 'expense')
+      const { data: expense } = await supabase
+        .from('expenses')
+        .insert({
+          company_id: rec.company_id,
+          expense_number: expenseNumber,
+          expense_date: new Date().toISOString().slice(0, 10),
+          category: 'salaries',
+          description: `Salary paid for payslip ${rec.id.slice(0, 8)}`,
+          amount: netSalary,
+          items: [{ name: 'Net salary', quantity: 1, unit_price: netSalary, amount: netSalary }],
+          payee_name: 'Payroll',
+          status: 'approved',
+          outstanding_amount: netSalary,
+          paid_amount: 0,
+          currency: 'UGX',
+          created_by: params.userId,
+          updated_by: params.userId,
+          subtotal: netSalary,
+          tax_amount: 0,
+          tax_mode: 'exclusive',
+          tax_rate: 0,
+          others: [],
+          others_total: 0,
+          discount_type: 'none',
+          discount_value: 0,
+          discount_amount: 0,
+          discount_code: null,
+          notes: `Auto-generated from payslip ${rec.id}`,
+        })
+        .select('id, expense_number')
+        .single()
+
+      if (expense) {
+        const debitNumber = await nextDocumentNumber(rec.company_id, 'debit_note')
+        await supabase
+          .from('debit_notes')
+          .insert({
+            company_id: rec.company_id,
+            receipt_number: debitNumber,
+            debit_note_number: debitNumber,
+            debit_date: new Date().toISOString().slice(0, 10),
+            amount: netSalary,
+            reason: `Salary settlement for payslip ${rec.id.slice(0, 8)}`,
+            created_by: params.userId,
+            status: 'approved',
+            currency: 'UGX',
+            payment_method: 'bank_transfer',
+            balance_after: 0,
+            expense_id: expense.id,
+            vendor_id: null,
+            payee_name: 'Payroll',
+            payee_email: null,
+            payee_phone: null,
+            expense_number: expense.expense_number,
+            metadata: { source: 'payslip', payslip_id: rec.id },
+          })
+      }
+    }
+  } catch (e) {
+    // Best-effort: never block salary payment if the expense/debit note fails.
+    console.error('[payroll] expense/debit note creation failed', e)
+  }
 }
 
 /** Mark the current period's payslip for an employee as paid. */

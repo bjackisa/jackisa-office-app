@@ -144,51 +144,54 @@ export function Topbar({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon" className="relative h-9 w-9 text-muted-foreground" onClick={onOpenNotifications} aria-label="Notifications">
-              <Bell className="h-4 w-4" />
-              {notificationCount > 0 ? (
-                <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground ring-2 ring-surface">
-                  {notificationCount > 9 ? '9+' : notificationCount}
-                </span>
-              ) : null}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Notifications</TooltipContent>
-        </Tooltip>
-
-        <ThemeToggle />
-
-        <DropdownMenu>
+        {/* Desktop-only quick actions (kept clean on the topbar) */}
+        <div className="hidden sm:flex items-center gap-0.5">
           <Tooltip>
             <TooltipTrigger asChild>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground" aria-label="Help">
-                  <HelpCircle className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
+              <Button variant="ghost" size="icon" className="relative h-9 w-9 text-muted-foreground" onClick={onOpenNotifications} aria-label="Notifications">
+                <Bell className="h-4 w-4" />
+                {notificationCount > 0 ? (
+                  <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground ring-2 ring-surface">
+                    {notificationCount > 9 ? '9+' : notificationCount}
+                  </span>
+                ) : null}
+              </Button>
             </TooltipTrigger>
-            <TooltipContent>Help</TooltipContent>
+            <TooltipContent>Notifications</TooltipContent>
           </Tooltip>
-          <DropdownMenuContent align="end" className="w-52">
-            <DropdownMenuItem asChild>
-              <Link href="/app/helpdesk" className="gap-2"><MessageSquare className="h-4 w-4" /> Help desk</Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="/app/settings/license" className="gap-2"><BookOpen className="h-4 w-4" /> Licence &amp; plan</Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="/app/settings/billing" className="gap-2"><CreditCard className="h-4 w-4" /> Billing</Link>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={onOpenCommand} className="gap-2">
-              <Search className="h-4 w-4" /> Search <span className="ml-auto font-mono text-[10px] text-faint">⌘K</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
 
-        <div className="mx-1 hidden h-5 w-px bg-line sm:block" />
+          <ThemeToggle />
+
+          <DropdownMenu>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground" aria-label="Help">
+                    <HelpCircle className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+              </TooltipTrigger>
+              <TooltipContent>Help</TooltipContent>
+            </Tooltip>
+            <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuItem asChild>
+                <Link href="/app/helpdesk" className="gap-2"><MessageSquare className="h-4 w-4" /> Help desk</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/app/settings/license" className="gap-2"><BookOpen className="h-4 w-4" /> Licence &amp; plan</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/app/settings/billing" className="gap-2"><CreditCard className="h-4 w-4" /> Billing</Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={onOpenCommand} className="gap-2">
+                <Search className="h-4 w-4" /> Search <span className="ml-auto font-mono text-[10px] text-faint">⌘K</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <div className="mx-1 h-5 w-px bg-line" />
+        </div>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -255,7 +258,16 @@ export function Topbar({
             <DropdownMenuItem asChild>
               <Link href="/app/settings/license" className="gap-2"><FileText className="h-4 w-4" /> Licence</Link>
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
+            {/* Mobile-only quick actions under the user menu */}
+            <DropdownMenuSeparator className="sm:hidden" />
+            <DropdownMenuLabel className="px-2 pb-1 pt-1 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground sm:hidden">Quick actions</DropdownMenuLabel>
+            <DropdownMenuItem onClick={onOpenNotifications} className="gap-2 sm:hidden">
+              <Bell className="h-4 w-4" /> Notifications
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onOpenCommand} className="gap-2 sm:hidden">
+              <Search className="h-4 w-4" /> Search
+            </DropdownMenuItem>
+            <DropdownMenuSeparator className="sm:hidden" />
             <DropdownMenuItem onClick={onLogout} className="text-destructive focus:text-destructive">
               <LogOut className="h-4 w-4" /> Sign out
             </DropdownMenuItem>

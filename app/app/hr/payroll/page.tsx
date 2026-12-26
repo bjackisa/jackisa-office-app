@@ -6,16 +6,17 @@ import { getSessionContext } from '@/lib/company-context'
 import { apiJson } from '@/lib/api'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import {
   Plus, Download, Search, Eye, DollarSign, Users, Calculator,
   Banknote, TrendingDown, CheckCircle, Clock, ArrowRight, Landmark, Zap,
+  Edit, RotateCcw,
 } from 'lucide-react'
 import Link from 'next/link'
 import { logEcosystemEvent, autoContributeFromPayroll } from '@/lib/ecosystem'
-import { createPayrollRun, approvePayrollRun, markPayslipPaidByEmployee } from '@/lib/payroll'
+import { createPayrollRun, approvePayrollRun, markPayslipPaidByEmployee, calcPAYE } from '@/lib/payroll'
 import PaymentModal from '@/components/payment-modal'
 
-const NSSF_RATE = 0.05
 const PAYE_BANDS = [
   { lower: 0, upper: 235000, rate: 0.00 },
   { lower: 235000, upper: 335000, rate: 0.10 },
@@ -23,21 +24,6 @@ const PAYE_BANDS = [
   { lower: 410000, upper: 10000000, rate: 0.30 },
   { lower: 10000000, upper: Infinity, rate: 0.40 },
 ]
-
-function calcPAYE(gross: number) {
-  const nssf = gross * NSSF_RATE
-  const taxable = gross - nssf
-  let remaining = taxable
-  let paye = 0
-  for (const band of PAYE_BANDS) {
-    if (remaining <= 0) break
-    const width = band.upper === Infinity ? remaining : band.upper - band.lower
-    const amt = Math.min(remaining, width)
-    paye += amt * band.rate
-    remaining -= amt
-  }
-  return { nssf, paye, net: gross - nssf - paye }
-}
 
 const statusCfg: Record<string, { label: string; bg: string; text: string; border: string }> = {
   draft: { label: 'Draft', bg: 'bg-muted/50', text: 'text-muted-foreground', border: 'border-border' },
@@ -58,6 +44,8 @@ export default function PayrollPage() {
   const [ecosystemMsg, setEcosystemMsg] = useState<string | null>(null)
   const [processing, setProcessing] = useState(false)
   const [payEmployee, setPayEmployee] = useState<any | null>(null)
+  // Per-employee manual overrides for NSSF and PAYE (keyed by employee id)
+  const [overrides, setOverrides] = useState<Record<string, { nssf: number; paye: number }>>({})
 
   useEffect(() => {
     loadData()
@@ -103,7 +91,8 @@ export default function PayrollPage() {
 
   const payrollData = employees.map(emp => {
     const gross = structures[emp.id] ?? Number(emp.salary || 0)
-    const { nssf, paye, net } = calcPAYE(gross)
+    const ov = overrides[emp.id]
+    const { nssf, paye, net } = calcPAYE(gross, ov ? { nssf: ov.nssf, paye: ov.paye } : undefined)
     return { ...emp, gross, nssf, paye, net }
   })
 
@@ -318,10 +307,11 @@ export default function PayrollPage() {
                 <th className="px-5 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Employee</th>
                 <th className="px-5 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Role</th>
                 <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Gross Salary</th>
-                <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">NSSF (5%)</th>
-                <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">PAYE Tax</th>
+                <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">NSSF</th>
+                <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">PAYE</th>
                 <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Net Pay</th>
                 <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Pay</th>
+                <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider sm:hidden">Override</th>
               </tr>
             </thead>
             <tbody>
@@ -348,11 +338,48 @@ export default function PayrollPage() {
                     </td>
                     <td className="text-muted-foreground">{emp.company_roles?.name || '-'}</td>
                     <td className="px-5 py-3 text-sm text-foreground text-right font-mono font-medium">{formatUGX(emp.gross)}</td>
-                    <td className="px-5 py-3 text-sm text-amber-600 text-right font-mono">-{formatUGX(emp.nssf)}</td>
-                    <td className="px-5 py-3 text-sm text-red-500 text-right font-mono">-{formatUGX(emp.paye)}</td>
+                    <td className="px-5 py-3 text-right">
+                      <div className="flex items-end gap-1">
+                        <span className="text-amber-600 text-right font-mono">-{formatUGX(emp.nssf)}</span>
+                        {overrides[emp.id] ? (
+                          <button
+                            onClick={() => setOverrides((prev) => { const { [emp.id]: _, ...rest } = prev; return rest })}
+                            className="p-0.5 text-[9px] text-muted-foreground hover:text-foreground"
+                            title="Reset NSSF override"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                          </button>
+                        ) : null}
+                      </div>
+                    </td>
+                    <td className="px-5 py-3 text-right">
+                      <div className="flex items-end gap-1">
+                        <span className="text-red-500 text-right font-mono">-{formatUGX(emp.paye)}</span>
+                        {overrides[emp.id] ? (
+                          <button
+                            onClick={() => setOverrides((prev) => { const { [emp.id]: _, ...rest } = prev; return rest })}
+                            className="p-0.5 text-[9px] text-muted-foreground hover:text-foreground"
+                            title="Reset PAYE override"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                          </button>
+                        ) : null}
+                      </div>
+                    </td>
                     <td className="px-5 py-3 text-sm font-bold text-emerald-600 text-right font-mono">{formatUGX(emp.net)}</td>
                     <td className="px-5 py-3 text-right">
                       <button onClick={() => setPayEmployee(emp)} className="text-[10px] font-medium px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors">Pay</button>
+                    </td>
+                    <td className="px-5 py-3 text-right sm:hidden">
+                      {!overrides[emp.id] ? (
+                        <button onClick={() => setOverrides((prev) => ({ ...prev, [emp.id]: { nssf: emp.nssf, paye: emp.paye } }))} className="text-[9px] font-medium text-blue-600 hover:text-blue-700">Edit</button>
+                      ) : (
+                        <div className="flex gap-1 items-baseline">
+                          <Input type="number" className="h-6 w-16 text-[10px] text-right" value={overrides[emp.id].nssf} onChange={(e) => setOverrides((prev) => ({ ...prev, [emp.id]: { ...prev[emp.id], nssf: Number(e.target.value || 0) } }))} />
+                          <Input type="number" className="h-6 w-16 text-[10px] text-right" value={overrides[emp.id].paye} onChange={(e) => setOverrides((prev) => ({ ...prev, [emp.id]: { ...prev[emp.id], paye: Number(e.target.value || 0) } }))} />
+                          <button onClick={() => setOverrides((prev) => { const { [emp.id]: _, ...rest } = prev; return rest })} className="p-1 text-[9px] text-red-600 hover:text-red-700">Done</button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))
