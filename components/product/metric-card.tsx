@@ -61,8 +61,9 @@ export function MetricCard({ label, value, amount, currency, delta, trend, icon:
           <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{label}</p>
           {isMoney ? (
             <>
-              <p className="mt-2 truncate text-[8px] uppercase tracking-wider text-muted-foreground/70">{currency}</p>
-              <p className={cn('mt-0.5 truncate text-[20px] font-semibold leading-none tracking-[-0.035em] tabular-nums', TONE[tone])}>{mobileValue}</p>
+              {/* Mobile: tiny currency label above larger amount */}
+              <p className="mt-2 truncate text-[8px] sm:hidden uppercase tracking-wider text-muted-foreground/70">{currency}</p>
+              <p className={cn('mt-0.5 truncate text-[20px] sm:text-[26px] font-semibold leading-none tracking-[-0.035em] tabular-nums', TONE[tone])}>{mobileValue}</p>
             </>
           ) : (
             <p className={cn('mt-2 truncate text-[26px] font-semibold leading-none tracking-[-0.035em] tabular-nums', TONE[tone])}>{value}</p>
