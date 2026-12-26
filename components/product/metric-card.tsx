@@ -53,7 +53,8 @@ function Sparkline({ values, tone = 'default' }: { values: number[]; tone?: Metr
 export function MetricCard({ label, value, amount, currency, delta, trend, icon: Icon, href, hint, tone = 'default', className }: MetricCardProps) {
   const DeltaIcon = delta?.direction === 'down' ? ArrowDownRight : delta?.direction === 'flat' ? Minus : ArrowUpRight
   const isMoney = Boolean(currency) && typeof amount === 'number'
-  const mobileValue = isMoney ? formatMoney(amount, currency, true).replace(/^[A-Z]{3}\s*/, '') : value
+  const desktopValue = isMoney ? formatMoney(amount, currency, true) : value
+  const mobileAmount = isMoney ? formatMoney(amount, currency, true).replace(/^[A-Z]{3}\s*/, '') : value
   const body = (
     <div className={cn('group relative flex h-full flex-col justify-between rounded-2xl border border-line/60 bg-surface p-5 shadow-soft transition-all hover:-translate-y-0.5 hover:border-line-strong hover:shadow-elevated', href && 'cursor-pointer', className)}>
       <div className="flex items-start justify-between gap-3">
@@ -61,12 +62,12 @@ export function MetricCard({ label, value, amount, currency, delta, trend, icon:
           <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{label}</p>
           {isMoney ? (
             <>
-              {/* Mobile: tiny currency label above larger amount */}
+              {/* Mobile: tiny currency label above amount without symbol */}
               <p className="mt-2 truncate text-[8px] sm:hidden uppercase tracking-wider text-muted-foreground/70">{currency}</p>
-              <p className={cn('mt-0.5 truncate text-[20px] sm:text-[26px] font-semibold leading-none tracking-[-0.035em] tabular-nums', TONE[tone])}>{mobileValue}</p>
+              <p className={cn('mt-0.5 truncate text-[20px] sm:text-[26px] font-semibold leading-none tracking-[-0.035em] tabular-nums', TONE[tone])}>{mobileAmount}</p>
             </>
           ) : (
-            <p className={cn('mt-2 truncate text-[26px] font-semibold leading-none tracking-[-0.035em] tabular-nums', TONE[tone])}>{value}</p>
+            <p className={cn('mt-2 truncate text-[26px] font-semibold leading-none tracking-[-0.035em] tabular-nums', TONE[tone])}>{desktopValue}</p>
           )}
         </div>
         {Icon ? (

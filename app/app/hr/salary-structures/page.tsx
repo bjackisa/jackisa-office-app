@@ -6,7 +6,7 @@ import { getSessionContext } from '@/lib/company-context'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Wallet, Plus, Search } from 'lucide-react'
+import { Wallet, Plus, Search, Pencil, Trash2 } from 'lucide-react'
 import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
 import { Field } from '@/components/finance/primitives'
 
@@ -18,6 +18,7 @@ export default function SalaryStructuresPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [form, setForm] = useState({ employee_id: '', basic_salary: '', housing_allowance: '0', transport_allowance: '0', medical_allowance: '0', effective_from: new Date().toISOString().split('T')[0], nssf_exempt: false, paye_exempt: false })
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [editing, setEditing] = useState<string | null>(null)
 
   const loadData = async () => {
     setLoading(true)
@@ -45,14 +46,7 @@ export default function SalaryStructuresPage() {
   const saveStructure = async () => {
     if (!companyId || !form.employee_id || !form.basic_salary) return
 
-    await supabase
-      .from('salary_structures')
-      .update({ is_current: false, effective_to: form.effective_from })
-      .eq('company_id', companyId)
-      .eq('employee_id', form.employee_id)
-      .eq('is_current', true)
-
-    await supabase.from('salary_structures').insert({
+    const base = {
       company_id: companyId,
       employee_id: form.employee_id,
       basic_salary: Number(form.basic_salary),
@@ -61,10 +55,31 @@ export default function SalaryStructuresPage() {
       medical_allowance: Number(form.medical_allowance || 0),
       effective_from: form.effective_from,
       is_current: true,
-    })
+    }
+
+    if (editing) {
+      // Mark previous structure for this employee as not current
+      await supabase
+        .from('salary_structures')
+        .update({ is_current: false, effective_to: form.effective_from })
+        .eq('company_id', companyId)
+        .eq('employee_id', form.employee_id)
+        .eq('is_current', true)
+
+      await supabase.from('salary_structures').update(base).eq('id', editing).eq('company_id', companyId)
+    } else {
+      // Mark previous structure for this employee as not current
+      await supabase
+        .from('salary_structures')
+        .update({ is_current: false, effective_to: form.effective_from })
+        .eq('company_id', companyId)
+        .eq('employee_id', form.employee_id)
+        .eq('is_current', true)
+
+      await supabase.from('salary_structures').insert(base)
+    }
 
     // Sync exemptions to the employee record so payroll picks them up.
-    // Columns may not exist until the migration is run; guard with conditional.
     const baseSync: Record<string, any> = {}
     if (form.nssf_exempt) baseSync.nssf_exempt = true
     if (form.paye_exempt) baseSync.paye_exempt = true
@@ -73,6 +88,7 @@ export default function SalaryStructuresPage() {
         .eq('id', form.employee_id).eq('company_id', companyId)
     }
 
+    setEditing(null)
     setForm({ employee_id: '', basic_salary: '', housing_allowance: '0', transport_allowance: '0', medical_allowance: '0', effective_from: new Date().toISOString().split('T')[0], nssf_exempt: false, paye_exempt: false })
     setDialogOpen(false)
     await loadData()
@@ -82,6 +98,27 @@ export default function SalaryStructuresPage() {
 
   const total = (row: any) => Number(row.basic_salary || 0) + Number(row.housing_allowance || 0) + Number(row.transport_allowance || 0) + Number(row.medical_allowance || 0)
 
+  const openEdit = (row: any) => {
+    setEditing(row.id)
+    setDialogOpen(true)
+    setForm({
+      employee_id: row.employee_id,
+      basic_salary: String(row.basic_salary || ''),
+      housing_allowance: String(row.housing_allowance || 0),
+      transport_allowance: String(row.transport_allowance || 0),
+      medical_allowance: String(row.medical_allowance || 0),
+      effective_from: row.effective_from || new Date().toISOString().split('T')[0],
+      nssf_exempt: row.nssf_exempt || false,
+      paye_exempt: row.paye_exempt || false,
+    })
+  }
+
+  const deleteStructure = async (id: string) => {
+    if (!companyId || !window.confirm('Delete this salary structure?')) return
+    await supabase.from('salary_structures').delete().eq('id', id).eq('company_id', companyId)
+    await loadData()
+  }
+
   return (
     <div className="p-6 lg:p-8 max-w-[1200px] mx-auto space-y-6">
       <div className="flex items-center justify-between gap-4">
@@ -89,19 +126,19 @@ export default function SalaryStructuresPage() {
           <h1 className="text-2xl font-bold text-foreground tracking-tight">Salary Structures</h1>
           <p className="text-sm text-muted-foreground mt-0.5">Create and maintain employee salary structures</p>
         </div>
-        <Button onClick={() => setDialogOpen(true)}><Plus className="w-4 h-4 mr-2" />New structure</Button>
+        <Button onClick={() => { setEditing(null); setDialogOpen(true) }}><Plus className="w-4 h-4 mr-2" />New structure</Button>
       </div>
 
       <FormDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
-        title="New salary structure"
+        title={editing ? 'Edit salary structure' : 'New salary structure'}
         description="Saving a new structure closes the employee's current one and starts the new structure on the effective date."
         wide
         footer={
           <>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-            <Button onClick={saveStructure} disabled={!form.employee_id || !form.basic_salary}>Save structure</Button>
+            <Button onClick={saveStructure} disabled={!form.employee_id || !form.basic_salary}>{editing ? 'Update structure' : 'Save structure'}</Button>
           </>
         }
       >
@@ -170,15 +207,33 @@ export default function SalaryStructuresPage() {
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
           <table className="premium-table">
-            <thead><tr><th>Employee</th><th className="text-right">Basic</th><th className="text-right">Allowances</th><th className="text-right">Total</th><th>Effective</th></tr></thead>
+            <thead><tr><th>Employee</th><th className="text-right">Basic</th><th className="text-right">Allowances</th><th className="text-right">Total</th><th>Effective</th><th className="text-right">Actions</th></tr></thead>
             <tbody>
-              {loading ? <tr><td colSpan={5} className="!py-12 text-center text-muted-foreground/60">Loading...</td></tr> : filtered.length === 0 ? <tr><td colSpan={5} className="!py-12 text-center text-muted-foreground/60">No salary structures found.</td></tr> : filtered.map((row: any) => (
+              {loading ? <tr><td colSpan={6} className="!py-12 text-center text-muted-foreground/60">Loading...</td></tr> : filtered.length === 0 ? <tr><td colSpan={6} className="!py-12 text-center text-muted-foreground/60">No salary structures found.</td></tr> : filtered.map((row: any) => (
                 <tr key={row.id} className="group">
                   <td className="font-medium text-foreground">{row.company_employees?.users?.full_name || 'Unknown'}</td>
                   <td className="text-right font-mono tabular-nums">{Number(row.basic_salary || 0).toLocaleString()}</td>
                   <td className="text-right font-mono tabular-nums text-muted-foreground">{(Number(row.housing_allowance || 0) + Number(row.transport_allowance || 0) + Number(row.medical_allowance || 0)).toLocaleString()}</td>
                   <td className="text-right font-mono font-bold tabular-nums text-foreground">{total(row).toLocaleString()}</td>
                   <td className="text-xs text-muted-foreground">{row.effective_from}</td>
+                  <td className="text-right">
+                    <div className="flex items-center justify-end gap-1">
+                      <button
+                        onClick={() => openEdit(row)}
+                        className="p-1.5 rounded-lg text-primary/70 hover:text-primary hover:bg-primary/10 transition-colors"
+                        title="Edit"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => deleteStructure(row.id)}
+                        className="p-1.5 rounded-lg text-muted-foreground/40 hover:text-red-500 hover:bg-red-50 transition-colors"
+                        title="Delete"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
