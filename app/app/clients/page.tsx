@@ -147,8 +147,8 @@ export default function ClientsPage() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <MetricCard label="Clients" value={totals.clients} icon={Users} hint={`${totals.active} active`} />
         <MetricCard label="Active" value={totals.active} icon={Users} tone="success" />
-        <MetricCard label="Invoiced" value={formatMoneyCompact(totals.invoiced, currency, true)} icon={FileText} />
-        <MetricCard label="Outstanding" value={formatMoneyCompact(totals.outstanding, currency, true)} icon={Wallet} tone={totals.outstanding ? 'warning' : 'default'} />
+        <MetricCard label="Invoiced" amount={totals.invoiced} currency={currency} icon={FileText} />
+        <MetricCard label="Outstanding" amount={totals.outstanding} currency={currency} icon={Wallet} tone={totals.outstanding ? 'warning' : 'default'} />
       </div>
 
       <div className="mt-4">

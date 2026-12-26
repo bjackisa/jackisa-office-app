@@ -45,7 +45,7 @@ export default function PayrollPage() {
   const [processing, setProcessing] = useState(false)
   const [payEmployee, setPayEmployee] = useState<any | null>(null)
   // Per-employee manual overrides for NSSF and PAYE (keyed by employee id)
-  const [overrides, setOverrides] = useState<Record<string, { nssf: number; paye: number }>>({})
+  const [overrides, setOverrides] = useState<Record<string, { nssf: number; paye: number; nssfExempt: boolean; payeExempt: boolean }>>({})
 
   useEffect(() => {
     loadData()
@@ -92,8 +92,11 @@ export default function PayrollPage() {
   const payrollData = employees.map(emp => {
     const gross = structures[emp.id] ?? Number(emp.salary || 0)
     const ov = overrides[emp.id]
-    const { nssf, paye, net } = calcPAYE(gross, ov ? { nssf: ov.nssf, paye: ov.paye } : undefined)
-    return { ...emp, gross, nssf, paye, net }
+    const { nssf, paye, net } = calcPAYE(gross, ov ? {
+      nssf: ov.nssfExempt ? 0 : ov.nssf,
+      paye: ov.payeExempt ? 0 : ov.paye,
+    } : undefined)
+    return { ...emp, gross, nssf, paye, net, nssfExempt: ov?.nssfExempt ?? false, payeExempt: ov?.payeExempt ?? false }
   })
 
   const totals = payrollData.reduce(
@@ -372,11 +375,23 @@ export default function PayrollPage() {
                     </td>
                     <td className="px-5 py-3 text-right sm:hidden">
                       {!overrides[emp.id] ? (
-                        <button onClick={() => setOverrides((prev) => ({ ...prev, [emp.id]: { nssf: emp.nssf, paye: emp.paye } }))} className="text-[9px] font-medium text-blue-600 hover:text-blue-700">Edit</button>
+                        <button onClick={() => setOverrides((prev) => ({ ...prev, [emp.id]: { nssf: emp.nssf, paye: emp.paye, nssfExempt: false, payeExempt: false } }))} className="text-[9px] font-medium text-blue-600 hover:text-blue-700">Edit</button>
                       ) : (
-                        <div className="flex gap-1 items-baseline">
-                          <Input type="number" className="h-6 w-16 text-[10px] text-right" value={overrides[emp.id].nssf} onChange={(e) => setOverrides((prev) => ({ ...prev, [emp.id]: { ...prev[emp.id], nssf: Number(e.target.value || 0) } }))} />
-                          <Input type="number" className="h-6 w-16 text-[10px] text-right" value={overrides[emp.id].paye} onChange={(e) => setOverrides((prev) => ({ ...prev, [emp.id]: { ...prev[emp.id], paye: Number(e.target.value || 0) } }))} />
+                        <div className="flex flex-col gap-1.5 items-start">
+                          <div className="flex items-baseline gap-1">
+                            <Input type="number" className="h-6 w-20 text-[10px] text-right" value={overrides[emp.id].nssf} onChange={(e) => setOverrides((prev) => ({ ...prev, [emp.id]: { ...prev[emp.id], nssf: Number(e.target.value || 0) } }))} />
+                            <label className="text-[9px] text-muted-foreground cursor-pointer select-none flex items-center gap-1">
+                              <input type="checkbox" className="h-3 w-3 rounded border-line" checked={overrides[emp.id].nssfExempt} onChange={(e) => setOverrides((prev) => ({ ...prev, [emp.id]: { ...prev[emp.id], nssfExempt: e.target.checked } }))} />
+                              NSSF exempt
+                            </label>
+                          </div>
+                          <div className="flex items-baseline gap-1">
+                            <Input type="number" className="h-6 w-20 text-[10px] text-right" value={overrides[emp.id].paye} onChange={(e) => setOverrides((prev) => ({ ...prev, [emp.id]: { ...prev[emp.id], paye: Number(e.target.value || 0) } }))} />
+                            <label className="text-[9px] text-muted-foreground cursor-pointer select-none flex items-center gap-1">
+                              <input type="checkbox" className="h-3 w-3 rounded border-line" checked={overrides[emp.id].payeExempt} onChange={(e) => setOverrides((prev) => ({ ...prev, [emp.id]: { ...prev[emp.id], payeExempt: e.target.checked } }))} />
+                              PAYE exempt
+                            </label>
+                          </div>
                           <button onClick={() => setOverrides((prev) => { const { [emp.id]: _, ...rest } = prev; return rest })} className="p-1 text-[9px] text-red-600 hover:text-red-700">Done</button>
                         </div>
                       )}

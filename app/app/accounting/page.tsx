@@ -64,10 +64,10 @@ export default function AccountingDashboard() {
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <MetricCard label="Revenue" value={formatMoney(stats.revenue, 'UGX', true)} icon={DollarSign} tone="success" hint="Collected" />
-        <MetricCard label="Expenses" value={formatMoney(stats.expenses, 'UGX', true)} icon={Receipt} tone="warning" hint="All recorded" />
+        <MetricCard label="Revenue" amount={stats.revenue} currency="UGX" icon={DollarSign} tone="success" hint="Collected" />
+        <MetricCard label="Expenses" amount={stats.expenses} currency="UGX" icon={Receipt} tone="warning" hint="All recorded" />
         <MetricCard label="Profit margin" value={`${stats.margin.toFixed(1)}%`} icon={TrendingUp} tone={stats.margin >= 0 ? 'success' : 'danger'} hint="Revenue minus expenses" />
-        <MetricCard label="Outstanding" value={formatMoney(stats.outstandingAmount, 'UGX', true)} icon={AlertCircle} tone={stats.outstandingAmount ? 'warning' : 'default'} hint={`${stats.outstandingCount} open`} />
+        <MetricCard label="Outstanding" amount={stats.outstandingAmount} currency="UGX" icon={AlertCircle} tone={stats.outstandingAmount ? 'warning' : 'default'} hint={`${stats.outstandingCount} open`} />
       </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-3">

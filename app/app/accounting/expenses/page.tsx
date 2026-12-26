@@ -159,9 +159,9 @@ export default function ExpensesPage() {
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <MetricCard label="Spent" value={formatMoneyCompact(totals.spent, currency, true)} icon={Receipt} hint={`${active.length} active`} />
-        <MetricCard label="Paid" value={formatMoneyCompact(totals.paid, currency, true)} icon={Banknote} tone="success" />
-        <MetricCard label="Outstanding" value={formatMoneyCompact(totals.outstanding, currency, true)} icon={Send} tone={totals.outstanding ? 'warning' : 'default'} />
+        <MetricCard label="Spent" amount={totals.spent} currency={currency} icon={Receipt} hint={`${active.length} active`} />
+        <MetricCard label="Paid" amount={totals.paid} currency={currency} icon={Banknote} tone="success" />
+        <MetricCard label="Outstanding" amount={totals.outstanding} currency={currency} icon={Send} tone={totals.outstanding ? 'warning' : 'default'} />
         <MetricCard label="Drafts" value={totals.drafts} icon={Pencil} tone={totals.drafts ? 'warning' : 'default'} hint="Awaiting approval" />
       </div>
 

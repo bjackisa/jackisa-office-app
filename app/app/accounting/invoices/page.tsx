@@ -187,10 +187,10 @@ export default function InvoicesPage() {
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <MetricCard label="Invoiced" value={formatMoneyCompact(totals.invoiced, currency, true)} icon={FileText} hint={`${active.length} active`} />
-        <MetricCard label="Collected" value={formatMoneyCompact(totals.collected, currency, true)} icon={Banknote} tone="success" />
-        <MetricCard label="Outstanding" value={formatMoneyCompact(totals.outstanding, currency, true)} icon={Send} tone={totals.outstanding ? 'warning' : 'default'} />
-        <MetricCard label="Overdue" value={formatMoneyCompact(totals.overdue, currency, true)} icon={AlertCircle} tone={totals.overdue ? 'danger' : 'default'} />
+        <MetricCard label="Invoiced" amount={totals.invoiced} currency={currency} icon={FileText} hint={`${active.length} active`} />
+        <MetricCard label="Collected" amount={totals.collected} currency={currency} icon={Banknote} tone="success" />
+        <MetricCard label="Outstanding" amount={totals.outstanding} currency={currency} icon={Send} tone={totals.outstanding ? 'warning' : 'default'} />
+        <MetricCard label="Overdue" amount={totals.overdue} currency={currency} icon={AlertCircle} tone={totals.overdue ? 'danger' : 'default'} />
       </div>
 
       {notice ? (

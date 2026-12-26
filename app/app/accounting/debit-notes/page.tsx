@@ -160,9 +160,9 @@ export default function DebitNotesPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4 mb-6">
-        <MetricCard label="Issued" value={formatMoneyCompact(debitStats.issued, currency, true)} icon={FileText} hint={`${debitStats.count} vouchers`} />
-        <MetricCard label="Settled" value={formatMoneyCompact(debitStats.settled, currency, true)} icon={Banknote} tone="success" />
-        <MetricCard label="Pending" value={formatMoneyCompact(debitStats.pending, currency, true)} icon={Pencil} tone={debitStats.pending ? 'warning' : 'default'} />
+        <MetricCard label="Issued" amount={debitStats.issued} currency={currency} icon={FileText} hint={`${debitStats.count} vouchers`} />
+        <MetricCard label="Settled" amount={debitStats.settled} currency={currency} icon={Banknote} tone="success" />
+        <MetricCard label="Pending" amount={debitStats.pending} currency={currency} icon={Pencil} tone={debitStats.pending ? 'warning' : 'default'} />
         <MetricCard label="Count" value={debitStats.count} icon={AlertCircle} tone="default" hint="Total vouchers" />
       </div>
 

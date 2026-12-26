@@ -158,9 +158,9 @@ export default function CreditNotesPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4 mb-6">
-        <MetricCard label="Issued" value={formatMoneyCompact(creditStats.issued, currency, true)} icon={FileText} hint={`${creditStats.count} notes`} />
-        <MetricCard label="Settled" value={formatMoneyCompact(creditStats.settled, currency, true)} icon={Banknote} tone="success" />
-        <MetricCard label="Pending" value={formatMoneyCompact(creditStats.pending, currency, true)} icon={Pencil} tone={creditStats.pending ? 'warning' : 'default'} />
+        <MetricCard label="Issued" amount={creditStats.issued} currency={currency} icon={FileText} hint={`${creditStats.count} notes`} />
+        <MetricCard label="Settled" amount={creditStats.settled} currency={currency} icon={Banknote} tone="success" />
+        <MetricCard label="Pending" amount={creditStats.pending} currency={currency} icon={Pencil} tone={creditStats.pending ? 'warning' : 'default'} />
         <MetricCard label="Count" value={creditStats.count} icon={AlertCircle} tone="default" hint="Total notes" />
       </div>
 
