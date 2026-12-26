@@ -16,7 +16,7 @@ export default function SalaryStructuresPage() {
   const [structures, setStructures] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
-  const [form, setForm] = useState({ employee_id: '', basic_salary: '', housing_allowance: '0', transport_allowance: '0', medical_allowance: '0', effective_from: new Date().toISOString().split('T')[0] })
+  const [form, setForm] = useState({ employee_id: '', basic_salary: '', housing_allowance: '0', transport_allowance: '0', medical_allowance: '0', effective_from: new Date().toISOString().split('T')[0], nssf_exempt: false, paye_exempt: false })
   const [dialogOpen, setDialogOpen] = useState(false)
 
   const loadData = async () => {
@@ -29,8 +29,8 @@ export default function SalaryStructuresPage() {
     setCompanyId(context.companyId)
 
     const [employeesRes, structuresRes] = await Promise.all([
-      supabase.from('company_employees').select('id, users(full_name)').eq('company_id', context.companyId).eq('status', 'active'),
-      supabase.from('salary_structures').select('*, company_employees(users(full_name))').eq('company_id', context.companyId).eq('is_current', true).order('created_at', { ascending: false }),
+      supabase.from('company_employees').select('id, users(full_name), nssf_exempt, paye_exempt').eq('company_id', context.companyId).eq('status', 'active'),
+      supabase.from('salary_structures').select('*, company_employees(users(full_name), nssf_exempt, paye_exempt)').eq('company_id', context.companyId).eq('is_current', true).order('created_at', { ascending: false }),
     ])
 
     setEmployees(employeesRes.data || [])
@@ -63,7 +63,13 @@ export default function SalaryStructuresPage() {
       is_current: true,
     })
 
-    setForm({ employee_id: '', basic_salary: '', housing_allowance: '0', transport_allowance: '0', medical_allowance: '0', effective_from: new Date().toISOString().split('T')[0] })
+    // Sync exemptions to the employee record so payroll picks them up
+    await supabase.from('company_employees').update({
+      nssf_exempt: form.nssf_exempt || false,
+      paye_exempt: form.paye_exempt || false,
+    }).eq('id', form.employee_id).eq('company_id', companyId)
+
+    setForm({ employee_id: '', basic_salary: '', housing_allowance: '0', transport_allowance: '0', medical_allowance: '0', effective_from: new Date().toISOString().split('T')[0], nssf_exempt: false, paye_exempt: false })
     setDialogOpen(false)
     await loadData()
   }
@@ -98,7 +104,15 @@ export default function SalaryStructuresPage() {
         <FormSection title="Employee">
           <FormGrid columns={2}>
             <Field label="Employee">
-              <select className="form-select" value={form.employee_id} onChange={(e) => setForm({ ...form, employee_id: e.target.value })}>
+              <select className="form-select" value={form.employee_id} onChange={(e) => {
+                const emp = employees.find((e: any) => e.id === e.target.value)
+                setForm(prev => ({
+                  ...prev,
+                  employee_id: e.target.value,
+                  nssf_exempt: emp?.nssf_exempt || false,
+                  paye_exempt: emp?.paye_exempt || false,
+                }))
+              }}>
                 <option value="">Select employee</option>
                 {employees.map((employee: any) => <option key={employee.id} value={employee.id}>{employee.users?.full_name || 'Unnamed'}</option>)}
               </select>
@@ -121,6 +135,22 @@ export default function SalaryStructuresPage() {
             </Field>
             <Field label="Medical allowance">
               <Input type="number" min={0} placeholder="0" value={form.medical_allowance} onChange={(e) => setForm({ ...form, medical_allowance: e.target.value })} />
+            </Field>
+          </FormGrid>
+        </FormSection>
+        <FormSection title="Tax exemptions" description="Set whether this employee is exempt from statutory deductions.">
+          <FormGrid columns={2}>
+            <Field label="NSSF exempt" className="sm:col-span-2">
+              <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none">
+                <input type="checkbox" className="h-4 w-4 rounded border-line" checked={form.nssf_exempt} onChange={(e) => setForm({ ...form, nssf_exempt: e.target.checked })} />
+                Exempt from NSSF (employee contribution)
+              </label>
+            </Field>
+            <Field label="PAYE exempt" className="sm:col-span-2">
+              <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none">
+                <input type="checkbox" className="h-4 w-4 rounded border-line" checked={form.paye_exempt} onChange={(e) => setForm({ ...form, paye_exempt: e.target.checked })} />
+                Exempt from PAYE tax
+              </label>
             </Field>
           </FormGrid>
         </FormSection>

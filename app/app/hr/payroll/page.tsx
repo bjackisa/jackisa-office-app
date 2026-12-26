@@ -92,11 +92,15 @@ export default function PayrollPage() {
   const payrollData = employees.map(emp => {
     const gross = structures[emp.id] ?? Number(emp.salary || 0)
     const ov = overrides[emp.id]
-    const { nssf, paye, net } = calcPAYE(gross, ov ? {
-      nssf: ov.nssfExempt ? 0 : ov.nssf,
-      paye: ov.payeExempt ? 0 : ov.paye,
-    } : undefined)
-    return { ...emp, gross, nssf, paye, net, nssfExempt: ov?.nssfExempt ?? false, payeExempt: ov?.payeExempt ?? false }
+    const nssfExempt = ov?.nssfExempt ?? (emp.nssf_exempt || false)
+    const payeExempt = ov?.payeExempt ?? (emp.paye_exempt || false)
+    // When an override exists it takes precedence; otherwise fall back to
+    // the employee record's exemption flags.
+    const { nssf, paye, net } = calcPAYE(gross, {
+      nssf: ov ? (ov.nssfExempt ? 0 : ov.nssf) : (nssfExempt ? 0 : undefined),
+      paye: ov ? (ov.payeExempt ? 0 : ov.paye) : (payeExempt ? 0 : undefined),
+    })
+    return { ...emp, gross, nssf, paye, net, nssfExempt, payeExempt }
   })
 
   const totals = payrollData.reduce(

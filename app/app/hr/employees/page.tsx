@@ -40,9 +40,11 @@ export default function EmployeesPage() {
     salary: '',
     phoneNumber: '',
     employeeIdNumber: '',
+    nssfExempt: false,
+    payeExempt: false,
   })
   const [editing, setEditing] = useState<any | null>(null)
-  const [editForm, setEditForm] = useState({ full_name: '', email: '', phone_number: '', employee_id_number: '', department: '', position: '', roleId: '', salary: '' })
+  const [editForm, setEditForm] = useState({ full_name: '', email: '', phone_number: '', employee_id_number: '', department: '', position: '', roleId: '', salary: '', nssfExempt: false, payeExempt: false })
   const [saving, setSaving] = useState(false)
   const [editError, setEditError] = useState<string | null>(null)
 
@@ -263,6 +265,8 @@ export default function EmployeesPage() {
           employee_id_number: employeeForm.employeeIdNumber || null,
           salary: employeeForm.salary ? Number(employeeForm.salary) : null,
           phone_number: employeeForm.phoneNumber || null,
+          nssf_exempt: employeeForm.nssfExempt || false,
+          paye_exempt: employeeForm.payeExempt || false,
           status: 'active',
           joined_at: new Date().toISOString(),
         })
@@ -270,7 +274,7 @@ export default function EmployeesPage() {
       if (error) throw error
 
       setMessage({ type: 'success', text: 'Employee added successfully.' })
-      setEmployeeForm({ email: '', roleId: '', department: '', position: '', salary: '', phoneNumber: '', employeeIdNumber: '' })
+      setEmployeeForm({ email: '', roleId: '', department: '', position: '', salary: '', phoneNumber: '', employeeIdNumber: '', nssfExempt: false, payeExempt: false })
       setShowAddForm(false)
       setLoading(true)
       await loadEmployees()
@@ -291,6 +295,8 @@ export default function EmployeesPage() {
       position: emp.position || '',
       roleId: emp.company_role_id || '',
       salary: emp.salary != null ? String(emp.salary) : '',
+      nssfExempt: emp.nssf_exempt || false,
+      payeExempt: emp.paye_exempt || false,
     })
   }
 
@@ -328,6 +334,8 @@ export default function EmployeesPage() {
           employee_id_number: editForm.employee_id_number.trim() || null,
           salary: editForm.salary ? Number(editForm.salary) : null,
           phone_number: editForm.phone_number.trim() || null,
+          nssf_exempt: editForm.nssfExempt || false,
+          paye_exempt: editForm.payeExempt || false,
           updated_at: new Date().toISOString(),
         })
         .eq('id', editing.id)
@@ -483,6 +491,18 @@ export default function EmployeesPage() {
             <Field label="Salary (UGX)">
               <Input type="number" min={0} placeholder="0" value={employeeForm.salary} onChange={(e) => setEmployeeForm({ ...employeeForm, salary: e.target.value })} />
             </Field>
+            <Field label="Exempt from NSSF" className="sm:col-span-2">
+              <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none">
+                <input type="checkbox" className="h-4 w-4 rounded border-line" checked={employeeForm.nssfExempt} onChange={(e) => setEmployeeForm({ ...employeeForm, nssfExempt: e.target.checked })} />
+                NSSF exempt
+              </label>
+            </Field>
+            <Field label="Exempt from PAYE" className="sm:col-span-2">
+              <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none">
+                <input type="checkbox" className="h-4 w-4 rounded border-line" checked={employeeForm.payeExempt} onChange={(e) => setEmployeeForm({ ...employeeForm, payeExempt: e.target.checked })} />
+                PAYE exempt
+              </label>
+            </Field>
           </FormGrid>
         </FormSection>
       </FormDialog>
@@ -583,6 +603,18 @@ export default function EmployeesPage() {
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1.5">Salary</label>
               <Input type="number" value={editForm.salary} onChange={(e) => setEditForm({ ...editForm, salary: e.target.value })} placeholder="0" />
+            </div>
+            <div className="md:col-span-2">
+              <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none">
+                <input type="checkbox" className="h-4 w-4 rounded border-line" checked={editForm.nssfExempt} onChange={(e) => setEditForm({ ...editForm, nssfExempt: e.target.checked })} />
+                NSSF exempt
+              </label>
+            </div>
+            <div className="md:col-span-2">
+              <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none">
+                <input type="checkbox" className="h-4 w-4 rounded border-line" checked={editForm.payeExempt} onChange={(e) => setEditForm({ ...editForm, payeExempt: e.target.checked })} />
+                PAYE exempt
+              </label>
             </div>
           </div>
           <DialogFooter className="mt-2">
