@@ -190,6 +190,13 @@ ALTER TABLE expenses
   ADD COLUMN IF NOT EXISTS notes           text,
   ADD COLUMN IF NOT EXISTS updated_by      uuid REFERENCES users(id) ON DELETE SET NULL;
 
+-- Link an auto-generated salary expense to the payslip it covers (used by the
+-- monthly salary-expense cron and the debit-note voucher flow).
+ALTER TABLE expenses
+  ADD COLUMN IF NOT EXISTS payroll_record_id uuid REFERENCES public.payroll_records(id) ON DELETE SET NULL;
+
+CREATE INDEX IF NOT EXISTS expenses_payroll_record_idx ON expenses (payroll_record_id);
+
 CREATE UNIQUE INDEX IF NOT EXISTS expenses_company_number_uniq
   ON expenses (company_id, expense_number)
   WHERE expense_number IS NOT NULL;

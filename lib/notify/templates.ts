@@ -228,6 +228,46 @@ const builders: Record<string, Builder> = {
     template: 'payroll_paid',
   }),
 
+  'payroll.expense': ({ companyName, data }) => {
+    const net = money(data.netSalary, data.currency || 'UGX')
+    const period = s(data.period, 'this period')
+    return {
+      subject: `Salary expense ready: ${period}`,
+      html:
+        p(`Hello,`) +
+        p(`The salary expense for <strong>${s(data.employeeName, 'an employee')}</strong> covering <strong>${period}</strong> has been created and is ready to be settled.`) +
+        table(row('Expense no.', s(data.expenseNumber)) + row('Net salary', `<strong>${net}</strong>`) + row('Period', period)) +
+        p('Pay the employee to generate the debit-note voucher.'),
+      text: `Salary expense ready for ${data.employeeName} (${period}). Net salary: ${net}. Expense no. ${data.expenseNumber}. Pay the employee to generate the debit-note voucher.`,
+      document: {
+        kind: 'expense',
+        eyebrow: 'Payroll',
+        title: 'Salary Expense',
+        subtitle: `${period} · ${s(companyName)}`,
+        status: 'Ready',
+        status_tone: 'due',
+        filename: `salary-expense-${s(data.expenseNumber, 'expense')}.pdf`,
+        parties: [
+          { label: 'Company', lines: [String(companyName || '')] },
+          { label: 'Employee', lines: [String(data.employeeName || '')] },
+        ],
+        meta: [
+          ['Expense no.', String(data.expenseNumber || '')],
+          ['Period', period],
+          ['Net salary', net],
+        ],
+        tables: [{
+          title: 'Salary Breakdown',
+          columns: [{ label: 'Item' }, { label: 'Amount', align: 'right' }],
+          rows: (Array.isArray(data.breakdown) ? data.breakdown : []).map((b: any) => [String(b.label), money(b.amount, data.currency || 'UGX')]),
+        }],
+        totals: [{ label: 'Net salary', value: net, strong: true }],
+        note: 'This expense is ready to be settled by paying the employee (debit-note voucher).',
+      },
+      template: 'payroll_expense',
+    }
+  },
+
   'dividend.declared': ({ companyName, data }) => ({
     subject: `Dividend declared, ${money(data.amount, data.currency || 'UGX')}`,
     html:

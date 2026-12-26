@@ -27,6 +27,7 @@ import { emailShell, escapeHtml } from '@/lib/lic/messages'
 export type NotifyEvent =
   | 'hr.points'
   | 'payroll.paid'
+  | 'payroll.expense'
   | 'invoice.created'
   | 'invoice.paid'
   | 'invoice.reminder'

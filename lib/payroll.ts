@@ -10,6 +10,7 @@
 import { supabase } from '@/lib/supabase'
 import { postEntry, type LedgerLine } from '@/lib/ledger'
 import { nextDocumentNumber } from '@/lib/finance/numbering'
+import { notifyEvent } from '@/lib/notify/events'
 
 export const NSSF_EMPLOYEE_RATE = 0.05
 export const NSSF_EMPLOYER_RATE = 0.10
@@ -202,8 +203,10 @@ async function createPayrollExpenseAndDebitNote(params: {
   isAdvance?: boolean
   sourcePayslipId?: string | null
   description?: string
+  /** When set, link the debit note to this existing expense instead of creating a new one. */
+  expenseId?: string
 }): Promise<{ expenseId?: string | null; skipped: boolean }> {
-  const { companyId, employeeId, paymentId, amountPaid, userId, isAdvance = false, sourcePayslipId, description } = params
+  const { companyId, employeeId, paymentId, amountPaid, userId, isAdvance = false, sourcePayslipId, description, expenseId } = params
   const amount = round(amountPaid)
   if (!(amount > 0)) return { expenseId: null, skipped: true }
 
@@ -214,43 +217,49 @@ async function createPayrollExpenseAndDebitNote(params: {
       .eq('company_id', companyId)
       .eq('payment_id', paymentId)
       .maybeSingle()
-    if (existing) return { expenseId: null, skipped: true }
+    if (existing) return { expenseId: expenseId || null, skipped: true }
   }
 
-  const expenseNumber = await nextDocumentNumber(companyId, 'expense')
-  const { data: expense } = await supabase
-    .from('expenses')
-    .insert({
-      company_id: companyId,
-      expense_number: expenseNumber,
-      expense_date: new Date().toISOString().slice(0, 10),
-      category: 'salaries',
-      description: description || `Salary payment${isAdvance ? ' (advance for next period)' : ''}`,
-      amount,
-      items: [{ name: isAdvance ? 'Advance salary' : 'Net salary', quantity: 1, unit_price: amount, amount }],
-      payee_name: 'Payroll',
-      status: 'approved',
-      outstanding_amount: amount,
-      paid_amount: 0,
-      currency: 'UGX',
-      created_by: userId,
-      updated_by: userId,
-      subtotal: amount,
-      tax_amount: 0,
-      tax_mode: 'exclusive',
-      tax_rate: 0,
-      others: [],
-      others_total: 0,
-      discount_type: 'none',
-      discount_value: 0,
-      discount_amount: 0,
-      discount_code: null,
-      notes: `Auto-generated from payroll payment${isAdvance ? ' (advance)' : ''}${sourcePayslipId ? ` for payslip ${sourcePayslipId}` : ''}`,
-    })
-    .select('id, expense_number')
-    .single()
+  let targetExpenseId = expenseId || null
 
-  if (expense) {
+  if (!targetExpenseId) {
+    const expenseNumber = await nextDocumentNumber(companyId, 'expense')
+    const { data: expense } = await supabase
+      .from('expenses')
+      .insert({
+        company_id: companyId,
+        expense_number: expenseNumber,
+        expense_date: new Date().toISOString().slice(0, 10),
+        category: 'salaries',
+        description: description || `Salary payment${isAdvance ? ' (advance for next period)' : ''}`,
+        amount,
+        items: [{ name: isAdvance ? 'Advance salary' : 'Net salary', quantity: 1, unit_price: amount, amount }],
+        payee_name: 'Payroll',
+        status: 'approved',
+        outstanding_amount: amount,
+        paid_amount: 0,
+        currency: 'UGX',
+        created_by: userId,
+        updated_by: userId,
+        subtotal: amount,
+        tax_amount: 0,
+        tax_mode: 'exclusive',
+        tax_rate: 0,
+        others: [],
+        others_total: 0,
+        discount_type: 'none',
+        discount_value: 0,
+        discount_amount: 0,
+        discount_code: null,
+        notes: `Auto-generated from payroll payment${isAdvance ? ' (advance)' : ''}${sourcePayslipId ? ` for payslip ${sourcePayslipId}` : ''}`,
+      })
+      .select('id, expense_number')
+      .single()
+
+    if (expense) targetExpenseId = expense.id
+  }
+
+  if (targetExpenseId) {
     const debitNumber = await nextDocumentNumber(companyId, 'debit_note')
     await supabase
       .from('debit_notes')
@@ -266,12 +275,11 @@ async function createPayrollExpenseAndDebitNote(params: {
         currency: 'UGX',
         payment_method: 'bank_transfer',
         balance_after: 0,
-        expense_id: expense.id,
+        expense_id: targetExpenseId,
         vendor_id: null,
         payee_name: 'Payroll',
         payee_email: null,
         payee_phone: null,
-        expense_number: expense.expense_number,
         payment_id: paymentId || null,
         metadata: {
           source: isAdvance ? 'payroll_advance' : 'payslip_payment',
@@ -283,7 +291,7 @@ async function createPayrollExpenseAndDebitNote(params: {
       })
   }
 
-  return { expenseId: expense?.id ?? null, skipped: false }
+  return { expenseId: targetExpenseId, skipped: false }
 }
 
 /** Mark one payslip paid once its disbursement succeeds; post the cash movement. */
@@ -292,6 +300,8 @@ export async function markPayslipPaid(params: {
   paymentId?: string
   amountPaid?: number
   userId: string
+  /** The full salary breakdown for the debit-voucher PDF (earnings + deductions). */
+  breakdown?: Array<{ label: string; amount: number }>
 }): Promise<void> {
   const { data: rec } = await supabase.from('payroll_records').select('*').eq('id', params.recordId).single()
   if (!rec) return
@@ -318,6 +328,28 @@ export async function markPayslipPaid(params: {
     createdBy: params.userId,
   })
 
+  // Prefer the salary expense created by the monthly cron (one expense per
+  // payslip). If none exists yet, fall back to creating one here so the debit
+  // note always has an expense to settle.
+  let expenseId: string | null = null
+  const { data: existing } = await supabase
+    .from('expenses')
+    .select('id, expense_number, amount, outstanding_amount, paid_amount')
+    .eq('payroll_record_id', rec.id)
+    .maybeSingle()
+
+  if (existing) {
+    expenseId = existing.id
+    await supabase
+      .from('expenses')
+      .update({
+        paid_amount: round(Number(existing.paid_amount || 0) + amountPaid),
+        outstanding_amount: round(Math.max(0, Number(existing.amount || 0) - Number(existing.paid_amount || 0) - amountPaid)),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', existing.id)
+  }
+
   await createPayrollExpenseAndDebitNote({
     companyId: rec.company_id,
     employeeId: rec.employee_id,
@@ -326,7 +358,20 @@ export async function markPayslipPaid(params: {
     userId: params.userId,
     isAdvance: false,
     sourcePayslipId: rec.id,
-    description: `Salary paid for payslip ${rec.id.slice(0, 8)}`,
+    description: `Salary settlement for payslip ${rec.id.slice(0, 8)}`,
+    expenseId: expenseId || undefined,
+  })
+
+  // Notify the employee (WhatsApp + email) with the debit voucher PDF attached.
+  await notifyEmployeePaid({
+    companyId: rec.company_id,
+    employeeId: rec.employee_id,
+    paymentId: params.paymentId || null,
+    amountPaid,
+    breakdown: params.breakdown,
+    periodStart: rec.payroll_period_start,
+    periodEnd: rec.payroll_period_end,
+    userId: params.userId,
   })
 }
 
@@ -345,7 +390,7 @@ export async function markPayslipPaidByEmployee(params: {
 }): Promise<{ paidCurrentPeriod: boolean; isAdvance: boolean }> {
   const { data: latest } = await supabase
     .from('payroll_records')
-    .select('id, employee_id, company_id, net_salary, status, payment_id')
+    .select('id, employee_id, company_id, net_salary, status, payment_id, payroll_period_start, payroll_period_end')
     .eq('company_id', params.companyId)
     .eq('employee_id', params.employeeId)
     .order('payroll_period_start', { ascending: false })
@@ -371,7 +416,13 @@ export async function markPayslipPaidByEmployee(params: {
 
   if (latest.status === 'draft') {
     // Current period has never been paid: pay it once (part or full).
-    await markPayslipPaid({ recordId: latest.id, paymentId: params.paymentId, amountPaid, userId: params.userId })
+    await markPayslipPaid({
+      recordId: latest.id,
+      paymentId: params.paymentId,
+      amountPaid,
+      userId: params.userId,
+      breakdown: await buildSalaryBreakdownForPayslip(latest),
+    })
     return { paidCurrentPeriod: true, isAdvance: false }
   }
 
@@ -379,26 +430,12 @@ export async function markPayslipPaidByEmployee(params: {
     // The settlement trigger just marked this period paid for this very
     // payment. Clear the liability and book the expense/debit note for the
     // amount actually paid.
-    await postEntry({
-      companyId: latest.company_id,
-      memo: `Salary paid (payslip ${latest.id.slice(0, 8)})`,
-      sourceModule: 'payslip',
-      sourceId: latest.id,
-      lines: [
-        { account_code: '2400', debit: amountPaid, memo: 'Clear net salary payable' },
-        { account_code: '1000', credit: amountPaid, memo: 'Cash disbursed' },
-      ],
-      createdBy: params.userId,
-    })
-    await createPayrollExpenseAndDebitNote({
-      companyId: latest.company_id,
-      employeeId: latest.employee_id,
+    await markPayslipPaid({
+      recordId: latest.id,
       paymentId: params.paymentId,
       amountPaid,
       userId: params.userId,
-      isAdvance: false,
-      sourcePayslipId: latest.id,
-      description: `Salary paid for payslip ${latest.id.slice(0, 8)}`,
+      breakdown: await buildSalaryBreakdownForPayslip(latest),
     })
     return { paidCurrentPeriod: true, isAdvance: false }
   }
@@ -416,6 +453,292 @@ export async function markPayslipPaidByEmployee(params: {
     description: `Advance salary payment for payslip ${latest.id.slice(0, 8)} (next period)`,
   })
   return { paidCurrentPeriod: false, isAdvance: true }
+}
+
+/** Build the earnings/deductions breakdown for a payslip row. */
+async function buildSalaryBreakdownForPayslip(payslip: {
+  company_id: string
+  employee_id: string
+  gross_salary: number
+  nssf_contribution: number
+  paye_tax: number
+  net_salary: number
+}): Promise<Array<{ label: string; amount: number }>> {
+  const { earnings, deductions } = await getEmployeeSalaryBreakdown({
+    companyId: payslip.company_id,
+    employeeId: payslip.employee_id,
+    payslip: {
+      gross_salary: payslip.gross_salary,
+      nssf_contribution: payslip.nssf_contribution,
+      paye_tax: payslip.paye_tax,
+      net_salary: payslip.net_salary,
+    },
+  })
+  return [
+    ...earnings.map((e) => ({ label: e.label, amount: e.amount })),
+    ...deductions.map((d) => ({ label: d.label, amount: -d.amount })),
+  ]
+}
+
+/**
+ * Build the full salary breakdown for an employee's payslip from their current
+ * salary structure and the payslip's tax figures. Returns earnings and
+ * deductions arrays used by the expense document and the debit-voucher PDF.
+ */
+async function getEmployeeSalaryBreakdown(params: {
+  companyId: string
+  employeeId: string
+  payslip: { gross_salary: number; nssf_contribution: number; paye_tax: number; net_salary: number }
+}): Promise<{
+  earnings: Array<{ label: string; amount: number }>
+  deductions: Array<{ label: string; amount: number }>
+  net: number
+}> {
+  const { companyId, employeeId, payslip } = params
+  const { data: structure } = await supabase
+    .from('salary_structures')
+    .select('basic_salary, housing_allowance, transport_allowance, medical_allowance, other_allowances, other_deductions')
+    .eq('company_id', companyId)
+    .eq('employee_id', employeeId)
+    .eq('is_current', true)
+    .maybeSingle()
+
+  const s = structure || {}
+  const otherAllowances = s.other_allowances && typeof s.other_allowances === 'object'
+    ? Object.values(s.other_allowances as Record<string, number>).reduce((sum, v) => sum + Number(v || 0), 0)
+    : 0
+  const otherDeductions = s.other_deductions && typeof s.other_deductions === 'object'
+    ? Object.values(s.other_deductions as Record<string, number>).reduce((sum, v) => sum + Number(v || 0), 0)
+    : 0
+
+  const basic = Number(s.basic_salary || 0)
+  const housing = Number(s.housing_allowance || 0)
+  const transport = Number(s.transport_allowance || 0)
+  const medical = Number(s.medical_allowance || 0)
+  const nssf = Number(payslip.nssf_contribution || 0)
+  const paye = Number(payslip.paye_tax || 0)
+
+  const earnings: Array<{ label: string; amount: number }> = []
+  if (basic > 0) earnings.push({ label: 'Basic Salary', amount: basic })
+  if (housing > 0) earnings.push({ label: 'Housing Allowance', amount: housing })
+  if (transport > 0) earnings.push({ label: 'Transport Allowance', amount: transport })
+  if (medical > 0) earnings.push({ label: 'Medical Allowance', amount: medical })
+  if (otherAllowances > 0) earnings.push({ label: 'Other Allowances', amount: otherAllowances })
+
+  const deductions: Array<{ label: string; amount: number }> = []
+  if (nssf > 0) deductions.push({ label: 'NSSF (Employee 5%)', amount: nssf })
+  if (paye > 0) deductions.push({ label: 'PAYE Tax', amount: paye })
+  if (otherDeductions > 0) deductions.push({ label: 'Other Deductions', amount: otherDeductions })
+
+  return { earnings, deductions, net: Number(payslip.net_salary || 0) }
+}
+
+/**
+ * Create the salary expense for a paid payslip with a full breakdown of
+ * allowances and tax deductions. Called by the start-of-month cron so each
+ * paid salary becomes an expense that can later be settled by a debit note.
+ * Idempotent: returns the existing expense if one already covers this payslip.
+ */
+export async function createSalaryExpense(params: {
+  companyId: string
+  employeeId: string
+  periodStart: string
+  periodEnd: string
+  userId: string
+}): Promise<{ expenseId?: string | null; created: boolean; skipped: boolean }> {
+  const { companyId, employeeId, periodStart, periodEnd, userId } = params
+
+  const { data: rec } = await supabase
+    .from('payroll_records')
+    .select('id, employee_id, company_id, gross_salary, nssf_contribution, taxable_amount, paye_tax, net_salary, status')
+    .eq('company_id', companyId)
+    .eq('employee_id', employeeId)
+    .eq('payroll_period_start', periodStart)
+    .eq('payroll_period_end', periodEnd)
+    .maybeSingle()
+
+  if (!rec || (rec.status !== 'paid' && rec.status !== 'partial')) {
+    return { expenseId: null, created: false, skipped: true }
+  }
+
+  // Idempotent: an expense already exists for this payslip.
+  const { data: existing } = await supabase
+    .from('expenses')
+    .select('id')
+    .eq('payroll_record_id', rec.id)
+    .maybeSingle()
+  if (existing) return { expenseId: existing.id, created: false, skipped: true }
+
+  const { earnings, deductions, net } = await getEmployeeSalaryBreakdown({ companyId, employeeId, payslip: rec })
+
+  const expenseNumber = await nextDocumentNumber(companyId, 'expense')
+  const items = [
+    ...earnings.map((e) => ({ name: e.label, quantity: 1, unit_price: e.amount, amount: e.amount })),
+    ...deductions.map((d) => ({ name: d.label, quantity: 1, unit_price: -d.amount, amount: -d.amount })),
+    { name: 'Net Salary', quantity: 1, unit_price: net, amount: net },
+  ]
+
+  const { data: expense } = await supabase
+    .from('expenses')
+    .insert({
+      company_id: companyId,
+      expense_number: expenseNumber,
+      expense_date: periodEnd,
+      category: 'salaries',
+      description: `Salary expense ${periodStart} to ${periodEnd}`,
+      amount: net,
+      items,
+      payee_name: 'Payroll',
+      status: 'approved',
+      outstanding_amount: net,
+      paid_amount: 0,
+      currency: 'UGX',
+      payroll_record_id: rec.id,
+      created_by: userId,
+      updated_by: userId,
+      subtotal: net,
+      tax_amount: 0,
+      tax_mode: 'exclusive',
+      tax_rate: 0,
+      others: [],
+      others_total: 0,
+      discount_type: 'none',
+      discount_value: 0,
+      discount_amount: 0,
+      discount_code: null,
+      notes: `Auto-generated by monthly salary-expense cron for payslip ${rec.id}`,
+    })
+    .select('id, expense_number')
+    .single()
+
+  // Notify the company that the salary expense is ready to be settled.
+  try {
+    const { data: company } = await supabase
+      .from('companies')
+      .select('name')
+      .eq('id', companyId)
+      .maybeSingle()
+    await notifyEvent({
+      event: 'payroll.expense',
+      companyId,
+      dedupeKey: `payroll.expense:${companyId}:${employeeId}:${periodStart}`,
+      subject: `Salary expense ready: ${employeeId}`,
+      html: `
+        <p>Hello,</p>
+        <p>The salary expense for <strong>${rec.employee_id}</strong> (${periodStart} to ${periodEnd}) has been created and is ready to be settled.</p>
+        <table>
+          <tr><td style="padding:6px 0;color:#94a3b8;font-size:13px">Expense no.</td><td style="padding:6px 0;text-align:right;font-size:13px">${expenseNumber}</td></tr>
+          <tr><td style="padding:6px 0;color:#94a3b8;font-size:13px">Net salary</td><td style="padding:6px 0;text-align:right;font-size:13px"><strong>UGX ${net.toLocaleString()}</strong></td></tr>
+        </table>
+        <p>Pay the employee to generate the debit-note voucher.</p>
+      `,
+      text: `Salary expense ready for ${rec.employee_id} (${periodStart} to ${periodEnd}). Net salary: UGX ${net.toLocaleString()}. Expense no. ${expenseNumber}.`,
+      notifyCompanyAdmins: true,
+      subjectType: 'expense',
+      subjectId: expense?.id || null,
+    })
+  } catch (e) {
+    console.error('[payroll] expense notification failed', e)
+  }
+
+  return { expenseId: expense?.id || null, created: true, skipped: false }
+}
+
+/**
+ * Notify the employee (WhatsApp + email) that they've been paid, with the
+ * debit-voucher PDF attached and a full earnings/deductions breakdown.
+ */
+async function notifyEmployeePaid(params: {
+  companyId: string
+  employeeId: string
+  paymentId?: string | null
+  amountPaid: number
+  breakdown?: Array<{ label: string; amount: number }>
+  periodStart: string
+  periodEnd: string
+  userId: string
+}): Promise<void> {
+  const { companyId, employeeId, paymentId, amountPaid, breakdown, periodStart, periodEnd, userId } = params
+
+  const { data: emp } = await supabase
+    .from('company_employees')
+    .select('id, users(full_name, email, phone), nssf_exempt, paye_exempt')
+    .eq('id', employeeId)
+    .eq('company_id', companyId)
+    .maybeSingle()
+  if (!emp) return
+
+  const user = (emp as any).users || {}
+  const name = user.full_name || 'Employee'
+  const period = `${periodStart} to ${periodEnd}`
+
+  const { data: company } = await supabase
+    .from('companies')
+    .select('name')
+    .eq('id', companyId)
+    .maybeSingle()
+  const companyName = (company as any)?.name || 'Jackisa Office'
+
+  const earnings = (breakdown || []).filter((b) => b.amount > 0)
+  const deductions = (breakdown || []).filter((b) => b.amount < 0).map((b) => ({ label: b.label, amount: Math.abs(b.amount) }))
+
+  const earningRows = earnings.map((e) => `<tr><td style="padding:4px 0">${e.label}</td><td style="padding:4px 0;text-align:right">UGX ${e.amount.toLocaleString()}</td></tr>`).join('')
+  const deductionRows = deductions.map((d) => `<tr><td style="padding:4px 0">${d.label}</td><td style="padding:4px 0;text-align:right">-UGX ${d.amount.toLocaleString()}</td></tr>`).join('')
+
+  const emailHtml = `
+    <p>Hello ${name},</p>
+    <p>Your salary for <strong>${period}</strong> has been paid.</p>
+    <table style="width:100%;border-collapse:collapse;margin:12px 0">
+      ${earningRows ? `<tr><td colspan="2" style="padding:6px 0;color:#94a3b8;font-size:13px;border-bottom:1px solid #e2e8f0">Earnings</td></tr>${earningRows}` : ''}
+      ${deductionRows ? `<tr><td colspan="2" style="padding:6px 0;color:#94a3b8;font-size:13px;border-bottom:1px solid #e2e8f0">Deductions</td></tr>${deductionRows}` : ''}
+      <tr><td style="padding:6px 0;color:#94a3b8;font-size:13px"><strong>Amount paid</strong></td><td style="padding:6px 0;text-align:right;font-size:13px"><strong>UGX ${amountPaid.toLocaleString()}</strong></td></tr>
+    </table>
+    <p>The debit-note voucher is attached to this email and WhatsApp message.</p>
+  `
+  const emailText = `Hello ${name}, your salary for ${period} has been paid. Amount paid: UGX ${amountPaid.toLocaleString()}. The debit-note voucher is attached.`
+
+  const document: any = {
+    kind: 'debit_note',
+    eyebrow: 'Payroll',
+    title: 'Debit Note Voucher',
+    subtitle: `${period} · ${name}`,
+    status: 'Paid',
+    status_tone: 'pass',
+    filename: `debit-note-${periodStart}-${employeeId.slice(0, 8)}.pdf`,
+    parties: [
+      { label: 'Employer', lines: [companyName] },
+      { label: 'Employee', lines: [name] },
+    ],
+    meta: [['Period', period], ['Amount paid', `UGX ${amountPaid.toLocaleString()}`]],
+    tables: [{
+      title: 'Salary Breakdown',
+      columns: [{ label: 'Item' }, { label: 'Amount', align: 'right' }],
+      rows: [
+        ...earnings.map((e) => [e.label, `UGX ${e.amount.toLocaleString()}`]),
+        ...deductions.map((d) => [`- ${d.label}`, `-UGX ${d.amount.toLocaleString()}`]),
+        [{ text: 'Amount Paid', strong: true }, { text: `UGX ${amountPaid.toLocaleString()}`, strong: true }],
+      ],
+    }],
+    totals: [{ label: 'Amount Paid', value: `UGX ${amountPaid.toLocaleString()}`, strong: true }],
+    note: 'This debit-note voucher confirms your salary payment.',
+  }
+
+  try {
+    await notifyEvent({
+      event: 'payroll.paid',
+      companyId,
+      dedupeKey: `payroll.paid:${companyId}:${employeeId}:${periodStart}:${paymentId || 'manual'}`,
+      subject: `Your salary for ${period} has been paid`,
+      html: emailHtml,
+      text: emailText,
+      userIds: [user.id].filter(Boolean),
+      document,
+      subjectType: 'debit_note',
+      subjectId: paymentId || null,
+    })
+  } catch (e) {
+    console.error('[payroll] employee notification failed', e)
+  }
 }
 
 function round(n: number): number {
