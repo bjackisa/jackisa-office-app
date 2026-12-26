@@ -204,6 +204,8 @@ CREATE TABLE IF NOT EXISTS company_employees (
   bank_account VARCHAR(50),
   nssf_number VARCHAR(50),
   phone_number VARCHAR(20),
+  nssf_exempt BOOLEAN NOT NULL DEFAULT false,
+  paye_exempt BOOLEAN NOT NULL DEFAULT false,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );

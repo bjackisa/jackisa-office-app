@@ -92,8 +92,9 @@ export default function PayrollPage() {
   const payrollData = employees.map(emp => {
     const gross = structures[emp.id] ?? Number(emp.salary || 0)
     const ov = overrides[emp.id]
-    const nssfExempt = ov?.nssfExempt ?? (emp.nssf_exempt || false)
-    const payeExempt = ov?.payeExempt ?? (emp.paye_exempt || false)
+    // Gracefully handle missing columns until the migration is applied.
+    const nssfExempt = ov?.nssfExempt ?? Boolean(emp.nssf_exempt || false)
+    const payeExempt = ov?.payeExempt ?? Boolean(emp.paye_exempt || false)
     // When an override exists it takes precedence; otherwise fall back to
     // the employee record's exemption flags.
     const { nssf, paye, net } = calcPAYE(gross, {
