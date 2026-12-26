@@ -60,7 +60,7 @@ export default function PayrollPage() {
 
       const { data: emps } = await supabase
           .from('company_employees')
-          .select('id, user_id, salary, users(full_name, phone), company_roles(name)')
+          .select('id, user_id, salary, users(full_name, phone), company_roles(name), nssf_exempt, paye_exempt')
           .eq('company_id', context.companyId)
           .eq('status', 'active')
 
