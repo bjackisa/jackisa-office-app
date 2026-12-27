@@ -87,15 +87,22 @@ export async function createPayrollRun(params: {
 
   const { data: employees } = await supabase
     .from('company_employees')
-    .select('id')
+    .select('id, salary, nssf_exempt, paye_exempt')
     .eq('company_id', companyId)
     .eq('status', 'active')
 
   const slips: any[] = []
   for (const emp of employees || []) {
-    const gross = await grossFromStructure(companyId, emp.id)
+    // Salary structure is the source of truth; fall back to the legacy salary
+    // column, and honour the employee's NSSF/PAYE exemptions so the payslip
+    // matches what the payroll page shows and what the salary expense books.
+    let gross = await grossFromStructure(companyId, emp.id)
+    if (gross <= 0) gross = Number((emp as any).salary || 0)
     if (gross <= 0) continue
-    const { nssf, paye, net } = calcPAYE(gross)
+    const { nssf, paye, net } = calcPAYE(gross, {
+      nssf: (emp as any).nssf_exempt ? 0 : undefined,
+      paye: (emp as any).paye_exempt ? 0 : undefined,
+    })
     const employerNssf = round(gross * NSSF_EMPLOYER_RATE)
     slips.push({
       company_id: companyId,
