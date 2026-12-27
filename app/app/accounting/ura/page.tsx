@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { IncomeTaxDialog } from '@/components/accounting/income-tax-dialog'
+import { DataTable } from '@/components/product/data-table'
+import { MoneyCell, DateCell } from '@/components/product/cells'
 import {
   Calculator, Download, FileText, Info, Send, Plus, Trash2,
   CheckCircle2, AlertTriangle, XCircle, Landmark, Users, ShieldCheck,
@@ -435,33 +437,21 @@ export default function UraFilingPage() {
             <h2 className="text-sm font-semibold text-foreground">Employee schedule ({preview.paye.employees.length})</h2>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-muted-foreground border-b border-border">
-                  <th className="py-2 font-medium">Employee</th>
-                  <th className="py-2 font-medium text-right">Gross</th>
-                  <th className="py-2 font-medium text-right">NSSF</th>
-                  <th className="py-2 font-medium text-right">Chargeable</th>
-                  <th className="py-2 font-medium text-right">PAYE</th>
-                  <th className="py-2 font-medium text-right">Net</th>
-                </tr>
-              </thead>
-              <tbody>
-                {preview.paye.employees.map((e: any, i: number) => (
-                  <tr key={i} className="border-b border-border/50">
-                    <td className="py-2">{e.name}</td>
-                    <td className="py-2 text-right tabular-nums">{fmt(e.grossSalary)}</td>
-                    <td className="py-2 text-right tabular-nums">{fmt(e.nssf)}</td>
-                    <td className="py-2 text-right tabular-nums">{fmt(e.taxableIncome)}</td>
-                    <td className="py-2 text-right tabular-nums font-medium">{fmt(e.paye)}</td>
-                    <td className="py-2 text-right tabular-nums">{fmt(e.netPay)}</td>
-                  </tr>
-                ))}
-                {!preview.paye.employees.length && (
-                  <tr><td colSpan={6} className="py-6 text-center text-muted-foreground">No employees on payroll for this period.</td></tr>
-                )}
-              </tbody>
-            </table>
+            <DataTable
+              data={preview.paye.employees}
+              columns={[
+                { key: 'employee', header: 'Employee', cell: (e: any) => e.name },
+                { key: 'gross', header: 'Gross', align: 'right', cell: (e: any) => <MoneyCell value={e.grossSalary} /> },
+                { key: 'nssf', header: 'NSSF', align: 'right', cell: (e: any) => <MoneyCell value={e.nssf} /> },
+                { key: 'chargeable', header: 'Chargeable', align: 'right', cell: (e: any) => <MoneyCell value={e.taxableIncome} /> },
+                { key: 'paye', header: 'PAYE', align: 'right', cell: (e: any) => <MoneyCell value={e.paye} /> },
+                { key: 'net', header: 'Net', align: 'right', cell: (e: any) => <MoneyCell value={e.netPay} /> },
+              ]}
+              getRowId={(e: any) => `${e.name}-${e.grossSalary}`}
+              density="compact"
+              variant="flush"
+              empty={{ title: 'No employees on payroll for this period.' }}
+            />
           </div>
         </Card>
       )}
@@ -490,37 +480,20 @@ export default function UraFilingPage() {
           <h2 className="text-sm font-semibold text-foreground">Filing history</h2>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-muted-foreground border-b border-border">
-                <th className="py-2 font-medium">Period</th>
-                <th className="py-2 font-medium">Type</th>
-                <th className="py-2 font-medium text-right">Tax payable</th>
-                <th className="py-2 font-medium">Status</th>
-                <th className="py-2 font-medium">Generated</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filings.map((f: any) => (
-                <tr key={f.id} className="border-b border-border/50">
-                  <td className="py-2">{f.period_start} → {f.period_end}</td>
-                  <td className="py-2">{f.return_type === 'paye' ? 'PAYE' : 'Income tax'}</td>
-                  <td className="py-2 text-right tabular-nums">{fmt(f.return_type === 'paye' ? f.total_paye : f.tax_payable)}</td>
-                  <td className="py-2">
-                    <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
-                      f.status === 'delivered' ? 'bg-blue-50 text-blue-600'
-                        : f.status === 'filed' ? 'bg-emerald-50 text-emerald-600'
-                        : 'bg-muted/50 text-muted-foreground'
-                    }`}>{f.status}</span>
-                  </td>
-                  <td className="py-2 text-muted-foreground">{new Date(f.created_at).toLocaleString('en-GB')}</td>
-                </tr>
-              ))}
-              {!filings.length && (
-                <tr><td colSpan={5} className="py-6 text-center text-muted-foreground">No returns generated yet.</td></tr>
-              )}
-            </tbody>
-          </table>
+          <DataTable
+            data={filings}
+            columns={[
+              { key: 'period', header: 'Period', cell: (f: any) => `${f.period_start} → ${f.period_end}` },
+              { key: 'type', header: 'Type', cell: (f: any) => (f.return_type === 'paye' ? 'PAYE' : 'Income tax') },
+              { key: 'tax', header: 'Tax payable', align: 'right', cell: (f: any) => <MoneyCell value={f.return_type === 'paye' ? f.total_paye : f.tax_payable} /> },
+              { key: 'status', header: 'Status', cell: (f: any) => (<span className={`text-xs font-medium px-2 py-0.5 rounded-full ${f.status === 'delivered' ? 'bg-blue-50 text-blue-600' : f.status === 'filed' ? 'bg-emerald-50 text-emerald-600' : 'bg-muted/50 text-muted-foreground'}`}>{f.status}</span>) },
+              { key: 'gen', header: 'Generated', cell: (f: any) => <DateCell value={f.created_at} /> },
+            ]}
+            getRowId={(f: any) => f.id}
+            density="compact"
+            variant="flush"
+            empty={{ title: 'No returns generated yet.' }}
+          />
         </div>
       </Card>
     </div>
@@ -546,20 +519,18 @@ function LineCard({ title, icon, lines }: { title: string; icon: React.ReactNode
         <span className="ml-auto text-xs text-muted-foreground">{lines.length} · {fmt(total)}</span>
       </div>
       <div className="max-h-80 overflow-y-auto">
-        <table className="w-full text-sm">
-          <tbody>
-            {lines.map((l, i) => (
-              <tr key={i} className="border-b border-border/50">
-                <td className="py-1.5 text-muted-foreground">{l.date}</td>
-                <td className="py-1.5">{l.description || l.reference}</td>
-                <td className="py-1.5 text-right tabular-nums">{fmt(l.amount)}</td>
-              </tr>
-            ))}
-            {!lines.length && (
-              <tr><td colSpan={3} className="py-6 text-center text-muted-foreground">No lines in this period.</td></tr>
-            )}
-          </tbody>
-        </table>
+        <DataTable
+          data={lines}
+          columns={[
+            { key: 'date', header: 'Date', cell: (l: any) => <span className="text-[12px] text-muted-foreground">{l.date}</span> },
+            { key: 'desc', header: 'Description', cell: (l: any) => l.description || l.reference },
+            { key: 'amount', header: 'Amount', align: 'right', cell: (l: any) => <MoneyCell value={l.amount} /> },
+          ]}
+          getRowId={(l: any) => `${l.date}-${l.reference}-${l.amount}-${l.description}`}
+          density="compact"
+          variant="flush"
+          empty={{ title: 'No lines in this period.' }}
+        />
       </div>
     </Card>
   )
