@@ -52,6 +52,10 @@ async function upsertClient(db: any, companyId: string, merchant: any, userId: s
     const { data: existing } = await db.from('customers').select('id, name').eq('company_id', companyId).contains('metadata', { peer }).limit(1)
     if (existing && existing.length) return { id: existing[0].id, name: existing[0].name || name }
   }
+  // Reuse an existing client with the same name (the owner may already be a
+  // client under a slightly different company name).
+  const { data: byName } = await db.from('customers').select('id, name').eq('company_id', companyId).ilike('name', name).limit(1)
+  if (byName && byName.length) return { id: byName[0].id, name: byName[0].name || name }
 
   const { data: created, error } = await db
     .from('customers')
