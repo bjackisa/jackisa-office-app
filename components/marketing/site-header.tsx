@@ -10,6 +10,7 @@ const LOGO = '/jackisa-mark.png'
 
 const NAV = [
   { label: 'Product', href: '/product' },
+  { label: 'Features', href: '/features' },
   { label: 'Solutions', href: '/solutions' },
   { label: 'Pricing', href: '/pricing' },
   { label: 'Security', href: '/security' },

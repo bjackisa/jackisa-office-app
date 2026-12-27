@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next'
+import { FEATURES } from '@/lib/features'
 
 const BASE = 'https://office.jackisa.com'
 
@@ -138,10 +139,15 @@ const appPages: SitemapPage[] = appRoutes.map((path) => ({
   changeFrequency: 'monthly',
 }))
 
+const featurePages: SitemapPage[] = [
+  { path: '/features', priority: 0.9, changeFrequency: 'monthly' },
+  ...FEATURES.map((feature) => ({ path: `/features/${feature.slug}`, priority: 0.8, changeFrequency: 'monthly' as const })),
+]
+
 export default function sitemap(): MetadataRoute.Sitemap {
   const lastModified = new Date()
 
-  return [...pages, ...appPages].map((page) => ({
+  return [...pages, ...featurePages, ...appPages].map((page) => ({
     url: `${BASE}${page.path}`,
     lastModified,
     changeFrequency: page.changeFrequency,
