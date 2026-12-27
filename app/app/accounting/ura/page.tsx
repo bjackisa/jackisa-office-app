@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
+import { IncomeTaxDialog } from '@/components/accounting/income-tax-dialog'
 import {
   Calculator, Download, FileText, Info, Send, Plus, Trash2,
   CheckCircle2, AlertTriangle, XCircle, Landmark, Users, ShieldCheck,
@@ -46,6 +47,7 @@ export default function UraFilingPage() {
   const [taxpayer, setTaxpayer] = useState<any>(null)
   const [tinInput, setTinInput] = useState('')
   const [savingTin, setSavingTin] = useState(false)
+  const [incomeTaxOpen, setIncomeTaxOpen] = useState(false)
 
   const [newKind, setNewKind] = useState('addition')
   const [newLabel, setNewLabel] = useState('')
@@ -215,6 +217,9 @@ export default function UraFilingPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Button onClick={() => setIncomeTaxOpen(true)} variant="outline" className="gap-2">
+            <Calculator className="w-4 h-4" /> Income tax
+          </Button>
           <Button onClick={downloadFile} disabled={busy || !companyId} variant="outline" className="gap-2">
             <Download className="w-4 h-4" /> URA workbook
           </Button>
@@ -223,6 +228,8 @@ export default function UraFilingPage() {
           </Button>
         </div>
       </div>
+
+      <IncomeTaxDialog open={incomeTaxOpen} onOpenChange={setIncomeTaxOpen} />
 
       {/* Return type + period */}
       <Card className="p-5 space-y-4">

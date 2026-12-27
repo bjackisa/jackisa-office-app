@@ -16,6 +16,7 @@ import Link from 'next/link'
 import { logEcosystemEvent, autoContributeFromPayroll } from '@/lib/ecosystem'
 import { createPayrollRun, approvePayrollRun, calcPAYE } from '@/lib/payroll'
 import PaymentModal from '@/components/payment-modal'
+import { PayeCalculatorDialog } from '@/components/hr/paye-calculator-dialog'
 import { DataTable, type DataTableColumn } from '@/components/product/data-table'
 import { MoneyCell, UserCell } from '@/components/product/cells'
 import { StatusBadge } from '@/components/product/status-badge'
@@ -49,6 +50,7 @@ export default function PayrollPage() {
   const [ecosystemMsg, setEcosystemMsg] = useState<string | null>(null)
   const [processing, setProcessing] = useState(false)
   const [payEmployee, setPayEmployee] = useState<any | null>(null)
+  const [payeOpen, setPayeOpen] = useState(false)
   // Per-employee manual overrides for NSSF and PAYE (keyed by employee id)
   const [overrides, setOverrides] = useState<Record<string, { nssf: number; paye: number; nssfExempt: boolean; payeExempt: boolean }>>({})
 
@@ -315,12 +317,10 @@ export default function PayrollPage() {
           <p className="text-sm text-muted-foreground">Process salaries with automatic PAYE & NSSF calculations</p>
         </div>
         <div className="flex items-center gap-2">
-          <Link href="/app/hr/paye">
-            <Button variant="outline" size="sm" className="text-muted-foreground">
-              <Calculator className="w-4 h-4 mr-1.5" />
-              PAYE Calculator
-            </Button>
-          </Link>
+          <Button variant="outline" size="sm" className="text-muted-foreground" onClick={() => setPayeOpen(true)}>
+            <Calculator className="w-4 h-4 mr-1.5" />
+            PAYE Calculator
+          </Button>
           <Button variant="outline" size="sm" className="text-muted-foreground" onClick={exportPayroll}>
             <Download className="w-4 h-4 mr-1.5" />
             Export
@@ -406,45 +406,7 @@ export default function PayrollPage() {
         />
       </div>
 
-      {/* Tax Bands Reference */}
-      <Card className="border border-border/50 bg-card p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-semibold text-foreground">Uganda PAYE Tax Bands</h3>
-          <Link href="/app/hr/paye" className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-1">
-            Open Calculator <ArrowRight className="w-3 h-3" />
-          </Link>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="space-y-2">
-            {PAYE_BANDS.map((band, i) => (
-              <div key={i} className="flex items-center justify-between py-1.5 border-b border-border/20 last:border-0">
-                <span className="text-xs text-muted-foreground">
-                  {formatUGX(band.lower)}, {band.upper === Infinity ? '∞' : formatUGX(band.upper)}
-                </span>
-                <span className={`text-xs font-bold px-2 py-0.5 rounded ${
-                  band.rate === 0 ? 'bg-emerald-50 text-emerald-600' :
-                  band.rate <= 0.1 ? 'bg-blue-50 text-blue-600' :
-                  band.rate <= 0.2 ? 'bg-amber-50 text-amber-600' :
-                  band.rate <= 0.3 ? 'bg-orange-50 text-orange-600' :
-                  'bg-red-50 text-red-600'
-                }`}>
-                  {(band.rate * 100).toFixed(0)}%
-                </span>
-              </div>
-            ))}
-          </div>
-          <div className="space-y-3">
-            <div className="p-3 bg-muted/50 rounded-lg">
-              <p className="text-xs text-foreground font-medium">NSSF Employee Contribution</p>
-              <p className="text-xs text-muted-foreground mt-0.5">5% of gross salary deducted before PAYE calculation</p>
-            </div>
-            <div className="p-3 bg-muted/50 rounded-lg">
-              <p className="text-xs text-foreground font-medium">Net Pay Formula</p>
-              <p className="text-xs text-muted-foreground mt-0.5 font-mono">Net = Gross - NSSF - PAYE</p>
-            </div>
-          </div>
-        </div>
-      </Card>
+      <PayeCalculatorDialog open={payeOpen} onOpenChange={setPayeOpen} />
       {payEmployee && companyId && (
         <PaymentModal
           open={!!payEmployee}
