@@ -328,7 +328,10 @@ async function insertDebitNote(db: DB, params: {
       ? `Advance salary payment (next period) for ${expense.payee_name || 'employee'}`
       : `Salary settlement for ${periodStart} to ${periodEnd}`,
     created_by: userId,
-    status: 'paid',
+    // A salary voucher is issued exactly like every other debit note: its
+    // document status is 'approved'; the expense it settles is what moves to
+    // partially_paid / paid.
+    status: 'approved',
     currency: 'UGX',
     payment_method: 'bank_transfer',
     balance_after: 0,
@@ -405,8 +408,8 @@ async function notifyEmployeePaid(db: DB, params: {
         eyebrow: 'Payroll',
         title: 'Debit Note Voucher',
         subtitle: `${period} · ${ctx.employeeName}`,
-        status: 'Paid',
-        status_tone: 'pass',
+        status: 'Approved',
+        status_tone: 'neutral',
         filename: `debit-note-${periodStart}-${(ctx.payslipId || ctx.employeeName).slice(0, 8)}.pdf`,
         parties: [{ label: 'Employer', lines: [companyName] }, { label: 'Employee', lines: [ctx.employeeName] }],
         meta: [['Period', period], ['Amount paid', `UGX ${amountPaid.toLocaleString()}`]],
