@@ -9,6 +9,12 @@ import { Input } from '@/components/ui/input'
 import { Search, Users2 } from 'lucide-react'
 import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
 import { Field } from '@/components/finance/primitives'
+import { PageHeader } from '@/components/product/page-header'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { SearchInput } from '@/components/product/search-input'
+import { FilterBar } from '@/components/product/filter-bar'
+import { StatusBadge } from '@/components/product/status-badge'
+import { MoneyCell, DateCell } from '@/components/product/cells'
 
 export default function DividendsPage() {
   const [companyId, setCompanyId] = useState<string | null>(null)
@@ -79,27 +85,39 @@ export default function DividendsPage() {
       console.error('[dividend.declared] notify failed', err)
     }
   }
+  const columns: DataTableColumn<any>[] = [
+    { key: 'date', header: 'Date', cell: (d) => <DateCell value={d.dividend_date} /> },
+    { key: 'amount', header: 'Amount', align: 'right', cell: (d) => <MoneyCell value={d.total_amount} /> },
+    { key: 'status', header: 'Status', cell: (d) => <StatusBadge status={d.status} /> },
+    {
+      key: 'holders',
+      header: 'Holders',
+      align: 'right',
+      cell: (d) => allocations[d.id]?.length ? (
+        <span className="inline-flex items-center gap-1 text-[12px] text-muted-foreground"><Users2 className="h-3 w-3" />{allocations[d.id].length}</span>
+      ) : <span className="text-[12px] text-muted-foreground">-</span>,
+    },
+    {
+      key: 'actions',
+      header: '',
+      align: 'right',
+      width: '130px',
+      cell: (d) => d.status !== 'paid' ? (
+        <Button size="sm" variant="outline" className="h-7" disabled={distributing === d.id} onClick={() => distribute(d.id)}>
+          {distributing === d.id ? 'Distributing…' : 'Distribute'}
+        </Button>
+      ) : null,
+    },
+  ]
+
   return (
     <div className="p-6 lg:p-8 max-w-[1100px] mx-auto animate-fade-in space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Dividends</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Manage dividend distributions</p>
-        </div>
-        <Button onClick={() => setDialogOpen(true)}>New dividend</Button>
-      </div>
-
-      <Card className="p-3">
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
-            <Input className="pl-10" placeholder="Search by date..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
-          </div>
-          <select className="form-select w-auto" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
-            <option value="">All Status</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="paid">Paid</option>
-          </select>
-        </div>
-      </Card>
+      <PageHeader
+        eyebrow="Finance"
+        title="Dividends"
+        meta={<><span>{dividends.length} dividends</span><span className="h-1 w-1 rounded-full bg-faint" /><span>{filtered.length} shown</span></>}
+        actions={<Button size="sm" className="h-9" onClick={() => setDialogOpen(true)}>New dividend</Button>}
+      />
 
       {message && (
         <Card className="p-3 border-primary/20 bg-primary/[0.04]">
@@ -107,44 +125,37 @@ export default function DividendsPage() {
         </Card>
       )}
 
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="premium-table">
-            <thead><tr><th>Date</th><th className="text-right">Amount</th><th>Status</th><th className="text-right">Holders</th><th></th></tr></thead>
-            <tbody>
-              {filtered.length === 0 ? (
-                <tr><td colSpan={5} className="!py-16 text-center">
-                  <div className="w-14 h-14 rounded-2xl bg-muted/40 flex items-center justify-center mx-auto mb-4"><Search className="w-6 h-6 text-muted-foreground/25" /></div>
-                  <p className="text-sm text-muted-foreground font-medium">No dividends found</p>
-                </td></tr>
-              ) : filtered.map((d: any) => (
-                <tr key={d.id} className="group">
-                  <td className="text-xs text-muted-foreground whitespace-nowrap">{d.dividend_date}</td>
-                  <td className="text-right font-mono font-bold tabular-nums text-foreground">{Number(d.total_amount || 0).toLocaleString()}</td>
-                  <td><span className={`badge ${d.status === 'paid' ? 'badge-success' : d.status === 'approved' ? 'badge-info' : 'badge-warning'}`}>{d.status}</span></td>
-                  <td className="text-right text-xs text-muted-foreground">
-                    {allocations[d.id]?.length ? (
-                      <span className="inline-flex items-center gap-1"><Users2 className="w-3 h-3" />{allocations[d.id].length}</span>
-                    ) : '-'}
-                  </td>
-                  <td className="text-right">
-                    {d.status !== 'paid' && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={distributing === d.id}
-                        onClick={() => distribute(d.id)}
-                      >
-                        {distributing === d.id ? 'Distributing…' : 'Distribute'}
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+      <DataTable
+        data={filtered}
+        columns={columns}
+        getRowId={(d: any) => d.id}
+        density="compact"
+        empty={{ title: 'No dividends found', description: 'Record a dividend to start distributions.', icon: <Search className="h-5 w-5 text-muted-foreground" />, action: <Button size="sm" onClick={() => setDialogOpen(true)}>New dividend</Button> }}
+        toolbar={
+          <FilterBar actions={<span className="text-[11px] text-muted-foreground">{filtered.length} of {dividends.length}</span>}>
+            <SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search by date" className="w-full sm:w-64" />
+            <select className="form-select w-auto" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} aria-label="Filter by status">
+              <option value="">All Status</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="paid">Paid</option>
+            </select>
+          </FilterBar>
+        }
+        mobileCard={(d: any) => (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <DateCell value={d.dividend_date} />
+              <div className="mt-1.5"><StatusBadge status={d.status} /></div>
+            </div>
+            <div className="flex flex-col items-end gap-1">
+              <MoneyCell value={d.total_amount} />
+              {d.status !== 'paid' ? (
+                <Button size="sm" variant="outline" className="h-7" disabled={distributing === d.id} onClick={() => distribute(d.id)}>
+                  {distributing === d.id ? 'Distributing…' : 'Distribute'}
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        )}
+      />
 
       <FormDialog
         open={dialogOpen}

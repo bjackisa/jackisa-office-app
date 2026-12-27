@@ -7,6 +7,8 @@ import { ensureFundMemberPosition } from '@/lib/investment-membership'
 import { getEffectiveFundNav } from '@/lib/investment-metrics'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { MoneyCell } from '@/components/product/cells'
 import {
   Compass,
   TrendingUp,
@@ -91,6 +93,18 @@ export default function ProjectionsPage() {
 
   const currency = fund?.currency || 'UGX'
 
+  const comparisonRows = useMemo(() => {
+    const yearly = projections[1]?.yearlyData || []
+    const data = yearly.filter((_, i) => i % Math.max(1, Math.floor(horizon / 10)) === 0 || i === yearly.length - 1)
+    const monthlyBankRate = Math.pow(1 + bankRate, 1 / 12) - 1
+    return data.map((d) => {
+      let bankVal = currentValue
+      for (let m = 1; m <= d.year * 12; m++) bankVal = bankVal * (1 + monthlyBankRate) + monthly
+      const totalContrib = currentValue + monthly * 12 * d.year
+      return { year: d.year, totalContrib, nominal: d.nominal, bankValue: Math.round(bankVal), advantage: d.nominal - Math.round(bankVal) }
+    })
+  }, [projections, horizon, currentValue, monthly, bankRate])
+
   if (loading) {
     return (
       <div className="p-6 lg:p-8 max-w-[1200px] mx-auto animate-fade-in">
@@ -98,6 +112,14 @@ export default function ProjectionsPage() {
       </div>
     )
   }
+
+  const columns: DataTableColumn<any>[] = [
+    { key: 'year', header: 'Year', cell: (d) => <span className="text-[12px] font-medium text-foreground">Y{d.year}</span> },
+    { key: 'contrib', header: 'Total contributions', align: 'right', cell: (d) => <MoneyCell value={d.totalContrib} currency={currency} /> },
+    { key: 'fund', header: `Fund value (${(rate * 100).toFixed(1)}%)`, align: 'right', cell: (d) => <MoneyCell value={d.nominal} currency={currency} /> },
+    { key: 'bank', header: 'Bank savings (3%)', align: 'right', cell: (d) => <MoneyCell value={d.bankValue} currency={currency} /> },
+    { key: 'advantage', header: 'Fund advantage', align: 'right', cell: (d) => <MoneyCell value={d.advantage} currency={currency} tone={d.advantage > 0 ? 'positive' : 'negative'} /> },
+  ]
 
   return (
     <div className="p-6 lg:p-8 max-w-[1200px] mx-auto animate-fade-in space-y-6">
@@ -215,45 +237,27 @@ export default function ProjectionsPage() {
       </div>
 
       {/* Comparison */}
-      <Card className="p-5">
-        <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-primary" />Fund vs Bank Savings Comparison
+      <div className="space-y-3">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <TrendingUp className="h-4 w-4 text-primary" />Fund vs Bank Savings Comparison
         </h3>
-        <div className="overflow-x-auto">
-          <table className="premium-table">
-            <thead>
-              <tr>
-                <th>Year</th>
-                <th className="text-right">Total Contributions</th>
-                <th className="text-right">Fund Value ({(rate * 100).toFixed(1)}%)</th>
-                <th className="text-right">Bank Savings (3%)</th>
-                <th className="text-right">Fund Advantage</th>
-              </tr>
-            </thead>
-            <tbody>
-              {projections[1]?.yearlyData.filter((_, i) => i % Math.max(1, Math.floor(horizon / 10)) === 0 || i === projections[1].yearlyData.length - 1).map((d) => {
-                const monthlyBankRate = Math.pow(1 + bankRate, 1 / 12) - 1
-                let bankVal = currentValue
-                for (let m = 1; m <= d.year * 12; m++) bankVal = bankVal * (1 + monthlyBankRate) + monthly
-                const totalContrib = currentValue + monthly * 12 * d.year
-                const advantage = d.nominal - Math.round(bankVal)
-
-                return (
-                  <tr key={d.year} className="group">
-                    <td className="font-medium text-foreground">{d.year}</td>
-                    <td className="text-right font-mono tabular-nums text-muted-foreground">{currency} {totalContrib.toLocaleString()}</td>
-                    <td className="text-right font-mono tabular-nums font-bold text-blue-600">{currency} {d.nominal.toLocaleString()}</td>
-                    <td className="text-right font-mono tabular-nums text-muted-foreground">{currency} {Math.round(bankVal).toLocaleString()}</td>
-                    <td className={`text-right font-mono tabular-nums font-bold ${advantage > 0 ? 'text-emerald-600' : 'text-red-500'}`}>
-                      {advantage > 0 ? '+' : ''}{currency} {advantage.toLocaleString()}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+        <DataTable
+          data={comparisonRows}
+          columns={columns}
+          getRowId={(d: any) => String(d.year)}
+          density="compact"
+          empty={{ title: 'No projection data', icon: <TrendingUp className="h-5 w-5 text-muted-foreground" /> }}
+          mobileCard={(d: any) => (
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[12px] font-medium">Year {d.year}</p>
+                <p className="text-[11px] text-muted-foreground">Bank {Math.round(d.bankValue).toLocaleString()}</p>
+              </div>
+              <MoneyCell value={d.nominal} currency={currency} />
+            </div>
+          )}
+        />
+      </div>
     </div>
   )
 }

@@ -2,12 +2,17 @@
 import { useEffect, useState } from 'react'
 import { getSessionContext } from '@/lib/company-context'
 import { supabase } from '@/lib/supabase'
-import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Search } from 'lucide-react'
 import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
 import { Field } from '@/components/finance/primitives'
+import { PageHeader } from '@/components/product/page-header'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { SearchInput } from '@/components/product/search-input'
+import { FilterBar } from '@/components/product/filter-bar'
+import { StatusBadge } from '@/components/product/status-badge'
+import { MoneyCell } from '@/components/product/cells'
 
 export default function AffiliatePage() {
   const [companyId, setCompanyId] = useState<string | null>(null)
@@ -20,50 +25,49 @@ export default function AffiliatePage() {
   useEffect(()=>{loadData()},[])
   const filtered = programs.filter((p)=>{const s=!searchQuery||p.affiliate_name?.toLowerCase().includes(searchQuery.toLowerCase()); const st=!statusFilter||p.status===statusFilter; return s&&st})
   const addProgram = async () => { if (!companyId || !form.affiliate_name || !form.commission_percent) return; await supabase.from('affiliate_programs').insert({ company_id: companyId, affiliate_name: form.affiliate_name, commission_percent: Number(form.commission_percent), status: 'active' }); setForm({ affiliate_name: '', commission_percent: '' }); setDialogOpen(false); await loadData() }
+  const columns: DataTableColumn<any>[] = [
+    { key: 'name', header: 'Name', cell: (p) => <span className="font-medium text-foreground">{p.affiliate_name}</span> },
+    { key: 'rate', header: 'Rate', align: 'right', cell: (p) => <span className="font-mono text-[12px]">{Number(p.commission_percent || 0).toFixed(2)}%</span> },
+    { key: 'paid', header: 'Commission Paid', align: 'right', cell: (p) => <MoneyCell value={p.commission_paid} /> },
+    { key: 'status', header: 'Status', cell: (p) => <StatusBadge status={p.status} /> },
+  ]
+
   return (
     <div className="p-6 lg:p-8 max-w-[1100px] mx-auto animate-fade-in space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Affiliate Program</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Manage affiliate partnerships and commissions</p>
-        </div>
-        <Button onClick={() => setDialogOpen(true)}>New affiliate</Button>
-      </div>
+      <PageHeader
+        eyebrow="Growth"
+        title="Affiliate Program"
+        meta={<><span>{programs.length} affiliates</span><span className="h-1 w-1 rounded-full bg-faint" /><span>{filtered.length} shown</span></>}
+        actions={<Button size="sm" className="h-9" onClick={() => setDialogOpen(true)}>New affiliate</Button>}
+      />
 
-      <Card className="p-3">
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
-            <Input className="pl-10" placeholder="Search affiliate..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
+      <DataTable
+        data={filtered}
+        columns={columns}
+        getRowId={(p: any) => p.id}
+        density="compact"
+        empty={{ title: 'No affiliates found', description: 'Add an affiliate to start tracking commissions.', icon: <Search className="h-5 w-5 text-muted-foreground" />, action: <Button size="sm" onClick={() => setDialogOpen(true)}>New affiliate</Button> }}
+        toolbar={
+          <FilterBar actions={<span className="text-[11px] text-muted-foreground">{filtered.length} of {programs.length}</span>}>
+            <SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search affiliate" className="w-full sm:w-64" />
+            <select className="form-select w-auto" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} aria-label="Filter by status">
+              <option value="">All Status</option><option value="active">Active</option><option value="inactive">Inactive</option>
+            </select>
+          </FilterBar>
+        }
+        mobileCard={(p: any) => (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-[12px] font-medium">{p.affiliate_name}</p>
+              <div className="mt-1.5"><StatusBadge status={p.status} /></div>
+            </div>
+            <div className="flex flex-col items-end gap-1">
+              <MoneyCell value={p.commission_paid} />
+              <span className="font-mono text-[11px] text-muted-foreground">{Number(p.commission_percent || 0).toFixed(2)}%</span>
+            </div>
           </div>
-          <select className="form-select w-auto" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
-            <option value="">All Status</option><option value="active">Active</option><option value="inactive">Inactive</option>
-          </select>
-        </div>
-      </Card>
-
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="premium-table">
-            <thead><tr><th>Name</th><th className="text-right">Rate</th><th className="text-right">Commission Paid</th><th>Status</th></tr></thead>
-            <tbody>
-              {filtered.length === 0 ? (
-                <tr><td colSpan={4} className="!py-16 text-center">
-                  <div className="w-14 h-14 rounded-2xl bg-muted/40 flex items-center justify-center mx-auto mb-4"><Search className="w-6 h-6 text-muted-foreground/25" /></div>
-                  <p className="text-sm text-muted-foreground font-medium">No affiliates found</p>
-                </td></tr>
-              ) : filtered.map((p: any) => (
-                <tr key={p.id} className="group">
-                  <td className="font-medium text-foreground">{p.affiliate_name}</td>
-                  <td className="text-right font-mono text-sm">{Number(p.commission_percent || 0).toFixed(2)}%</td>
-                  <td className="text-right font-mono font-bold tabular-nums text-foreground">{Number(p.commission_paid || 0).toLocaleString()}</td>
-                  <td><span className={`badge ${p.status === 'active' ? 'badge-success' : 'badge-neutral'}`}>{p.status}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+        )}
+      />
 
       <FormDialog
         open={dialogOpen}

@@ -6,6 +6,9 @@ import { getSessionContext } from '@/lib/company-context'
 import { Card } from '@/components/ui/card'
 import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
 import { Field } from '@/components/finance/primitives'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { StatusBadge } from '@/components/product/status-badge'
+import { MoneyCell, DateCell } from '@/components/product/cells'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -19,12 +22,6 @@ import {
   CheckCircle,
 } from 'lucide-react'
 
-const statusColors: Record<string, string> = {
-  active: 'badge-warning',
-  repaid: 'badge-success',
-  defaulted: 'badge-danger',
-  restructured: 'badge-info',
-}
 
 export default function LiabilitiesPage() {
   const [fund, setFund] = useState<any>(null)
@@ -119,6 +116,42 @@ export default function LiabilitiesPage() {
   const totalLiability = totalOutstanding + totalAccrued
   const leverageRatio = fund?.total_assets && fund.total_assets > 0 ? totalLiability / fund.total_assets : 0
 
+  const columns: DataTableColumn<any>[] = [
+    { key: 'loan', header: 'Loan', cell: (l) => <span className="text-[12px] font-medium text-foreground">{l.liability_name}</span> },
+    { key: 'lender', header: 'Lender', cell: (l) => <span className="text-[12px] text-muted-foreground">{l.lender || '—'}</span> },
+    { key: 'principal', header: 'Principal', align: 'right', cell: (l) => <MoneyCell value={l.principal || 0} currency={fund?.currency || 'UGX'} /> },
+    { key: 'outstanding', header: 'Outstanding', align: 'right', cell: (l) => <MoneyCell value={l.outstanding_balance || 0} currency={fund?.currency || 'UGX'} tone="negative" /> },
+    { key: 'accrued', header: 'Accrued int.', align: 'right', cell: (l) => <MoneyCell value={l.accrued_interest || 0} currency={fund?.currency || 'UGX'} /> },
+    { key: 'rate', header: 'Rate', cell: (l) => <span className="font-mono text-[11px] text-muted-foreground">{((l.annual_interest_rate || 0) * 100).toFixed(1)}%</span> },
+    { key: 'status', header: 'Status', cell: (l) => <StatusBadge status={l.status} /> },
+    {
+      key: 'actions',
+      header: '',
+      align: 'right',
+      cell: (l) =>
+        l.status === 'active' ? (
+          showRepayForm === l.id ? (
+            <div className="flex items-center justify-end gap-1">
+              <Input type="number" placeholder="Amount" className="h-8 w-24 text-xs" value={repayForm.total_amount} onChange={(e) => setRepayForm({ total_amount: e.target.value })} />
+              <Button size="sm" onClick={() => recordRepayment(l.id)}>Pay</Button>
+              <Button size="sm" variant="outline" onClick={() => setShowRepayForm(null)}>×</Button>
+            </div>
+          ) : (
+            <Button size="sm" variant="outline" onClick={() => setShowRepayForm(l.id)}>Repay</Button>
+          )
+        ) : null,
+    },
+  ]
+
+  const repaymentColumns: DataTableColumn<any>[] = [
+    { key: 'loan', header: 'Loan', cell: (r) => <span className="text-[12px] font-medium text-foreground">{r.fund_liabilities?.liability_name || '—'}</span> },
+    { key: 'date', header: 'Date', cell: (r) => <DateCell value={r.repayment_date} /> },
+    { key: 'total', header: 'Total', align: 'right', cell: (r) => <MoneyCell value={r.total_amount || 0} currency={fund?.currency || 'UGX'} /> },
+    { key: 'interest', header: 'Interest', align: 'right', cell: (r) => <MoneyCell value={r.interest_portion || 0} currency={fund?.currency || 'UGX'} /> },
+    { key: 'principal', header: 'Principal', align: 'right', cell: (r) => <MoneyCell value={r.principal_portion || 0} currency={fund?.currency || 'UGX'} /> },
+    { key: 'balance', header: 'Balance after', align: 'right', cell: (r) => <MoneyCell value={r.balance_after || 0} currency={fund?.currency || 'UGX'} /> },
+  ]
+
   if (loading) {
     return (
       <div className="p-6 lg:p-8 max-w-[1400px] mx-auto animate-fade-in">
@@ -198,79 +231,61 @@ export default function LiabilitiesPage() {
       </FormDialog>
 
       {/* Liabilities Table */}
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="premium-table">
-            <thead>
-              <tr>
-                <th>Loan</th>
-                <th>Lender</th>
-                <th className="text-right">Principal</th>
-                <th className="text-right">Outstanding</th>
-                <th className="text-right">Accrued Int.</th>
-                <th>Rate</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {liabilities.length === 0 ? (
-                <tr><td colSpan={8} className="!py-12 text-center text-muted-foreground/60">No liabilities recorded.</td></tr>
+      <DataTable
+        data={liabilities}
+        columns={columns}
+        getRowId={(l: any) => l.id}
+        density="compact"
+        empty={{ title: 'No liabilities recorded', description: 'Add a loan to start tracking repayments.', icon: <DollarSign className="h-5 w-5 text-muted-foreground" /> }}
+        mobileCard={(l: any) => (
+          <div className="space-y-1.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[12px] font-medium">{l.liability_name}</p>
+                <p className="text-[11px] text-muted-foreground">{l.lender || '—'}</p>
+              </div>
+              <StatusBadge status={l.status} />
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[10px] uppercase text-muted-foreground">Outstanding</span>
+              <MoneyCell value={l.outstanding_balance || 0} currency={fund?.currency || 'UGX'} tone="negative" />
+            </div>
+            {l.status === 'active' ? (
+              showRepayForm === l.id ? (
+                <div className="flex items-center gap-1">
+                  <Input type="number" placeholder="Amount" className="h-8 w-24 text-xs" value={repayForm.total_amount} onChange={(e) => setRepayForm({ total_amount: e.target.value })} />
+                  <Button size="sm" onClick={() => recordRepayment(l.id)}>Pay</Button>
+                  <Button size="sm" variant="outline" onClick={() => setShowRepayForm(null)}>×</Button>
+                </div>
               ) : (
-                liabilities.map((l: any) => (
-                  <tr key={l.id} className="group">
-                    <td className="font-medium text-foreground">{l.liability_name}</td>
-                    <td className="text-muted-foreground text-xs">{l.lender || '-'}</td>
-                    <td className="text-right font-mono tabular-nums">{Number(l.principal || 0).toLocaleString()}</td>
-                    <td className="text-right font-mono tabular-nums font-bold text-red-600">{Number(l.outstanding_balance || 0).toLocaleString()}</td>
-                    <td className="text-right font-mono tabular-nums text-amber-600">{Number(l.accrued_interest || 0).toLocaleString()}</td>
-                    <td className="font-mono text-xs">{((l.annual_interest_rate || 0) * 100).toFixed(1)}%</td>
-                    <td><span className={`badge ${statusColors[l.status] || 'badge-neutral'} capitalize`}>{l.status}</span></td>
-                    <td>
-                      {l.status === 'active' && (
-                        showRepayForm === l.id ? (
-                          <div className="flex gap-1">
-                            <Input type="number" placeholder="Amount" className="w-24 text-xs" value={repayForm.total_amount} onChange={(e) => setRepayForm({ total_amount: e.target.value })} />
-                            <Button size="sm" onClick={() => recordRepayment(l.id)}>Pay</Button>
-                            <Button size="sm" variant="outline" onClick={() => setShowRepayForm(null)}>×</Button>
-                          </div>
-                        ) : (
-                          <Button size="sm" variant="outline" onClick={() => setShowRepayForm(l.id)}>Repay</Button>
-                        )
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+                <Button size="sm" variant="outline" onClick={() => setShowRepayForm(l.id)}>Repay</Button>
+              )
+            ) : null}
+          </div>
+        )}
+      />
 
       {/* Recent Repayments */}
       {repayments.length > 0 && (
-        <Card className="overflow-hidden">
-          <div className="px-5 py-3 border-b border-border/30 bg-muted/20">
-            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2"><CheckCircle className="w-4 h-4 text-emerald-600" />Recent Repayments</h3>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="premium-table">
-              <thead><tr><th>Loan</th><th>Date</th><th className="text-right">Total</th><th className="text-right">Interest</th><th className="text-right">Principal</th><th className="text-right">Balance After</th></tr></thead>
-              <tbody>
-                {repayments.map((r: any) => (
-                  <tr key={r.id} className="group">
-                    <td className="font-medium text-foreground text-xs">{r.fund_liabilities?.liability_name || '-'}</td>
-                    <td className="text-xs text-muted-foreground">{r.repayment_date}</td>
-                    <td className="text-right font-mono tabular-nums font-bold">{Number(r.total_amount || 0).toLocaleString()}</td>
-                    <td className="text-right font-mono tabular-nums text-amber-600 text-xs">{Number(r.interest_portion || 0).toLocaleString()}</td>
-                    <td className="text-right font-mono tabular-nums text-xs">{Number(r.principal_portion || 0).toLocaleString()}</td>
-                    <td className="text-right font-mono tabular-nums text-xs">{Number(r.balance_after || 0).toLocaleString()}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        <div className="space-y-3">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground"><CheckCircle className="h-4 w-4 text-success" />Recent Repayments</h3>
+          <DataTable
+            data={repayments}
+            columns={repaymentColumns}
+            getRowId={(r: any) => r.id}
+            density="compact"
+            empty={{ title: 'No repayments yet', icon: <CheckCircle className="h-5 w-5 text-muted-foreground" /> }}
+            mobileCard={(r: any) => (
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[12px] font-medium">{r.fund_liabilities?.liability_name || '—'}</p>
+                  <DateCell value={r.repayment_date} />
+                </div>
+                <MoneyCell value={r.total_amount || 0} currency={fund?.currency || 'UGX'} />
+              </div>
+            )}
+          />
+        </div>
       )}
     </div>
   )

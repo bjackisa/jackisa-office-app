@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react'
 import { getSessionContext } from '@/lib/company-context'
 import { supabase } from '@/lib/supabase'
-import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -11,6 +10,12 @@ import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dia
 import { Field } from '@/components/finance/primitives'
 import { Search } from 'lucide-react'
 import { apiJson } from '@/lib/api'
+import { PageHeader } from '@/components/product/page-header'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { SearchInput } from '@/components/product/search-input'
+import { FilterBar } from '@/components/product/filter-bar'
+import { StatusBadge } from '@/components/product/status-badge'
+import { UserCell } from '@/components/product/cells'
 
 export default function HelpdeskPage() {
   const [companyId, setCompanyId] = useState<string | null>(null)
@@ -78,81 +83,55 @@ export default function HelpdeskPage() {
     await loadData()
   }
 
+  const statusKey = (status: string) => status === 'in_progress' ? 'pending' : status === 'closed' ? 'success' : status
+  const statusLabel = (status: string) => status === 'in_progress' ? 'In progress' : status.charAt(0).toUpperCase() + status.slice(1)
+  const priorityKey = (priority: string) => priority === 'urgent' ? 'high' : priority
+
+  const columns: DataTableColumn<any>[] = [
+    { key: 'ticket', header: 'Ticket', cell: (t) => <span className="font-mono text-[12px] text-muted-foreground">{t.ticket_number}</span> },
+    { key: 'subject', header: 'Subject', cell: (t) => <span className="font-medium text-foreground">{t.subject}</span> },
+    { key: 'priority', header: 'Priority', cell: (t) => <StatusBadge status={priorityKey(t.priority)} label={statusLabel(t.priority)} /> },
+    { key: 'assignee', header: 'Assigned', cell: (t) => t.company_employees?.users?.full_name ? <UserCell name={t.company_employees.users.full_name} /> : <span className="text-[12px] text-muted-foreground">-</span> },
+    { key: 'status', header: 'Status', cell: (t) => <StatusBadge status={statusKey(t.status)} label={statusLabel(t.status)} /> },
+  ]
+
   return (
     <div className="p-6 lg:p-8 max-w-[1300px] mx-auto animate-fade-in space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Help Desk</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Manage support tickets and issues</p>
-        </div>
-        <Button onClick={() => setDialogOpen(true)}>New ticket</Button>
-      </div>
+      <PageHeader
+        eyebrow="Support"
+        title="Help Desk"
+        meta={<><span>{tickets.length} tickets</span><span className="h-1 w-1 rounded-full bg-faint" /><span>{filtered.length} shown</span></>}
+        actions={<Button size="sm" className="h-9" onClick={() => setDialogOpen(true)}>New ticket</Button>}
+      />
 
-      <Card className="p-3">
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
-            <Input className="pl-10" placeholder="Search ticket or subject..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
-          </div>
-          <select className="form-select w-auto" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
-            <option value="">All Status</option><option value="open">Open</option><option value="in_progress">In Progress</option><option value="closed">Closed</option>
-          </select>
-        </div>
-      </Card>
-
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="premium-table">
-            <thead>
-              <tr>
-                <th>Ticket</th>
-                <th>Subject</th>
-                <th>Priority</th>
-                <th>Assigned</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="!py-16 text-center">
-                    <div className="w-14 h-14 rounded-2xl bg-muted/40 flex items-center justify-center mx-auto mb-4">
-                      <Search className="w-6 h-6 text-muted-foreground/25" />
-                    </div>
-                    <p className="text-sm text-muted-foreground font-medium">No tickets found</p>
-                    <p className="text-xs text-muted-foreground/40 mt-1">Create a ticket above to get started</p>
-                  </td>
-                </tr>
-              ) : filtered.map((t: any) => (
-                <tr key={t.id} className="group">
-                  <td className="font-mono text-xs text-muted-foreground">{t.ticket_number}</td>
-                  <td className="font-medium text-foreground">{t.subject}</td>
-                  <td>
-                    <span className={`badge ${
-                      t.priority === 'urgent' ? 'badge-danger' :
-                      t.priority === 'high' ? 'badge-warning' :
-                      t.priority === 'medium' ? 'badge-info' : 'badge-neutral'
-                    }`}>{t.priority}</span>
-                  </td>
-                  <td className="text-muted-foreground">{t.company_employees?.users?.full_name || '-'}</td>
-                  <td>
-                    <span className={`badge ${
-                      t.status === 'open' ? 'badge-info' :
-                      t.status === 'in_progress' ? 'badge-warning' :
-                      t.status === 'closed' ? 'badge-success' : 'badge-neutral'
-                    }`}>{t.status}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {filtered.length > 0 && (
-          <div className="px-5 py-3 border-t border-border/20 bg-muted/10">
-            <p className="text-xs text-muted-foreground/50">Showing <span className="font-semibold text-foreground">{filtered.length}</span> tickets</p>
+      <DataTable
+        data={filtered}
+        columns={columns}
+        getRowId={(t: any) => t.id}
+        density="compact"
+        empty={{ title: 'No tickets found', description: 'Create a ticket to get started.', icon: <Search className="h-5 w-5 text-muted-foreground" />, action: <Button size="sm" onClick={() => setDialogOpen(true)}>New ticket</Button> }}
+        toolbar={
+          <FilterBar actions={<span className="text-[11px] text-muted-foreground">{filtered.length} of {tickets.length}</span>}>
+            <SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search ticket or subject" className="w-full sm:w-64" />
+            <select className="form-select w-auto" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} aria-label="Filter by status">
+              <option value="">All Status</option><option value="open">Open</option><option value="in_progress">In Progress</option><option value="closed">Closed</option>
+            </select>
+          </FilterBar>
+        }
+        mobileCard={(t: any) => (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-mono text-[11px] text-muted-foreground">{t.ticket_number}</p>
+              <p className="truncate text-[12px] font-medium">{t.subject}</p>
+              <div className="mt-1.5"><StatusBadge status={statusKey(t.status)} label={statusLabel(t.status)} /></div>
+            </div>
+            <div className="flex flex-col items-end gap-1">
+              <StatusBadge status={priorityKey(t.priority)} label={statusLabel(t.priority)} />
+              <span className="truncate text-[11px] text-muted-foreground">{t.company_employees?.users?.full_name || '-'}</span>
+            </div>
           </div>
         )}
-      </Card>
+      />
 
       <FormDialog
         open={dialogOpen}

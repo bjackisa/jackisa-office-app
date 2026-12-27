@@ -1,12 +1,14 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useCompanyScope } from '@/components/company-scope'
 import { supabase } from '@/lib/supabase'
 import { notifyStudent } from '@/lib/education/notify-client'
 import { examAndRetake, examAttempts, gradeFor, totalFor } from '@/lib/education/standings'
+import { PageHeader } from '@/components/product/page-header'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { GraduationCap } from 'lucide-react'
 
 const STATUS_OPTIONS = ['Pending', 'Active', 'Failed', 'Suspended', 'Deceased', 'Graduated']
 
@@ -137,77 +139,97 @@ export default function GradesPage() {
     })
   }, [rows])
 
-  return (
-    <div className="p-6 lg:p-8 max-w-[1400px] mx-auto animate-fade-in space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">Grades</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">50% coursework + 50% exam, when a student retakes, the retake replaces the exam</p>
-      </div>
-
-      {message && <div className="rounded-xl p-4 text-sm bg-primary/[0.06] border border-primary/15 text-foreground">{message}</div>}
-
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-        <table className="premium-table">
-          <thead>
-            <tr>
-              <th>Module</th>
-              <th>Student</th>
-              <th>Student Number</th>
-              <th className="text-center">Coursework Raw</th>
-              <th className="text-center">Coursework (50%)</th>
-              <th className="text-center">Exam (50%)</th>
-              <th className="text-center">Retake (50%)</th>
-              <th className="text-center">Overall Grade</th>
-              <th className="text-center">Grade</th>
-              <th>Status</th>
-              <th className="text-right">Report Card</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sortedRows.map((row) => (
-              <tr key={`${row.studentPk}-${row.moduleId}`} >
-                <td>
-                  <div className="font-medium">{row.moduleCode}</div>
-                  <div className="text-xs text-muted-foreground">{row.moduleTitle}</div>
-                </td>
-                <td>{row.studentName}</td>
-                <td className="font-mono text-xs text-muted-foreground">{row.studentID}</td>
-                <td className="text-center tabular-nums">{row.courseworkMax > 0 ? `${row.courseworkTotalRaw} / ${row.courseworkMax}` : '-'}</td>
-                <td className="text-center tabular-nums">{row.coursework50 === null ? '-' : row.coursework50.toFixed(1)}</td>
-                <td className={`text-center tabular-nums ${row.retake50 !== null ? 'text-muted-foreground line-through decoration-muted-foreground/50' : ''}`} title={row.retake50 !== null ? 'Superseded by the retake' : undefined}>{row.exam50 === null ? '-' : row.exam50.toFixed(1)}</td>
-                <td className="text-center tabular-nums">
-                  {row.retake50 === null ? '-' : (
-                    <span className="inline-flex items-center gap-1.5">
-                      {row.retake50.toFixed(1)}
-                      <span className="rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 px-1.5 py-0.5 text-[10px] font-semibold">{row.retakes > 1 ? `R${row.retakes}` : 'R'}</span>
-                    </span>
-                  )}
-                </td>
-                <td className="text-center font-bold tabular-nums">{row.total === null ? '- / 100' : `${row.total.toFixed(1)} / 100`}</td>
-                <td className="text-center font-semibold">{row.grade}</td>
-                <td>
-                  <select className="form-select !py-1 !px-2 !text-xs" value={row.status} onChange={(e) => updateStatus(row.studentPk, e.target.value)}>
-                    {STATUS_OPTIONS.map((status) => <option key={status} value={status}>{status}</option>)}
-                  </select>
-                </td>
-                <td className="text-right">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={sending === row.studentPk}
-                    onClick={() => releaseReportCard(row.studentPk, row.studentName)}
-                  >
-                    {sending === row.studentPk ? 'Sending…' : 'Send'}
-                  </Button>
-                </td>
-              </tr>
-            ))}
-            {sortedRows.length === 0 && <tr><td className="!py-12 text-center text-muted-foreground/60" colSpan={11}>No enrolled students found.</td></tr>}
-          </tbody>
-        </table>
+  const columns: DataTableColumn<any>[] = [
+    {
+      key: 'module',
+      header: 'Module',
+      cell: (row) => (
+        <div>
+          <p className="font-medium text-foreground">{row.moduleCode}</p>
+          <p className="text-[11px] text-muted-foreground">{row.moduleTitle}</p>
         </div>
-      </Card>
+      ),
+    },
+    { key: 'student', header: 'Student', cell: (row) => <span className="text-[12px] text-foreground">{row.studentName}</span> },
+    { key: 'studentId', header: 'Student number', cell: (row) => <span className="font-mono text-[11px] text-muted-foreground">{row.studentID}</span> },
+    { key: 'cwRaw', header: 'Coursework raw', align: 'center', cell: (row) => <span className="tabular-nums">{row.courseworkMax > 0 ? `${row.courseworkTotalRaw} / ${row.courseworkMax}` : '-'}</span> },
+    { key: 'cw50', header: 'Coursework (50%)', align: 'center', cell: (row) => <span className="tabular-nums">{row.coursework50 === null ? '-' : row.coursework50.toFixed(1)}</span> },
+    {
+      key: 'exam50',
+      header: 'Exam (50%)',
+      align: 'center',
+      cell: (row) => (
+        <span className={`tabular-nums ${row.retake50 !== null ? 'text-muted-foreground line-through decoration-muted-foreground/50' : ''}`} title={row.retake50 !== null ? 'Superseded by the retake' : undefined}>
+          {row.exam50 === null ? '-' : row.exam50.toFixed(1)}
+        </span>
+      ),
+    },
+    {
+      key: 'retake50',
+      header: 'Retake (50%)',
+      align: 'center',
+      cell: (row) => row.retake50 === null ? <span className="tabular-nums">-</span> : (
+        <span className="inline-flex items-center gap-1.5 tabular-nums">
+          {row.retake50.toFixed(1)}
+          <span className="rounded-full bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold text-warning">{row.retakes > 1 ? `R${row.retakes}` : 'R'}</span>
+        </span>
+      ),
+    },
+    { key: 'total', header: 'Overall grade', align: 'center', cell: (row) => <span className="font-semibold tabular-nums">{row.total === null ? '- / 100' : `${row.total.toFixed(1)} / 100`}</span> },
+    { key: 'grade', header: 'Grade', align: 'center', cell: (row) => <span className="font-semibold">{row.grade}</span> },
+    {
+      key: 'status',
+      header: 'Status',
+      cell: (row) => (
+        <select className="form-select !px-2 !py-1 !text-xs" value={row.status} onChange={(e) => updateStatus(row.studentPk, e.target.value)} aria-label="Student status">
+          {STATUS_OPTIONS.map((status) => <option key={status} value={status}>{status}</option>)}
+        </select>
+      ),
+    },
+    {
+      key: 'report',
+      header: '',
+      align: 'right',
+      width: '90px',
+      cell: (row) => (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={sending === row.studentPk}
+          onClick={() => releaseReportCard(row.studentPk, row.studentName)}
+        >
+          {sending === row.studentPk ? 'Sending…' : 'Send'}
+        </Button>
+      ),
+    },
+  ]
+
+  return (
+    <div className="mx-auto max-w-[1400px] p-5 sm:p-6 lg:p-8">
+      <PageHeader
+        eyebrow="Education"
+        title="Grades"
+        meta={<><span>{sortedRows.length} records</span></>}
+      />
+
+      {message && <div className="mb-4 rounded-xl border border-primary/15 bg-primary/[0.06] p-4 text-sm text-foreground">{message}</div>}
+
+      <DataTable
+        data={sortedRows}
+        columns={columns}
+        getRowId={(row: any) => `${row.studentPk}-${row.moduleId}`}
+        density="compact"
+        empty={{ title: 'No enrolled students', description: 'Enroll students in modules to see grades.', icon: <GraduationCap className="h-5 w-5 text-muted-foreground" /> }}
+        mobileCard={(row: any) => (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-medium text-foreground">{row.moduleCode}</p>
+              <p className="text-[11px] text-muted-foreground">{row.studentName}</p>
+            </div>
+            <span className="font-semibold tabular-nums">{row.total === null ? '- / 100' : `${row.total.toFixed(1)} / 100`}</span>
+          </div>
+        )}
+      />
     </div>
   )
 }

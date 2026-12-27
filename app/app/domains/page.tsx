@@ -3,12 +3,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { getSessionContext } from '@/lib/company-context'
-import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { BlurDialog, Field } from '@/components/finance/primitives'
 import { formatMoney } from '@/lib/finance/money'
+import { PageHeader } from '@/components/product/page-header'
+import { MetricCard } from '@/components/product/metric-card'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { SearchInput } from '@/components/product/search-input'
+import { FilterBar } from '@/components/product/filter-bar'
+import { StatusBadge } from '@/components/product/status-badge'
+import { DateCell } from '@/components/product/cells'
 import {
   CalendarClock,
   CheckCircle2,
@@ -77,16 +83,6 @@ interface DnsRecord {
   exchange?: string
   preference?: number
   nameserver?: string
-}
-
-const STATUS_CLASS: Record<string, string> = {
-  available: 'badge-success',
-  registered: 'badge-success',
-  active: 'badge-success',
-  expiring: 'badge-warning',
-  taken: 'badge-danger',
-  expired: 'badge-danger',
-  unknown: 'badge-neutral',
 }
 
 const dayDiff = (date?: string | null) => {
@@ -378,152 +374,143 @@ export default function DomainsPage() {
 
   const availability = checkResult?.availability?.result
 
+  const actions = (row: DomainRow) => (
+    <div className="flex items-center justify-end gap-0.5">
+      <Button
+        variant="ghost"
+        size="icon"
+        className="h-7 w-7"
+        onClick={(event) => {
+          event.stopPropagation()
+          openEditor(row.local, { domain: row.domain, price: row.local?.price })
+        }}
+        title="Add to tracking"
+      >
+        <Plus className="h-3.5 w-3.5" />
+      </Button>
+      {row.local ? (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7 text-muted-foreground hover:text-danger"
+          onClick={(event) => {
+            event.stopPropagation()
+            removeDomain(row.local!)
+          }}
+          title="Remove"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
+      ) : null}
+    </div>
+  )
+
+  const statusKey = (status: string) => status === 'registered' ? 'active' : status === 'expiring' ? 'pending' : status
+  const statusLabel = (status: string) => status.charAt(0).toUpperCase() + status.slice(1)
+
+  const columns: DataTableColumn<DomainRow>[] = [
+    {
+      key: 'domain',
+      header: 'Domain',
+      cell: (row) => (
+        <div>
+          <span className="text-[12px] font-medium text-foreground">{row.domain}</span>
+          {row.invoiceNumber ? <span className="block text-[11px] text-muted-foreground">{row.invoiceNumber}</span> : null}
+        </div>
+      ),
+    },
+    { key: 'client', header: 'Client', cell: (row) => <span className="text-[12px] text-muted-foreground">{row.customerName || '-'}</span> },
+    {
+      key: 'expires',
+      header: 'Expires',
+      cell: (row) => (
+        <div>
+          <DateCell value={row.expires} className="font-mono text-[11px]" />
+          {row.expires && dayDiff(row.expires) <= 30 ? <span className="block text-[10px] text-warning">{dayDiff(row.expires)}d</span> : null}
+        </div>
+      ),
+    },
+    { key: 'auto', header: 'Auto-renew', cell: (row) => <StatusBadge status={row.autoRenew ? 'active' : 'inactive'} label={row.autoRenew ? 'on' : 'off'} /> },
+    { key: 'status', header: 'Status', cell: (row) => <StatusBadge status={statusKey(row.status)} label={statusLabel(row.status)} /> },
+    { key: 'actions', header: '', align: 'right', width: '80px', cell: (row) => actions(row) },
+  ]
+
+  const dnsColumns: DataTableColumn<DnsRecord>[] = [
+    { key: 'type', header: 'Type', cell: (record) => <span className="font-mono text-[12px]">{record.type}</span> },
+    { key: 'name', header: 'Name', cell: (record) => <span className="font-mono text-[12px]">{record.name}</span> },
+    { key: 'value', header: 'Value', cell: (record) => <span className="font-mono text-[12px]">{recordValue(record)}</span> },
+    { key: 'ttl', header: 'TTL', cell: (record) => <span className="font-mono text-[12px]">{record.ttl || '-'}</span> },
+    {
+      key: 'actions',
+      header: '',
+      align: 'right',
+      width: '60px',
+      cell: (record) => (
+        <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-danger" onClick={() => removeDnsRecord(record)} title="Remove">
+          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
+      ),
+    },
+  ]
+
   return (
     <div className="p-6 max-w-7xl mx-auto">
-      <div className="flex items-start justify-between gap-4 mb-6">
-        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-          <Globe2 className="w-6 h-6 text-primary" /> Domains
-        </h1>
-        <div className="flex gap-2">
-          {configured ? (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => companyId && fetchRegistrar(companyId)}
-              disabled={syncing}
-            >
-              <RefreshCw className={`w-4 h-4 mr-2 ${syncing ? 'animate-spin' : ''}`} /> Sync
-            </Button>
-          ) : null}
-          <Button size="sm" onClick={() => setCheckOpen(true)}>
-            <Search className="w-4 h-4 mr-2" /> Check
-          </Button>
-        </div>
+      <PageHeader
+        eyebrow="Domains"
+        title="Domains"
+        meta={<><span>{totals.domains} domains</span><span className="h-1 w-1 rounded-full bg-faint" /><span>{totals.expiring} expiring</span></>}
+        actions={
+          <>
+            {configured ? (
+              <Button size="sm" variant="outline" className="h-9" onClick={() => companyId && fetchRegistrar(companyId)} disabled={syncing}>
+                <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} /> Sync
+              </Button>
+            ) : null}
+            <Button size="sm" className="h-9" onClick={() => setCheckOpen(true)}><Search className="mr-1.5 h-3.5 w-3.5" /> Check</Button>
+          </>
+        }
+      />
+
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <MetricCard label="Domains" value={totals.domains} icon={Globe2} />
+        <MetricCard label="Expiring 30d" value={totals.expiring} icon={CalendarClock} tone={totals.expiring ? 'warning' : 'default'} />
+        <MetricCard label="Auto-renew" value={totals.autoRenew} icon={ShieldCheck} tone="success" />
+        <MetricCard label="Unlinked" value={totals.unlinked} icon={Link2} />
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
-        <Card className="p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Domains</p>
-          <p className="text-lg font-semibold mt-1">{totals.domains}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted-foreground flex items-center gap-1">
-            <CalendarClock className="w-3.5 h-3.5" /> Expiring 30d
-          </p>
-          <p className="text-lg font-semibold mt-1">{totals.expiring}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted-foreground flex items-center gap-1">
-            <ShieldCheck className="w-3.5 h-3.5" /> Auto-renew
-          </p>
-          <p className="text-lg font-semibold mt-1">{totals.autoRenew}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted-foreground flex items-center gap-1">
-            <Link2 className="w-3.5 h-3.5" /> Unlinked
-          </p>
-          <p className="text-lg font-semibold mt-1">{totals.unlinked}</p>
-        </Card>
-      </div>
-
-      <Card className="p-4 mb-4 grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div className="md:col-span-2 relative">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
-          <Input
-            className="pl-10"
-            placeholder="Search domains"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </div>
-        <select className="form-select" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-          <option value="">All status</option>
-          <option value="registered">Registered</option>
-          <option value="expiring">Expiring</option>
-          <option value="expired">Expired</option>
-        </select>
-      </Card>
-
-      <Card className="overflow-hidden">
-        {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <Spinner />
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="p-10 text-center">
-            <div className="w-14 h-14 rounded-2xl bg-muted/40 flex items-center justify-center mx-auto mb-4">
-              <Globe2 className="w-6 h-6 text-muted-foreground/25" />
+      <DataTable
+        data={filtered}
+        columns={columns}
+        getRowId={(row: DomainRow) => row.domain}
+        loading={loading}
+        density="compact"
+        onRowClick={(row: DomainRow) => openDetail(row)}
+        empty={{ title: 'No domains', description: 'Add or check a domain to start tracking renewals.', icon: <Globe2 className="h-5 w-5 text-muted-foreground" />, action: <Button size="sm" onClick={() => setCheckOpen(true)}>Check</Button> }}
+        toolbar={
+          <FilterBar actions={<span className="text-[11px] text-muted-foreground">{filtered.length} of {rows.length}</span>}>
+            <SearchInput value={search} onChange={setSearch} placeholder="Search domains" className="w-full sm:w-64" />
+            <select className="form-select w-auto" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter by status">
+              <option value="">All status</option>
+              <option value="registered">Registered</option>
+              <option value="expiring">Expiring</option>
+              <option value="expired">Expired</option>
+            </select>
+          </FilterBar>
+        }
+        mobileCard={(row: DomainRow) => (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-[12px] font-medium">{row.domain}</p>
+              <p className="truncate text-[11px] text-muted-foreground">{row.customerName || '-'}</p>
+              <div className="mt-1.5"><StatusBadge status={statusKey(row.status)} label={statusLabel(row.status)} /></div>
             </div>
-            <p className="text-sm text-muted-foreground font-medium">No domains</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="premium-table">
-              <thead>
-                <tr>
-                  <th>Domain</th>
-                  <th>Client</th>
-                  <th>Expires</th>
-                  <th>Auto-renew</th>
-                  <th>Status</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((row) => (
-                  <tr key={row.domain} className="group cursor-pointer" onClick={() => openDetail(row)}>
-                    <td>
-                      <span className="font-medium text-foreground">{row.domain}</span>
-                      {row.invoiceNumber ? (
-                        <span className="block text-[11px] text-muted-foreground">{row.invoiceNumber}</span>
-                      ) : null}
-                    </td>
-                    <td className="text-xs text-muted-foreground">{row.customerName || '-'}</td>
-                    <td className="font-mono text-xs">
-                      {row.expires || '-'}
-                      {row.expires && dayDiff(row.expires) <= 30 ? (
-                        <span className="block text-[10px] text-amber-500">{dayDiff(row.expires)}d</span>
-                      ) : null}
-                    </td>
-                    <td>
-                      <span className={`badge ${row.autoRenew ? 'badge-success' : 'badge-neutral'}`}>
-                        {row.autoRenew ? 'on' : 'off'}
-                      </span>
-                    </td>
-                    <td>
-                      <span className={`badge ${STATUS_CLASS[row.status] || 'badge-neutral'}`}>{row.status}</span>
-                    </td>
-                    <td>
-                      <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button
-                          className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60"
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            openEditor(row.local, { domain: row.domain, price: row.local?.price })
-                          }}
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                        </button>
-                        {row.local ? (
-                          <button
-                            className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                            onClick={(event) => {
-                              event.stopPropagation()
-                              removeDomain(row.local!)
-                            }}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="flex flex-col items-end gap-1">
+              <DateCell value={row.expires} />
+              <div className="flex gap-0.5">{actions(row)}</div>
+            </div>
           </div>
         )}
-      </Card>
+      />
 
       <BlurDialog
         open={checkOpen}
@@ -736,45 +723,16 @@ export default function DomainsPage() {
                     {dnsLoading ? <Spinner className="w-4 h-4" /> : null}
                   </div>
                   {dnsError ? <p className="text-xs text-destructive mb-2">{dnsError}</p> : null}
-                  <div className="overflow-x-auto rounded-xl border border-border/60">
-                    <table className="premium-table">
-                      <thead>
-                        <tr>
-                          <th>Type</th>
-                          <th>Name</th>
-                          <th>Value</th>
-                          <th>TTL</th>
-                          <th />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {dns.length === 0 ? (
-                          <tr>
-                            <td colSpan={5} className="text-xs text-muted-foreground">
-                              No records
-                            </td>
-                          </tr>
-                        ) : (
-                          dns.map((record) => (
-                            <tr key={`${record.type}-${record.name}-${recordValue(record)}`}>
-                              <td className="font-mono text-xs">{record.type}</td>
-                              <td className="font-mono text-xs">{record.name}</td>
-                              <td className="font-mono text-xs">{recordValue(record)}</td>
-                              <td className="font-mono text-xs">{record.ttl || '-'}</td>
-                              <td>
-                                <button
-                                  className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                                  onClick={() => removeDnsRecord(record)}
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
+                  <DataTable
+                    data={dns}
+                    columns={dnsColumns}
+                    getRowId={(record: DnsRecord) => `${record.type}-${record.name}-${recordValue(record)}`}
+                    loading={dnsLoading}
+                    density="compact"
+                    variant="flush"
+                    className="rounded-xl border border-line/60"
+                    empty={{ title: 'No records' }}
+                  />
 
                   <div className="grid grid-cols-2 md:grid-cols-5 gap-2 mt-3">
                     <select

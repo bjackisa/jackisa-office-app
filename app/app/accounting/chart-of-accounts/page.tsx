@@ -8,6 +8,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
 import { Field } from '@/components/finance/primitives'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { StatusBadge } from '@/components/product/status-badge'
+import { MoneyCell } from '@/components/product/cells'
+import { Layers } from 'lucide-react'
 
 const accountTypes = ['asset', 'liability', 'equity', 'revenue', 'expense']
 
@@ -57,6 +61,14 @@ export default function ChartOfAccountsPage() {
     count: accounts.filter((a) => (a.account_type || '').toLowerCase() === t).length,
     balance: accounts.filter((a) => (a.account_type || '').toLowerCase() === t).reduce((s, a) => s + Number(a.balance || 0), 0),
   })), [accounts])
+
+  const columns: DataTableColumn<any>[] = [
+    { key: 'code', header: 'Code', cell: (account) => <span className="font-mono text-[12px] text-muted-foreground">{account.account_code}</span> },
+    { key: 'name', header: 'Name', cell: (account) => <span className="text-[12px] font-medium text-foreground">{account.account_name}</span> },
+    { key: 'type', header: 'Type', cell: (account) => <StatusBadge status={account.account_type} /> },
+    { key: 'currency', header: 'Currency', cell: (account) => <span className="text-[12px] text-muted-foreground">{account.currency}</span> },
+    { key: 'balance', header: 'Balance', align: 'right', cell: (account) => <MoneyCell value={account.balance || 0} currency={account.currency || 'UGX'} /> },
+  ]
 
   return (
     <div className="p-6 lg:p-8 max-w-[1200px] mx-auto animate-fade-in space-y-6">
@@ -108,18 +120,23 @@ export default function ChartOfAccountsPage() {
         </FormSection>
       </FormDialog>
 
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="premium-table">
-            <thead><tr><th>Code</th><th>Name</th><th>Type</th><th>Currency</th><th className="text-right">Balance</th></tr></thead>
-            <tbody>
-              {accounts.length === 0 ? <tr><td colSpan={5} className="!py-12 text-center text-muted-foreground/60">No accounts yet.</td></tr> : accounts.map((account) => (
-                <tr key={account.id} className="group"><td className="font-mono text-xs text-muted-foreground">{account.account_code}</td><td className="font-medium text-foreground">{account.account_name}</td><td><span className="badge badge-neutral capitalize">{account.account_type}</span></td><td className="text-muted-foreground">{account.currency}</td><td className="text-right font-mono font-bold tabular-nums">{Number(account.balance || 0).toLocaleString()}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+      <DataTable
+        data={accounts}
+        columns={columns}
+        getRowId={(account: any) => account.id}
+        density="compact"
+        empty={{ title: 'No accounts yet', description: 'Add a ledger account to build your chart.', icon: <Layers className="h-5 w-5 text-muted-foreground" /> }}
+        mobileCard={(account: any) => (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[12px] font-medium">{account.account_name}</p>
+              <p className="font-mono text-[11px] text-muted-foreground">{account.account_code}</p>
+              <div className="mt-1.5"><StatusBadge status={account.account_type} /></div>
+            </div>
+            <MoneyCell value={account.balance || 0} currency={account.currency || 'UGX'} />
+          </div>
+        )}
+      />
     </div>
   )
 }

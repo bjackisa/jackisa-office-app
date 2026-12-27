@@ -6,6 +6,8 @@ import { getSessionContext } from '@/lib/company-context'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { MoneyCell, DateCell } from '@/components/product/cells'
 import {
   GitBranch,
   RefreshCw,
@@ -73,6 +75,19 @@ export default function RevenueSharePage() {
   const totalAllocated = allocations.reduce((s, a) => s + Number(a.net_to_fund || 0), 0)
   const totalJackisaFees = allocations.reduce((s, a) => s + Number(a.jackisa_fee || 0), 0)
   const totalSales = allocations.reduce((s, a) => s + Number(a.total_sales || 0), 0)
+
+  const currency = fund?.currency || 'UGX'
+
+  const columns: DataTableColumn<any>[] = [
+    { key: 'date', header: 'Date', cell: (a) => <DateCell value={a.alloc_date} /> },
+    { key: 'sales', header: 'Total sales', align: 'right', cell: (a) => <MoneyCell value={a.total_sales || 0} currency={currency} /> },
+    { key: 'profit', header: 'Est. profit', align: 'right', cell: (a) => <MoneyCell value={a.total_profit || 0} currency={currency} /> },
+    { key: 'pct', header: 'Alloc %', cell: (a) => <span className="font-mono text-[11px] text-muted-foreground">{((a.alloc_pct || 0) * 100).toFixed(1)}%</span> },
+    { key: 'gross', header: 'Gross alloc', align: 'right', cell: (a) => <MoneyCell value={a.gross_allocation || 0} currency={currency} /> },
+    { key: 'jackisa', header: 'Jackisa fee', align: 'right', cell: (a) => <MoneyCell value={a.jackisa_fee || 0} currency={currency} /> },
+    { key: 'mgmt', header: 'Mgmt fee', align: 'right', cell: (a) => <MoneyCell value={a.mgmt_fee || 0} currency={currency} /> },
+    { key: 'net', header: 'Net to fund', align: 'right', cell: (a) => <MoneyCell value={a.net_to_fund || 0} currency={currency} tone="positive" /> },
+  ]
 
   if (loading) {
     return (
@@ -176,47 +191,27 @@ export default function RevenueSharePage() {
       </Card>
 
       {/* Allocation History */}
-      <Card className="overflow-hidden">
-        <div className="px-5 py-3 border-b border-border/30 bg-muted/20">
-          <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-            <DollarSign className="w-4 h-4 text-primary" />Daily Allocation History
-          </h3>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="premium-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th className="text-right">Total Sales</th>
-                <th className="text-right">Est. Profit</th>
-                <th>Alloc %</th>
-                <th className="text-right">Gross Alloc</th>
-                <th className="text-right">Jackisa Fee</th>
-                <th className="text-right">Mgmt Fee</th>
-                <th className="text-right">Net to Fund</th>
-              </tr>
-            </thead>
-            <tbody>
-              {allocations.length === 0 ? (
-                <tr><td colSpan={8} className="!py-12 text-center text-muted-foreground/60">No allocations yet. Allocations happen automatically when sales are confirmed.</td></tr>
-              ) : (
-                allocations.map((a: any) => (
-                  <tr key={a.id} className="group">
-                    <td className="text-xs text-muted-foreground">{a.alloc_date}</td>
-                    <td className="text-right font-mono tabular-nums">{Number(a.total_sales || 0).toLocaleString()}</td>
-                    <td className="text-right font-mono tabular-nums">{Number(a.total_profit || 0).toLocaleString()}</td>
-                    <td className="font-mono text-xs">{((a.alloc_pct || 0) * 100).toFixed(1)}%</td>
-                    <td className="text-right font-mono tabular-nums">{Number(a.gross_allocation || 0).toLocaleString()}</td>
-                    <td className="text-right font-mono tabular-nums text-red-500 text-xs">{Number(a.jackisa_fee || 0).toLocaleString()}</td>
-                    <td className="text-right font-mono tabular-nums text-amber-600 text-xs">{Number(a.mgmt_fee || 0).toLocaleString()}</td>
-                    <td className="text-right font-mono tabular-nums font-bold text-emerald-600">{Number(a.net_to_fund || 0).toLocaleString()}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+      <div className="space-y-3">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <DollarSign className="h-4 w-4 text-primary" />Daily Allocation History
+        </h3>
+        <DataTable
+          data={allocations}
+          columns={columns}
+          getRowId={(a: any) => a.id}
+          density="compact"
+          empty={{ title: 'No allocations yet', description: 'Allocations happen automatically when sales are confirmed.', icon: <DollarSign className="h-5 w-5 text-muted-foreground" /> }}
+          mobileCard={(a: any) => (
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <DateCell value={a.alloc_date} />
+                <p className="text-[11px] text-muted-foreground">{((a.alloc_pct || 0) * 100).toFixed(1)}% alloc</p>
+              </div>
+              <MoneyCell value={a.net_to_fund || 0} currency={currency} tone="positive" />
+            </div>
+          )}
+        />
+      </div>
     </div>
   )
 }

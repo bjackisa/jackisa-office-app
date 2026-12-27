@@ -14,6 +14,8 @@ import { useCompanyScope } from '@/components/company-scope'
 import { supabase } from '@/lib/supabase'
 import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
 import { Field } from '@/components/finance/primitives'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { DateCell } from '@/components/product/cells'
 import { logEcosystemEvent } from '@/lib/ecosystem'
 import { apiFetch } from '@/lib/api'
 import { nextStudentNumber } from '@/lib/education/codes'
@@ -462,6 +464,78 @@ export default function StudentsPage() {
     )
   }
 
+  const columns: DataTableColumn<any>[] = [
+    { key: 'name', header: 'Name', cell: (student) => <span className="font-medium text-foreground">{student.full_name}</span> },
+    { key: 'number', header: 'Student number', cell: (student) => <span className="font-mono text-[12px] text-muted-foreground">{student.student_id || 'Auto'}</span> },
+    {
+      key: 'modules',
+      header: 'Modules',
+      cell: (student) => (
+        <button
+          type="button"
+          onClick={() => openEdit(student)}
+          className="group text-left"
+          title={`Change the courses ${student.full_name} is enrolled for`}
+        >
+          <span className="block text-[12px] text-foreground">{moduleLabel(student.id)}</span>
+          <span className="block text-[10px] text-muted-foreground transition-colors group-hover:text-primary">Manage courses</span>
+        </button>
+      ),
+    },
+    {
+      key: 'contact',
+      header: 'Contact',
+      cell: (student) => (
+        student.email || student.phone || student.guardian_email || student.guardian_phone ? (
+          <div className="space-y-0.5 text-[12px] text-muted-foreground">
+            {(student.email || student.phone) && <p>{student.email || student.phone}</p>}
+            {student.guardian_name && (
+              <p className="text-faint">
+                {student.guardian_name}
+                {student.guardian_phone ? ` · ${student.guardian_phone}` : ''}
+              </p>
+            )}
+          </div>
+        ) : (
+          <span className="badge badge-warning" title="No email or WhatsApp number, a transcript cannot be delivered until one is added">No contact</span>
+        )
+      ),
+    },
+    { key: 'enrolled', header: 'Enrollment date', cell: (student) => <DateCell value={student.created_at} /> },
+    {
+      key: 'status',
+      header: 'Status',
+      cell: (student) => (
+        <select className="form-select !px-2 !py-1 !text-xs" value={statuses[student.id] || 'Active'} onChange={(e) => updateStatus(student.id, e.target.value)} aria-label="Student status">
+          {STATUS_OPTIONS.map((status) => <option key={status} value={status}>{status}</option>)}
+        </select>
+      ),
+    },
+    {
+      key: 'actions',
+      header: '',
+      align: 'right',
+      width: '150px',
+      cell: (student) => (
+        <div className="flex items-center justify-end gap-1">
+          <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => openEdit(student)}>
+            <Pencil className="w-3.5 h-3.5 mr-1.5" />Edit
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-danger hover:bg-danger-soft"
+            onClick={() => openDelete(student)}
+            title={`Delete ${student.full_name}`}
+            aria-label={`Delete ${student.full_name}`}
+          >
+            <Trash2 className="w-3.5 h-3.5 mr-1.5" />Delete
+          </Button>
+        </div>
+      ),
+    },
+  ]
+
   return (
     <div className="p-6 lg:p-8 max-w-[1400px] mx-auto animate-fade-in space-y-6">
       <div className="flex items-center justify-between gap-4">
@@ -645,87 +719,25 @@ export default function StudentsPage() {
         ))}
       </div>
 
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-        <table className="premium-table">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Student Number</th>
-              <th>Modules</th>
-              <th>Contact</th>
-              <th>Enrollment Date</th>
-              <th>Status</th>
-              <th className="text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {students.map((student) => (
-              <tr key={student.id} >
-                <td>{student.full_name}</td>
-                <td className="font-mono text-xs text-muted-foreground">{student.student_id || 'Auto'}</td>
-                <td>
-                  <button
-                    type="button"
-                    onClick={() => openEdit(student)}
-                    className="text-left group"
-                    title={`Change the courses ${student.full_name} is enrolled for`}
-                  >
-                    <span className="block">{moduleLabel(student.id)}</span>
-                    <span className="block text-[10px] text-muted-foreground/60 group-hover:text-primary transition-colors">Manage courses</span>
-                  </button>
-                </td>
-                <td>
-                  {student.email || student.phone || student.guardian_email || student.guardian_phone ? (
-                    <div className="text-xs text-muted-foreground space-y-0.5">
-                      {(student.email || student.phone) && <p>{student.email || student.phone}</p>}
-                      {student.guardian_name && (
-                        <p className="text-muted-foreground/60">
-                          {student.guardian_name}
-                          {student.guardian_phone ? ` · ${student.guardian_phone}` : ''}
-                        </p>
-                      )}
-                    </div>
-                  ) : (
-                    <span className="badge badge-warning" title="No email or WhatsApp number, a transcript cannot be delivered until one is added">No contact</span>
-                  )}
-                </td>
-                <td>{new Date(student.created_at).toLocaleString()}</td>
-                <td>
-                  <select className="form-select !py-1 !px-2 !text-xs" value={statuses[student.id] || 'Active'} onChange={(e) => updateStatus(student.id, e.target.value)}>
-                    {STATUS_OPTIONS.map((status) => <option key={status} value={status}>{status}</option>)}
-                  </select>
-                </td>
-                <td className="text-right">
-                  <div className="flex items-center justify-end gap-2">
-                    <Button size="sm" variant="outline" onClick={() => openEdit(student)}>
-                      <Pencil className="w-3.5 h-3.5 mr-1.5" />Edit
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700"
-                      onClick={() => openDelete(student)}
-                      title={`Delete ${student.full_name}`}
-                      aria-label={`Delete ${student.full_name}`}
-                    >
-                      <Trash2 className="w-3.5 h-3.5 mr-1.5" />Delete
-                    </Button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {students.length === 0 && (
-              <tr>
-                <td colSpan={7} className="py-8 text-center text-sm text-muted-foreground">
-                  No students yet. Add one above or share an enrollment link.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-        </div>
-      </Card>
+      <DataTable
+        data={students}
+        columns={columns}
+        getRowId={(student: any) => student.id}
+        density="compact"
+        empty={{ title: 'No students yet', description: 'Add one above or share an enrollment link.', icon: <GraduationCap className="h-5 w-5 text-muted-foreground" /> }}
+        mobileCard={(student: any) => (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[13px] font-medium text-foreground">{student.full_name}</p>
+              <p className="font-mono text-[11px] text-muted-foreground">{student.student_id || 'Auto'}</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">{moduleLabel(student.id)}</p>
+            </div>
+            <div className="flex flex-col items-end gap-1">
+              <DateCell value={student.created_at} />
+            </div>
+          </div>
+        )}
+      />
 
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">

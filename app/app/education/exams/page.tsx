@@ -5,9 +5,12 @@ import { useCompanyScope } from '@/components/company-scope'
 import { supabase } from '@/lib/supabase'
 import { notifyStudent } from '@/lib/education/notify-client'
 import { examAttempts } from '@/lib/education/standings'
-import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { GraduationCap } from 'lucide-react'
+import { PageHeader } from '@/components/product/page-header'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { DateCell } from '@/components/product/cells'
 import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
 import { Field } from '@/components/finance/primitives'
 
@@ -115,55 +118,51 @@ export default function ExamsPage() {
     }
   }), [examGrades, students, exams, modules])
 
-  return (
-    <div className="p-6 lg:p-8 max-w-[1200px] mx-auto animate-fade-in space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Exams</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Record final exam results</p>
-        </div>
-        <Button onClick={() => setDialogOpen(true)}>Add result</Button>
-      </div>
+  const columns: DataTableColumn<any>[] = [
+    { key: 'student', header: 'Student', cell: (row) => <span className="font-medium text-foreground">{row.studentName}</span> },
+    { key: 'studentNumber', header: 'Student number', cell: (row) => <span className="font-mono text-[11px] text-muted-foreground">{row.studentNumber}</span> },
+    { key: 'module', header: 'Module', cell: (row) => <span className="text-[12px] text-muted-foreground">{row.moduleName}</span> },
+    { key: 'date', header: 'Date', cell: (row) => <DateCell value={row.examDate === '-' ? null : row.examDate} /> },
+    {
+      key: 'sitting',
+      header: 'Sitting',
+      cell: (row) => row.attempt === 0
+        ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">Exam</span>
+        : <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-semibold text-warning">Retake{row.attempt > 1 ? ` ${row.attempt}` : ''}</span>,
+    },
+    { key: 'marks', header: 'Marks (100%)', align: 'center', cell: (row) => <span className="font-semibold tabular-nums">{row.marks}%</span> },
+  ]
 
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-        <table className="premium-table">
-          <thead>
-            <tr>
-              <th>Student</th>
-              <th>Student Number</th>
-              <th>Module</th>
-              <th>Date</th>
-              <th>Sitting</th>
-              <th className="text-center">Marks (100%)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {examRows.map((row) => (
-              <tr key={row.id} >
-                <td>{row.studentName}</td>
-                <td className="font-mono text-xs text-muted-foreground">{row.studentNumber}</td>
-                <td>{row.moduleName}</td>
-                <td>{row.examDate}</td>
-                <td>
-                  {row.attempt === 0
-                    ? <span className="rounded-full bg-primary/10 text-primary px-2 py-0.5 text-[11px] font-semibold">Exam</span>
-                    : <span className="rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 px-2 py-0.5 text-[11px] font-semibold">Retake{row.attempt > 1 ? ` ${row.attempt}` : ''}</span>}
-                </td>
-                <td className="text-center font-bold tabular-nums">{row.marks}%</td>
-              </tr>
-            ))}
-            {examRows.length === 0 && <tr><td className="!py-12 text-center text-muted-foreground/60" colSpan={6}>No exam results recorded yet.</td></tr>}
-          </tbody>
-        </table>
-        </div>
-      </Card>
+  return (
+    <div className="mx-auto max-w-[1200px] p-5 sm:p-6 lg:p-8">
+      <PageHeader
+        eyebrow="Education"
+        title="Exams"
+        meta={<><span>{examRows.length} results</span></>}
+        actions={<Button size="sm" className="h-9" onClick={() => setDialogOpen(true)}>Add result</Button>}
+      />
+
+      <DataTable
+        data={examRows}
+        columns={columns}
+        getRowId={(row: any) => row.id}
+        density="compact"
+        empty={{ title: 'No exam results', description: 'Record a final exam result to get started.', icon: <GraduationCap className="h-5 w-5 text-muted-foreground" />, action: <Button size="sm" onClick={() => setDialogOpen(true)}>Add result</Button> }}
+        mobileCard={(row: any) => (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-medium text-foreground">{row.studentName}</p>
+              <p className="text-[11px] text-muted-foreground">{row.moduleName}</p>
+            </div>
+            <span className="font-semibold tabular-nums">{row.marks}%</span>
+          </div>
+        )}
+      />
 
       <FormDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         title="Add exam result"
-        description="Only students with fewer than three missed coursework days are listed."
         footer={
           <>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
@@ -197,7 +196,7 @@ export default function ExamsPage() {
         </FormSection>
 
         {isRetake && (
-          <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.08] px-4 py-3 text-xs text-amber-800 dark:text-amber-300">
+          <div className="rounded-xl border border-warning/25 bg-warning-soft px-4 py-3 text-xs text-warning">
             <b>This will be recorded as a retake.</b> This student already has an exam mark of{' '}
             <b>{Number(priorAttempts[0].grade.marks_obtained)}%</b> on this module. The original exam stays on the transcript, and the module
             total becomes 50% coursework + 50% of this retake.

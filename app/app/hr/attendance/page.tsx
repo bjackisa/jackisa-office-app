@@ -5,9 +5,15 @@ import { supabase } from '@/lib/supabase'
 import { getSessionContext } from '@/lib/company-context'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Plus, Search, Check, X, Landmark, Zap } from 'lucide-react'
+import { Plus, Check, Zap } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { logEcosystemEvent, awardAttendancePoints } from '@/lib/ecosystem'
+import { PageHeader } from '@/components/product/page-header'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { SearchInput } from '@/components/product/search-input'
+import { FilterBar } from '@/components/product/filter-bar'
+import { StatusBadge } from '@/components/product/status-badge'
+import { DateCell, UserCell } from '@/components/product/cells'
 import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
 import { Field } from '@/components/finance/primitives'
 
@@ -59,7 +65,7 @@ export default function AttendancePage() {
     loadData()
   }, [])
 
-  const getEmployeeName = (row: any) => row.company_employees?.users?.full_name || row.company_employees?.[0]?.users?.[0]?.full_name || row.company_employees?.[0]?.users?.full_name || ''
+  const getEmployeeName = (row: any) => row.company_employees?.users?.full_name || row.company_employees?.[0]?.users?.[0]?.full_name || row.company_employees?.[0]?.users?.[0]?.full_name || ''
 
   const filtered = useMemo(() => records.filter((r) => {
     const employee = getEmployeeName(r) || ''
@@ -107,22 +113,22 @@ export default function AttendancePage() {
     await loadData()
   }
 
-  const getStatusColor = (status: string) => ({
-    present: 'bg-green-100 text-green-800', absent: 'bg-red-100 text-red-800', late: 'bg-yellow-100 text-yellow-800', leave: 'bg-blue-100 text-blue-800',
-  }[status] || 'bg-muted text-foreground')
+  const columns: DataTableColumn<AttendanceRow>[] = [
+    { key: 'date', header: 'Date', cell: (record) => <DateCell value={record.attendance_date} /> },
+    { key: 'employee', header: 'Employee', cell: (record) => <UserCell name={getEmployeeName(record) || 'Unknown'} /> },
+    { key: 'clock_in', header: 'Check In', cell: (record) => <span className="font-mono text-[12px] text-muted-foreground">{record.clock_in || '-'}</span> },
+    { key: 'clock_out', header: 'Check Out', cell: (record) => <span className="font-mono text-[12px] text-muted-foreground">{record.clock_out || '-'}</span> },
+    { key: 'status', header: 'Status', cell: (record) => <StatusBadge status={record.status} /> },
+  ]
 
   return (
-    <div className="p-6 lg:p-8 max-w-[1400px] mx-auto animate-fade-in">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Attendance Management</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Track employee attendance and working hours</p>
-        </div>
-        <Button size="sm" onClick={() => setShowForm(true)}>
-          <Plus className="w-4 h-4 mr-1.5" />
-          Record Attendance
-        </Button>
-      </div>
+    <div className="mx-auto max-w-[1400px] p-5 sm:p-6 lg:p-8">
+      <PageHeader
+        eyebrow="HR"
+        title="Attendance"
+        meta={<><span>{filtered.length} records</span><span className="h-1 w-1 rounded-full bg-faint" /><span>{employees.length} employees</span></>}
+        actions={<Button size="sm" className="h-9" onClick={() => setShowForm(true)}><Plus className="mr-1.5 h-3.5 w-3.5" /> Record attendance</Button>}
+      />
 
       {ecosystemMsg && (
         <Card className="mb-6 p-3 border-blue-200 bg-blue-50/80">
@@ -133,11 +139,56 @@ export default function AttendancePage() {
         </Card>
       )}
 
+      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-5">
+        {[
+          { label: 'Total', value: attendanceSummary.total },
+          { label: 'Present', value: attendanceSummary.present },
+          { label: 'Absent', value: attendanceSummary.absent },
+          { label: 'Late', value: attendanceSummary.late },
+          { label: 'On Leave', value: attendanceSummary.leave },
+        ].map(stat => (
+          <Card key={stat.label} className="p-4">
+            <p className="mb-1 text-[11px] font-medium text-muted-foreground">{stat.label}</p>
+            <p className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">{stat.value}</p>
+          </Card>
+        ))}
+      </div>
+
+      <DataTable
+        data={filtered}
+        columns={columns}
+        getRowId={(record: AttendanceRow) => record.id}
+        loading={loading}
+        density="compact"
+        empty={{ title: 'No attendance records', description: 'Record attendance to get started.', icon: <Check className="h-5 w-5 text-muted-foreground" />, action: <Button size="sm" onClick={() => setShowForm(true)}>Record attendance</Button> }}
+        toolbar={
+          <FilterBar actions={<span className="text-[11px] text-muted-foreground">{filtered.length} of {records.length}</span>}>
+            <SearchInput value={search} onChange={setSearch} placeholder="Search employee" className="w-full sm:w-64" />
+            <Input type="date" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} className="w-auto" />
+            <select className="form-select w-auto" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by status">
+              <option value="">All statuses</option>
+              <option value="present">Present</option>
+              <option value="absent">Absent</option>
+              <option value="late">Late</option>
+              <option value="leave">On leave</option>
+            </select>
+          </FilterBar>
+        }
+        mobileCard={(record: AttendanceRow) => (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <UserCell name={getEmployeeName(record) || 'Unknown'} />
+              <p className="mt-1 text-[11px] text-muted-foreground"><DateCell value={record.attendance_date} /></p>
+            </div>
+            <StatusBadge status={record.status} />
+          </div>
+        )}
+      />
+
       <FormDialog
         open={showForm}
         onOpenChange={setShowForm}
         title="Record attendance"
-        description={`Attendance is saved for ${dateFilter}. Re-recording the same employee and date updates the existing row.`}
         footer={
           <>
             <Button variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
@@ -170,90 +221,6 @@ export default function AttendancePage() {
           </FormGrid>
         </FormSection>
       </FormDialog>
-
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6 stagger-children">
-        {[
-          { label: 'Total', value: attendanceSummary.total, gradient: 'from-slate-500 to-slate-600' },
-          { label: 'Present', value: attendanceSummary.present, gradient: 'from-emerald-500 to-green-600' },
-          { label: 'Absent', value: attendanceSummary.absent, gradient: 'from-red-500 to-rose-600' },
-          { label: 'Late', value: attendanceSummary.late, gradient: 'from-amber-500 to-orange-500' },
-          { label: 'On Leave', value: attendanceSummary.leave, gradient: 'from-blue-500 to-blue-600' },
-        ].map(stat => (
-          <Card key={stat.label} className="stat-card p-4">
-            <p className="text-[11px] text-muted-foreground font-medium mb-1">{stat.label}</p>
-            <p className="text-2xl font-bold text-foreground tracking-tight">{stat.value}</p>
-          </Card>
-        ))}
-      </div>
-
-      <Card className="p-3 mb-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex-1 min-w-48 relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
-            <Input placeholder="Search employee..." className="pl-10" value={search} onChange={(e) => setSearch(e.target.value)} />
-          </div>
-          <Input type="date" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} className="w-auto" />
-          <select className="form-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-            <option value="">All Status</option><option value="present">Present</option><option value="absent">Absent</option><option value="late">Late</option><option value="leave">On Leave</option>
-          </select>
-        </div>
-      </Card>
-
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="premium-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Employee</th>
-                <th>Check In</th>
-                <th>Check Out</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr><td colSpan={5} className="!py-16 text-center">
-                  <div className="flex flex-col items-center gap-3">
-                    <div className="w-8 h-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
-                    <p className="text-sm text-muted-foreground">Loading attendance...</p>
-                  </div>
-                </td></tr>
-              ) : filtered.length === 0 ? (
-                <tr><td colSpan={5} className="!py-16 text-center">
-                  <div className="w-14 h-14 rounded-2xl bg-muted/40 flex items-center justify-center mx-auto mb-4">
-                    <Check className="w-6 h-6 text-muted-foreground/25" />
-                  </div>
-                  <p className="text-sm text-muted-foreground font-medium">No attendance records found</p>
-                  <p className="text-xs text-muted-foreground/40 mt-1">Record attendance above to get started</p>
-                </td></tr>
-              ) : filtered.map((record) => (
-                <tr key={record.id} className="group">
-                  <td className="text-xs text-muted-foreground whitespace-nowrap">{record.attendance_date}</td>
-                  <td className="font-medium text-foreground">{getEmployeeName(record) || 'Unknown'}</td>
-                  <td className="text-muted-foreground font-mono text-xs">{record.clock_in || '-'}</td>
-                  <td className="text-muted-foreground font-mono text-xs">{record.clock_out || '-'}</td>
-                  <td>
-                    <span className={`badge ${
-                      record.status === 'present' ? 'badge-success' :
-                      record.status === 'absent' ? 'badge-danger' :
-                      record.status === 'late' ? 'badge-warning' :
-                      'badge-info'
-                    }`}>
-                      {record.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {filtered.length > 0 && (
-          <div className="px-5 py-3 border-t border-border/20 bg-muted/10">
-            <p className="text-xs text-muted-foreground/50">Showing <span className="font-semibold text-foreground">{filtered.length}</span> records</p>
-          </div>
-        )}
-      </Card>
     </div>
   )
 }

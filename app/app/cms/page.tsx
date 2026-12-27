@@ -3,13 +3,18 @@
 import { useEffect, useState } from 'react'
 import { getSessionContext } from '@/lib/company-context'
 import { supabase } from '@/lib/supabase'
-import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
 import { Field } from '@/components/finance/primitives'
 import { Search } from 'lucide-react'
+import { PageHeader } from '@/components/product/page-header'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { SearchInput } from '@/components/product/search-input'
+import { FilterBar } from '@/components/product/filter-bar'
+import { StatusBadge } from '@/components/product/status-badge'
+import { DateCell } from '@/components/product/cells'
 
 export default function CMSPage() {
   const [companyId, setCompanyId] = useState<string | null>(null)
@@ -31,50 +36,50 @@ export default function CMSPage() {
 
   const savePage = async () => { if (!companyId || !userId || !form.title || !form.slug || !form.content) return; await supabase.from('cms_pages').upsert({ company_id: companyId, title: form.title, slug: form.slug, content: form.content, status: 'draft', updated_by: userId }, { onConflict: 'company_id,slug' }); setForm({ title: '', slug: '', content: '' }); setDialogOpen(false); await loadData() }
 
+  const statusKey = (status: string) => status === 'published' ? 'success' : status === 'archived' ? 'closed' : status
+  const statusLabel = (status: string) => status.charAt(0).toUpperCase() + status.slice(1)
+
+  const columns: DataTableColumn<any>[] = [
+    { key: 'title', header: 'Title', cell: (p) => <span className="font-medium text-foreground">{p.title}</span> },
+    { key: 'slug', header: 'Slug', cell: (p) => <span className="font-mono text-[11px] text-muted-foreground">{p.slug}</span> },
+    { key: 'status', header: 'Status', cell: (p) => <StatusBadge status={statusKey(p.status)} label={statusLabel(p.status)} /> },
+    { key: 'updated', header: 'Updated', cell: (p) => <DateCell value={p.updated_at || p.created_at} /> },
+  ]
+
   return (
     <div className="p-6 lg:p-8 max-w-[1200px] mx-auto animate-fade-in space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">CMS</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Manage website pages and content</p>
-        </div>
-        <Button onClick={() => setDialogOpen(true)}>New page</Button>
-      </div>
+      <PageHeader
+        eyebrow="Website"
+        title="CMS"
+        meta={<><span>{pages.length} pages</span><span className="h-1 w-1 rounded-full bg-faint" /><span>{filtered.length} shown</span></>}
+        actions={<Button size="sm" className="h-9" onClick={() => setDialogOpen(true)}>New page</Button>}
+      />
 
-      <Card className="p-3">
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
-            <Input className="pl-10" placeholder="Search title or slug..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
+      <DataTable
+        data={filtered}
+        columns={columns}
+        getRowId={(p: any) => p.id}
+        density="compact"
+        empty={{ title: 'No CMS pages found', description: 'Create a page to publish content.', icon: <Search className="h-5 w-5 text-muted-foreground" />, action: <Button size="sm" onClick={() => setDialogOpen(true)}>New page</Button> }}
+        toolbar={
+          <FilterBar actions={<span className="text-[11px] text-muted-foreground">{filtered.length} of {pages.length}</span>}>
+            <SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search title or slug" className="w-full sm:w-64" />
+            <select className="form-select w-auto" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} aria-label="Filter by status">
+              <option value="">All Status</option><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option>
+            </select>
+          </FilterBar>
+        }
+        mobileCard={(p: any) => (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-[12px] font-medium">{p.title}</p>
+              <p className="truncate font-mono text-[11px] text-muted-foreground">{p.slug}</p>
+              <div className="mt-1.5"><StatusBadge status={statusKey(p.status)} label={statusLabel(p.status)} /></div>
+            </div>
+            <DateCell value={p.updated_at || p.created_at} />
           </div>
-          <select className="form-select w-auto" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
-            <option value="">All Status</option><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option>
-          </select>
-        </div>
-      </Card>
-
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="premium-table">
-            <thead><tr><th>Title</th><th>Slug</th><th>Status</th><th>Updated</th></tr></thead>
-            <tbody>
-              {filtered.length === 0 ? (
-                <tr><td colSpan={4} className="!py-16 text-center">
-                  <div className="w-14 h-14 rounded-2xl bg-muted/40 flex items-center justify-center mx-auto mb-4"><Search className="w-6 h-6 text-muted-foreground/25" /></div>
-                  <p className="text-sm text-muted-foreground font-medium">No CMS pages found</p>
-                </td></tr>
-              ) : filtered.map((p: any) => (
-                <tr key={p.id} className="group">
-                  <td className="font-medium text-foreground">{p.title}</td>
-                  <td className="font-mono text-xs text-muted-foreground">{p.slug}</td>
-                  <td><span className={`badge ${p.status === 'published' ? 'badge-success' : p.status === 'draft' ? 'badge-warning' : 'badge-neutral'}`}>{p.status}</span></td>
-                  <td className="text-xs text-muted-foreground/50">{new Date(p.updated_at || p.created_at).toLocaleString()}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+        )}
+      />
 
       <FormDialog
         open={dialogOpen}

@@ -4,12 +4,18 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { getSessionContext } from '@/lib/company-context'
-import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
-import { Truck, Plus, Search, Pencil, Trash2, Receipt, Wallet, ArrowUpRight } from 'lucide-react'
+import { Truck, Plus, Pencil, Trash2, Receipt, Wallet, ArrowUpRight, FileText, Banknote } from 'lucide-react'
 import { formatMoney } from '@/lib/finance/money'
+import { PageHeader } from '@/components/product/page-header'
+import { MetricCard } from '@/components/product/metric-card'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { SearchInput } from '@/components/product/search-input'
+import { FilterBar } from '@/components/product/filter-bar'
+import { StatusBadge } from '@/components/product/status-badge'
+import { MoneyCell, DateCell } from '@/components/product/cells'
 import PartyDialog from '@/components/finance/party-dialog'
 import { BlurDialog, Field, SectionTitle } from '@/components/finance/primitives'
 import type { Customer, SupplierAccountSummary } from '@/lib/finance/types'
@@ -26,14 +32,6 @@ interface StatementLine {
   debit: number
   credit: number
   balance: number
-}
-
-const STATUS_CLASS: Record<string, string> = {
-  active: 'badge-success',
-  inactive: 'badge-neutral',
-  blocked: 'badge-danger',
-  on_hold: 'badge-warning',
-  closed: 'badge-neutral',
 }
 
 const today = () => new Date().toISOString().slice(0, 10)
@@ -211,132 +209,91 @@ export default function SuppliersPage() {
     await load()
   }
 
+  const actions = (supplier: SupplierRow) => (
+    <div className="flex items-center justify-end gap-0.5">
+      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEdit(supplier)} title="Edit"><Pencil className="h-3.5 w-3.5" /></Button>
+      <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-danger" onClick={() => remove(supplier)} title="Delete"><Trash2 className="h-3.5 w-3.5" /></Button>
+    </div>
+  )
+
+  const columns: DataTableColumn<SupplierRow>[] = [
+    {
+      key: 'supplier',
+      header: 'Supplier',
+      cell: (supplier) => (
+        <button className="text-left" onClick={() => openAccount(supplier)}>
+          <span className="text-[12px] font-medium text-foreground">{supplier.supplier_name}</span>
+          <span className="block text-[11px] text-muted-foreground">{supplier.email || supplier.phone || ''}</span>
+        </button>
+      ),
+    },
+    { key: 'category', header: 'Category', cell: (supplier) => <span className="text-[12px] text-muted-foreground">{supplier.supplier_category || '-'}</span> },
+    { key: 'bills', header: 'Bills', align: 'right', cell: (supplier) => <span className="font-mono text-[12px]">{supplier.bill_count}</span> },
+    { key: 'billed', header: 'Billed', align: 'right', cell: (supplier) => <MoneyCell value={supplier.total_billed} currency={currency} /> },
+    { key: 'paid', header: 'Paid', align: 'right', cell: (supplier) => <MoneyCell value={supplier.total_paid} currency={currency} /> },
+    { key: 'balance', header: 'Balance', align: 'right', cell: (supplier) => <MoneyCell value={supplier.balance} currency={currency} /> },
+    { key: 'status', header: 'Status', cell: (supplier) => <StatusBadge status={supplier.status} /> },
+    { key: 'actions', header: '', align: 'right', width: '80px', cell: (supplier) => actions(supplier) },
+  ]
+
+  const statementColumns: DataTableColumn<StatementLine>[] = [
+    { key: 'date', header: 'Date', cell: (line) => <DateCell value={line.date} className="font-mono text-[11px]" /> },
+    { key: 'label', header: 'Entry', cell: (line) => <span className="text-[12px]">{line.label}</span> },
+    { key: 'ref', header: 'Ref', cell: (line) => <span className="font-mono text-[11px] text-muted-foreground">{line.reference}</span> },
+    { key: 'debit', header: 'Debit', align: 'right', cell: (line) => line.debit ? <MoneyCell value={line.debit} currency={currency} /> : <span className="text-muted-foreground">-</span> },
+    { key: 'credit', header: 'Credit', align: 'right', cell: (line) => line.credit ? <MoneyCell value={line.credit} currency={currency} /> : <span className="text-muted-foreground">-</span> },
+    { key: 'balance', header: 'Balance', align: 'right', cell: (line) => <MoneyCell value={line.balance} currency={currency} /> },
+  ]
+
   return (
     <div className="p-6 max-w-7xl mx-auto">
-      <div className="flex items-start justify-between gap-4 mb-6">
-        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-          <Truck className="w-6 h-6 text-primary" /> Suppliers
-        </h1>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/app/accounting/expenses">
-              <Receipt className="w-4 h-4 mr-2" /> Bill
-            </Link>
-          </Button>
-          <Button size="sm" onClick={openNew}>
-            <Plus className="w-4 h-4 mr-2" /> Supplier
-          </Button>
-        </div>
+      <PageHeader
+        eyebrow="Procurement"
+        title="Suppliers"
+        meta={<><span>{totals.suppliers} suppliers</span><span className="h-1 w-1 rounded-full bg-faint" /><span>{formatMoney(totals.balance, currency)} balance</span></>}
+        actions={
+          <>
+            <Button variant="outline" size="sm" className="h-9" asChild>
+              <Link href="/app/accounting/expenses"><Receipt className="mr-1.5 h-3.5 w-3.5" /> Bill</Link>
+            </Button>
+            <Button size="sm" className="h-9" onClick={openNew}><Plus className="mr-1.5 h-3.5 w-3.5" /> Supplier</Button>
+          </>
+        }
+      />
+
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <MetricCard label="Suppliers" value={totals.suppliers} icon={Truck} />
+        <MetricCard label="Billed" amount={totals.billed} currency={currency} icon={FileText} />
+        <MetricCard label="Paid" amount={totals.paid} currency={currency} icon={Banknote} tone="success" />
+        <MetricCard label="Balance" amount={totals.balance} currency={currency} icon={Wallet} tone={totals.balance ? 'warning' : 'default'} />
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
-        <Card className="p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Suppliers</p>
-          <p className="text-lg font-semibold mt-1">{totals.suppliers}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Billed</p>
-          <p className="text-lg font-semibold mt-1">{formatMoney(totals.billed, currency)}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Paid</p>
-          <p className="text-lg font-semibold mt-1">{formatMoney(totals.paid, currency)}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted-foreground flex items-center gap-1">
-            <Wallet className="w-3.5 h-3.5" /> Balance
-          </p>
-          <p className="text-lg font-semibold mt-1">{formatMoney(totals.balance, currency)}</p>
-        </Card>
-      </div>
-
-      <Card className="p-4 mb-4">
-        <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
-          <Input
-            className="pl-10"
-            placeholder="Search suppliers"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </div>
-      </Card>
-
-      <Card className="overflow-hidden">
-        {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <Spinner />
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="p-10 text-center">
-            <div className="w-14 h-14 rounded-2xl bg-muted/40 flex items-center justify-center mx-auto mb-4">
-              <Truck className="w-6 h-6 text-muted-foreground/25" />
+      <DataTable
+        data={filtered}
+        columns={columns}
+        getRowId={(supplier: SupplierRow) => supplier.supplier_id}
+        loading={loading}
+        density="compact"
+        empty={{ title: 'No suppliers', description: 'Add your first supplier to start tracking bills.', icon: <Truck className="h-5 w-5 text-muted-foreground" />, action: <Button size="sm" onClick={openNew}>Supplier</Button> }}
+        toolbar={
+          <FilterBar actions={<span className="text-[11px] text-muted-foreground">{filtered.length} of {suppliers.length}</span>}>
+            <SearchInput value={search} onChange={setSearch} placeholder="Search suppliers" className="w-full sm:w-64" />
+          </FilterBar>
+        }
+        mobileCard={(supplier: SupplierRow) => (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-[12px] font-medium">{supplier.supplier_name}</p>
+              <p className="truncate text-[11px] text-muted-foreground">{supplier.email || supplier.phone || '-'}</p>
+              <div className="mt-1.5"><StatusBadge status={supplier.status} /></div>
             </div>
-            <p className="text-sm text-muted-foreground font-medium">No suppliers</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="premium-table">
-              <thead>
-                <tr>
-                  <th>Supplier</th>
-                  <th>Category</th>
-                  <th className="text-right">Bills</th>
-                  <th className="text-right">Billed</th>
-                  <th className="text-right">Paid</th>
-                  <th className="text-right">Balance</th>
-                  <th>Status</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((supplier) => (
-                  <tr key={supplier.supplier_id} className="group">
-                    <td>
-                      <button className="text-left" onClick={() => openAccount(supplier)}>
-                        <span className="font-medium text-foreground">{supplier.supplier_name}</span>
-                        <span className="block text-[11px] text-muted-foreground">{supplier.email || supplier.phone || ''}</span>
-                      </button>
-                    </td>
-                    <td className="text-xs text-muted-foreground">{supplier.supplier_category || '-'}</td>
-                    <td className="text-right font-mono text-xs">{supplier.bill_count}</td>
-                    <td className="text-right font-mono text-sm tabular-nums">
-                      {formatMoney(supplier.total_billed, currency)}
-                    </td>
-                    <td className="text-right font-mono text-sm tabular-nums">
-                      {formatMoney(supplier.total_paid, currency)}
-                    </td>
-                    <td className="text-right font-mono text-sm font-bold tabular-nums text-foreground">
-                      {formatMoney(supplier.balance, currency)}
-                    </td>
-                    <td>
-                      <span className={`badge ${STATUS_CLASS[supplier.status] || 'badge-neutral'}`}>
-                        {supplier.status}
-                      </span>
-                    </td>
-                    <td>
-                      <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button
-                          className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60"
-                          onClick={() => openEdit(supplier)}
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                          onClick={() => remove(supplier)}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="flex flex-col items-end gap-1">
+              <MoneyCell value={supplier.balance} currency={currency} />
+              <div className="flex gap-0.5">{actions(supplier)}</div>
+            </div>
           </div>
         )}
-      </Card>
+      />
 
       {companyId && userId ? (
         <PartyDialog
@@ -394,38 +351,24 @@ export default function SuppliersPage() {
               ) : statement.length === 0 ? (
                 <p className="py-6 text-center text-sm text-muted-foreground">No activity</p>
               ) : (
-                <div className="overflow-x-auto rounded-xl border border-border/50">
-                  <table className="premium-table">
-                    <thead>
-                      <tr>
-                        <th>Date</th>
-                        <th>Entry</th>
-                        <th>Ref</th>
-                        <th className="text-right">Debit</th>
-                        <th className="text-right">Credit</th>
-                        <th className="text-right">Balance</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {statement.map((line) => (
-                        <tr key={line.key}>
-                          <td className="font-mono text-xs text-muted-foreground">{line.date}</td>
-                          <td className="text-sm">{line.label}</td>
-                          <td className="font-mono text-[11px] text-muted-foreground">{line.reference}</td>
-                          <td className="text-right font-mono text-sm tabular-nums">
-                            {line.debit ? formatMoney(line.debit, currency) : '-'}
-                          </td>
-                          <td className="text-right font-mono text-sm tabular-nums">
-                            {line.credit ? formatMoney(line.credit, currency) : '-'}
-                          </td>
-                          <td className="text-right font-mono text-sm font-semibold tabular-nums">
-                            {formatMoney(line.balance, currency)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <DataTable
+                  data={statement}
+                  columns={statementColumns}
+                  getRowId={(line: StatementLine) => line.key}
+                  density="compact"
+                  variant="flush"
+                  className="rounded-xl border border-line/60"
+                  empty={{ title: 'No activity' }}
+                  mobileCard={(line: StatementLine) => (
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-[12px] font-medium">{line.label}</p>
+                        <p className="font-mono text-[11px] text-muted-foreground">{line.date}</p>
+                      </div>
+                      <MoneyCell value={line.balance} currency={currency} />
+                    </div>
+                  )}
+                />
               )}
             </div>
 

@@ -3,15 +3,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { getSessionContext } from '@/lib/company-context'
-import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Spinner } from '@/components/ui/spinner'
 import {
   Package,
   Plus,
-  Search,
   Pencil,
   Trash2,
   Sparkles,
@@ -29,6 +26,12 @@ import {
 } from 'lucide-react'
 import { formatMoney } from '@/lib/finance/money'
 import { generateSku } from '@/lib/finance/sku'
+import { PageHeader } from '@/components/product/page-header'
+import { MetricCard } from '@/components/product/metric-card'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { SearchInput } from '@/components/product/search-input'
+import { FilterBar } from '@/components/product/filter-bar'
+import { StatusBadge } from '@/components/product/status-badge'
 import { BlurDialog, Field, SectionTitle } from '@/components/finance/primitives'
 import { WizardSteps } from '@/components/finance/wizard'
 import type { CatalogItem, CatalogKind, CatalogPreset, CatalogVariant } from '@/lib/finance/types'
@@ -351,133 +354,93 @@ export default function CatalogPage() {
     [items, variants]
   )
 
+  const actions = (item: CatalogItem) => (
+    <div className="flex items-center justify-end gap-0.5">
+      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEdit(item)} title="Edit"><Pencil className="h-3.5 w-3.5" /></Button>
+      <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-danger" onClick={() => removeItem(item)} title="Delete"><Trash2 className="h-3.5 w-3.5" /></Button>
+    </div>
+  )
+
+  const columns: DataTableColumn<CatalogItem>[] = [
+    {
+      key: 'item',
+      header: 'Item',
+      cell: (item) => (
+        <button className="text-left" onClick={() => openEdit(item)}>
+          <span className="text-[12px] font-medium text-foreground">{item.name}</span>
+          <span className="block text-[11px] text-muted-foreground">{item.unit || 'unit'}</span>
+        </button>
+      ),
+    },
+    { key: 'sku', header: 'SKU', cell: (item) => <span className="font-mono text-[11px] text-muted-foreground">{item.sku || '-'}</span> },
+    { key: 'category', header: 'Category', cell: (item) => <span className="text-[12px] text-muted-foreground">{item.category || '-'}</span> },
+    {
+      key: 'kind',
+      header: 'Type',
+      cell: (item) => (
+        <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize ${item.kind === 'product' ? 'border-info/15 bg-info-soft text-info' : 'border-line bg-muted text-muted-foreground'}`}>
+          {item.kind}
+        </span>
+      ),
+    },
+    { key: 'price', header: 'Price', align: 'right', cell: (item) => <span className="font-mono text-[12px] tabular-nums">{priceLabel(item)}</span> },
+    { key: 'options', header: 'Options', align: 'right', cell: (item) => <span className="font-mono text-[12px]">{variantsFor(item.id).length || '-'}</span> },
+    { key: 'status', header: 'Status', cell: (item) => <StatusBadge status={item.is_active ? 'active' : 'inactive'} label={item.is_active ? 'active' : 'hidden'} /> },
+    { key: 'actions', header: '', align: 'right', width: '80px', cell: (item) => actions(item) },
+  ]
+
   return (
     <div className="p-6 max-w-7xl mx-auto">
-      <div className="flex items-start justify-between gap-4 mb-6">
-        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-          <Package className="w-6 h-6 text-primary" /> Products & Services
-        </h1>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => setPresetDialog(true)}>
-            <Sparkles className="w-4 h-4 mr-2" /> Presets
-          </Button>
-          <Button size="sm" onClick={openNew}>
-            <Plus className="w-4 h-4 mr-2" /> Item
-          </Button>
-        </div>
+      <PageHeader
+        eyebrow="Catalog"
+        title="Products & Services"
+        meta={<><span>{totals.items} items</span><span className="h-1 w-1 rounded-full bg-faint" /><span>{totals.variants} options</span></>}
+        actions={
+          <>
+            <Button variant="outline" size="sm" className="h-9" onClick={() => setPresetDialog(true)}><Sparkles className="mr-1.5 h-3.5 w-3.5" /> Presets</Button>
+            <Button size="sm" className="h-9" onClick={openNew}><Plus className="mr-1.5 h-3.5 w-3.5" /> Item</Button>
+          </>
+        }
+      />
+
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <MetricCard label="Items" value={totals.items} icon={Package} />
+        <MetricCard label="Services" value={totals.services} icon={Briefcase} />
+        <MetricCard label="Products" value={totals.products} icon={ShoppingBag} />
+        <MetricCard label="Options" value={totals.variants} icon={Layers} />
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
-        <Card className="p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Items</p>
-          <p className="text-lg font-semibold mt-1">{totals.items}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Services</p>
-          <p className="text-lg font-semibold mt-1">{totals.services}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Products</p>
-          <p className="text-lg font-semibold mt-1">{totals.products}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted-foreground flex items-center gap-1">
-            <Layers className="w-3.5 h-3.5" /> Options
-          </p>
-          <p className="text-lg font-semibold mt-1">{totals.variants}</p>
-        </Card>
-      </div>
-
-      <Card className="p-4 mb-4 grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div className="md:col-span-2 relative">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
-          <Input
-            className="pl-10"
-            placeholder="Search items"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </div>
-        <select className="form-select" value={kindFilter} onChange={(event) => setKindFilter(event.target.value)}>
-          <option value="">All types</option>
-          <option value="service">Services</option>
-          <option value="product">Products</option>
-        </select>
-      </Card>
-
-      <Card className="overflow-hidden">
-        {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <Spinner />
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="p-10 text-center">
-            <div className="w-14 h-14 rounded-2xl bg-muted/40 flex items-center justify-center mx-auto mb-4">
-              <Boxes className="w-6 h-6 text-muted-foreground/25" />
+      <DataTable
+        data={filtered}
+        columns={columns}
+        getRowId={(item: CatalogItem) => item.id}
+        loading={loading}
+        density="compact"
+        empty={{ title: 'No items', description: 'Add your first product or service.', icon: <Boxes className="h-5 w-5 text-muted-foreground" />, action: <Button size="sm" onClick={openNew}>Item</Button> }}
+        toolbar={
+          <FilterBar actions={<span className="text-[11px] text-muted-foreground">{filtered.length} of {items.length}</span>}>
+            <SearchInput value={search} onChange={setSearch} placeholder="Search items" className="w-full sm:w-64" />
+            <select className="form-select w-auto" value={kindFilter} onChange={(event) => setKindFilter(event.target.value)} aria-label="Filter by type">
+              <option value="">All types</option>
+              <option value="service">Services</option>
+              <option value="product">Products</option>
+            </select>
+          </FilterBar>
+        }
+        mobileCard={(item: CatalogItem) => (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-[12px] font-medium">{item.name}</p>
+              <p className="truncate text-[11px] text-muted-foreground">{item.category || item.unit || 'unit'}</p>
+              <div className="mt-1.5"><StatusBadge status={item.is_active ? 'active' : 'inactive'} label={item.is_active ? 'active' : 'hidden'} /></div>
             </div>
-            <p className="text-sm text-muted-foreground font-medium">No items</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="premium-table">
-              <thead>
-                <tr>
-                  <th>Item</th>
-                  <th>SKU</th>
-                  <th>Category</th>
-                  <th>Type</th>
-                  <th className="text-right">Price</th>
-                  <th className="text-right">Options</th>
-                  <th>Status</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((item) => (
-                  <tr key={item.id} className="group">
-                    <td>
-                      <button className="text-left" onClick={() => openEdit(item)}>
-                        <span className="font-medium text-foreground">{item.name}</span>
-                        <span className="block text-[11px] text-muted-foreground">{item.unit || 'unit'}</span>
-                      </button>
-                    </td>
-                    <td className="font-mono text-[11px] text-muted-foreground">{item.sku || '-'}</td>
-                    <td className="text-xs text-muted-foreground">{item.category || '-'}</td>
-                    <td>
-                      <span className={`badge ${item.kind === 'product' ? 'badge-info' : 'badge-neutral'}`}>
-                        {item.kind}
-                      </span>
-                    </td>
-                    <td className="text-right font-mono text-sm tabular-nums">{priceLabel(item)}</td>
-                    <td className="text-right font-mono text-xs">{variantsFor(item.id).length || '-'}</td>
-                    <td>
-                      <span className={`badge ${item.is_active ? 'badge-success' : 'badge-neutral'}`}>
-                        {item.is_active ? 'active' : 'hidden'}
-                      </span>
-                    </td>
-                    <td>
-                      <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button
-                          className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60"
-                          onClick={() => openEdit(item)}
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                          onClick={() => removeItem(item)}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="flex flex-col items-end gap-1">
+              <span className="font-mono text-[12px] tabular-nums">{priceLabel(item)}</span>
+              <div className="flex gap-0.5">{actions(item)}</div>
+            </div>
           </div>
         )}
-      </Card>
+      />
 
       <BlurDialog
         open={itemDialog}

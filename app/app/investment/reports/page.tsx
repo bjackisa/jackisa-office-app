@@ -8,6 +8,8 @@ import { getEffectiveFundNav } from '@/lib/investment-metrics'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { MoneyCell, DateCell } from '@/components/product/cells'
 import {
   FileText,
   Download,
@@ -118,6 +120,29 @@ export default function InvestmentReportsPage() {
     )
   }
 
+  const columns: DataTableColumn<any>[] = [
+    { key: 'date', header: 'Date', cell: (t) => <DateCell value={t.created_at} /> },
+    {
+      key: 'type',
+      header: 'Type',
+      cell: (t) => {
+        const isPositive = ['contribution', 'revenue_alloc', 'revaluation'].includes(t.tx_type)
+        return (
+          <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium capitalize ${isPositive ? 'border-success/15 bg-success-soft text-success' : 'border-warning/15 bg-warning-soft text-warning'}`}>
+            {t.tx_type.replace('_', ' ')}
+          </span>
+        )
+      },
+    },
+    { key: 'gross', header: 'Gross', align: 'right', cell: (t) => <MoneyCell value={t.gross_amount || 0} currency={currency} /> },
+    { key: 'jackisa', header: 'Jackisa fee', align: 'right', cell: (t) => <MoneyCell value={t.jackisa_fee || 0} currency={currency} /> },
+    { key: 'mgmt', header: 'Mgmt fee', align: 'right', cell: (t) => <MoneyCell value={t.mgmt_fee || 0} currency={currency} /> },
+    { key: 'wht', header: 'WHT', align: 'right', cell: (t) => <MoneyCell value={t.withholding_tax || 0} currency={currency} /> },
+    { key: 'net', header: 'Net', align: 'right', cell: (t) => <MoneyCell value={t.net_amount || 0} currency={currency} tone={['contribution', 'revenue_alloc', 'revaluation'].includes(t.tx_type) ? 'positive' : undefined} /> },
+    { key: 'units', header: 'Units', align: 'right', cell: (t) => <span className="font-mono text-[12px] tabular-nums text-muted-foreground">{Number(t.units_transacted || 0).toFixed(4)}</span> },
+    { key: 'nav', header: 'NAV', align: 'right', cell: (t) => <span className="font-mono text-[12px] tabular-nums text-muted-foreground">{Number(t.nav_at_transaction || 0).toFixed(4)}</span> },
+  ]
+
   return (
     <div className="p-6 lg:p-8 max-w-[1200px] mx-auto animate-fade-in space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -206,54 +231,30 @@ export default function InvestmentReportsPage() {
       )}
 
       {/* Transaction Detail Table */}
-      <Card className="overflow-hidden">
-        <div className="px-5 py-3 border-b border-border/30 bg-muted/20">
-          <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-            <FileText className="w-4 h-4 text-primary" />Transaction Detail ({summary.txCount} transactions)
-          </h3>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="premium-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Type</th>
-                <th className="text-right">Gross</th>
-                <th className="text-right">Jackisa Fee</th>
-                <th className="text-right">Mgmt Fee</th>
-                <th className="text-right">WHT</th>
-                <th className="text-right">Net</th>
-                <th className="text-right">Units</th>
-                <th className="text-right">NAV</th>
-              </tr>
-            </thead>
-            <tbody>
-              {transactions.length === 0 ? (
-                <tr><td colSpan={9} className="!py-12 text-center text-muted-foreground/60">No transactions in this period.</td></tr>
-              ) : (
-                transactions.map((t: any) => {
-                  const isPositive = ['contribution', 'revenue_alloc', 'revaluation'].includes(t.tx_type)
-                  return (
-                    <tr key={t.id} className="group">
-                      <td className="text-xs text-muted-foreground">{new Date(t.created_at).toLocaleDateString()}</td>
-                      <td><span className={`badge ${isPositive ? 'badge-success' : 'badge-warning'} capitalize text-[10px]`}>{t.tx_type.replace('_', ' ')}</span></td>
-                      <td className="text-right font-mono tabular-nums">{Number(t.gross_amount || 0).toLocaleString()}</td>
-                      <td className="text-right font-mono tabular-nums text-red-500 text-xs">{Number(t.jackisa_fee || 0).toLocaleString()}</td>
-                      <td className="text-right font-mono tabular-nums text-amber-600 text-xs">{Number(t.mgmt_fee || 0).toLocaleString()}</td>
-                      <td className="text-right font-mono tabular-nums text-red-500 text-xs">{Number(t.withholding_tax || 0).toLocaleString()}</td>
-                      <td className={`text-right font-mono tabular-nums font-bold ${isPositive ? 'text-emerald-600' : 'text-foreground'}`}>
-                        {Number(t.net_amount || 0).toLocaleString()}
-                      </td>
-                      <td className="text-right font-mono tabular-nums text-muted-foreground text-xs">{Number(t.units_transacted || 0).toFixed(4)}</td>
-                      <td className="text-right font-mono tabular-nums text-muted-foreground text-xs">{Number(t.nav_at_transaction || 0).toFixed(4)}</td>
-                    </tr>
-                  )
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+      <div className="space-y-3">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <FileText className="h-4 w-4 text-primary" />Transaction Detail ({summary.txCount} transactions)
+        </h3>
+        <DataTable
+          data={transactions}
+          columns={columns}
+          getRowId={(t: any) => t.id}
+          density="compact"
+          empty={{ title: 'No transactions in this period', description: 'Adjust the statement period to see activity.', icon: <FileText className="h-5 w-5 text-muted-foreground" /> }}
+          mobileCard={(t: any) => {
+            const isPositive = ['contribution', 'revenue_alloc', 'revaluation'].includes(t.tx_type)
+            return (
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <DateCell value={t.created_at} />
+                  <p className="text-[11px] capitalize text-muted-foreground">{t.tx_type.replace('_', ' ')}</p>
+                </div>
+                <MoneyCell value={t.net_amount || 0} currency={currency} tone={isPositive ? 'positive' : undefined} />
+              </div>
+            )
+          }}
+        />
+      </div>
 
       {/* Tax Summary */}
       {summary.totalTax > 0 && (

@@ -7,6 +7,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
 import { Field } from '@/components/finance/primitives'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { SearchInput } from '@/components/product/search-input'
+import { FilterBar } from '@/components/product/filter-bar'
+import { StatusBadge } from '@/components/product/status-badge'
+import { MoneyCell } from '@/components/product/cells'
 import {
   Plus, Download, Eye, Calculator, Info,
   TrendingUp, TrendingDown, DollarSign, Percent,
@@ -14,12 +19,6 @@ import {
 
 
 const VAT_RATE = 0.18
-
-const statusCfg: Record<string, { label: string; bg: string; text: string; border: string }> = {
-  draft: { label: 'Draft', bg: 'bg-muted/50', text: 'text-muted-foreground', border: 'border-border' },
-  submitted: { label: 'Submitted', bg: 'bg-emerald-50', text: 'text-emerald-600', border: 'border-emerald-200' },
-  filed: { label: 'Filed', bg: 'bg-blue-50', text: 'text-blue-600', border: 'border-blue-200' },
-}
 
 export default function VATPage() {
   const [records, setRecords] = useState<any[]>([])
@@ -123,6 +122,32 @@ export default function VATPage() {
     })
   }, [records, searchQuery])
 
+  const columns: DataTableColumn<any>[] = [
+    {
+      key: 'period',
+      header: 'Period',
+      cell: (r) => (
+        <span className="whitespace-nowrap text-[12px] font-medium text-foreground">
+          {r.period_start ? new Date(r.period_start).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '—'}
+        </span>
+      ),
+    },
+    { key: 'sales', header: 'Sales', align: 'right', cell: (r) => <MoneyCell value={r.total_sales || 0} currency="UGX" /> },
+    { key: 'output', header: 'Output VAT', align: 'right', cell: (r) => <MoneyCell value={calcVAT(r.total_sales || 0, r.total_purchases || 0).outputVAT} currency="UGX" /> },
+    { key: 'purchases', header: 'Purchases', align: 'right', cell: (r) => <MoneyCell value={r.total_purchases || 0} currency="UGX" /> },
+    { key: 'input', header: 'Input VAT', align: 'right', cell: (r) => <MoneyCell value={calcVAT(r.total_sales || 0, r.total_purchases || 0).inputVAT} currency="UGX" /> },
+    {
+      key: 'net',
+      header: 'Net VAT',
+      align: 'right',
+      cell: (r) => {
+        const vat = calcVAT(r.total_sales || 0, r.total_purchases || 0)
+        return <MoneyCell value={vat.netVAT} currency="UGX" tone={vat.netVAT >= 0 ? 'negative' : 'positive'} />
+      },
+    },
+    { key: 'status', header: 'Status', cell: (r) => <StatusBadge status={r.status} /> },
+  ]
+
   return (
     <div className="p-6 lg:p-8 max-w-[1400px] mx-auto animate-fade-in">
       {/* Header */}
@@ -167,84 +192,35 @@ export default function VATPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* VAT Records Table */}
-        <div className="lg:col-span-2 space-y-4">
-          <Card className="p-3">
-            <Input placeholder="Search period or status..." value={searchQuery} onChange={(e)=>setSearchQuery(e.target.value)} />
-          </Card>
-          <Card className="overflow-hidden">
-            <div className="px-5 py-4 border-b border-border/30 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-foreground">VAT Period Records</h3>
-              <span className="badge badge-neutral">{records.length} records</span>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="premium-table">
-                <thead>
-                  <tr>
-                    <th>Period</th>
-                    <th className="text-right">Sales</th>
-                    <th className="text-right">Output VAT</th>
-                    <th className="text-right">Purchases</th>
-                    <th className="text-right">Input VAT</th>
-                    <th className="text-right">Net VAT</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {loading ? (
-                    <tr><td colSpan={7} className="!py-16 text-center">
-                      <div className="flex flex-col items-center gap-3">
-                        <div className="w-8 h-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
-                        <p className="text-sm text-muted-foreground">Loading VAT records...</p>
-                      </div>
-                    </td></tr>
-                  ) : filtered.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="!py-16 text-center">
-                        <div className="w-14 h-14 rounded-2xl bg-muted/40 flex items-center justify-center mx-auto mb-4">
-                          <Percent className="w-6 h-6 text-muted-foreground/25" />
-                        </div>
-                        <p className="text-sm text-muted-foreground font-medium">No VAT records yet</p>
-                        <p className="text-xs text-muted-foreground/40 mt-1">Create a VAT period to start tracking</p>
-                      </td>
-                    </tr>
-                  ) : (
-                    filtered.map((r) => {
-                      const vat = calcVAT(r.total_sales || 0, r.total_purchases || 0)
-                      const cfg = statusCfg[r.status] || statusCfg.draft
-                      return (
-                        <tr key={r.id} className="group">
-                          <td className="font-medium text-foreground whitespace-nowrap">
-                            {r.period_start ? new Date(r.period_start).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '-'}
-                          </td>
-                          <td className="text-right font-mono text-muted-foreground tabular-nums">{formatUGX(r.total_sales || 0)}</td>
-                          <td className="text-right font-mono text-blue-600 font-medium tabular-nums">{formatUGX(vat.outputVAT)}</td>
-                          <td className="text-right font-mono text-muted-foreground tabular-nums">{formatUGX(r.total_purchases || 0)}</td>
-                          <td className="text-right font-mono text-emerald-600 font-medium tabular-nums">{formatUGX(vat.inputVAT)}</td>
-                          <td className={`text-right font-mono font-bold tabular-nums ${vat.netVAT >= 0 ? 'text-red-600' : 'text-emerald-600'}`}>
-                            {formatUGX(vat.netVAT)}
-                          </td>
-                          <td>
-                            <span className={`badge ${
-                              r.status === 'filed' ? 'badge-success' :
-                              r.status === 'pending' ? 'badge-warning' :
-                              r.status === 'overdue' ? 'badge-danger' : 'badge-neutral'
-                            }`}>
-                              {cfg.label}
-                            </span>
-                          </td>
-                        </tr>
-                      )
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-            {filtered.length > 0 && (
-              <div className="px-5 py-3 border-t border-border/20 bg-muted/10">
-                <p className="text-xs text-muted-foreground/50">Showing <span className="font-semibold text-foreground">{filtered.length}</span> records</p>
-              </div>
-            )}
-          </Card>
+        <div className="lg:col-span-2">
+          <DataTable
+            data={filtered}
+            columns={columns}
+            getRowId={(r: any) => r.id}
+            loading={loading}
+            density="compact"
+            empty={{ title: 'No VAT records yet', description: 'Create a VAT period to start tracking', icon: <Percent className="h-5 w-5 text-muted-foreground" /> }}
+            toolbar={
+              <FilterBar actions={<span className="text-[11px] text-muted-foreground">{filtered.length} of {records.length}</span>}>
+                <SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search period or status" className="w-full sm:w-64" />
+              </FilterBar>
+            }
+            mobileCard={(r: any) => {
+              const vat = calcVAT(r.total_sales || 0, r.total_purchases || 0)
+              return (
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[12px] font-medium">{r.period_start ? new Date(r.period_start).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '—'}</p>
+                    <div className="mt-1.5"><StatusBadge status={r.status} /></div>
+                  </div>
+                  <div className="text-right">
+                    <MoneyCell value={vat.netVAT} currency="UGX" tone={vat.netVAT >= 0 ? 'negative' : 'positive'} />
+                    <p className="text-[10px] text-muted-foreground">Net VAT</p>
+                  </div>
+                </div>
+              )
+            }}
+          />
         </div>
 
         {/* Sidebar: Quick Calculator + Formula */}

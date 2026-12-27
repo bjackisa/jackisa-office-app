@@ -19,6 +19,12 @@ import {
   AlertTriangle,
 } from 'lucide-react'
 import { buildTerminationReferenceNumber, openTerminationLetterWindow } from '@/lib/hr-termination-letter'
+import { PageHeader } from '@/components/product/page-header'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { StatusBadge } from '@/components/product/status-badge'
+import { DateCell, MoneyCell, UserCell } from '@/components/product/cells'
+import { FormDialog, FormGrid } from '@/components/product/form-dialog'
+import { Field } from '@/components/finance/primitives'
 
 export default function HRPointsPage() {
   const [transactions, setTransactions] = useState<any[]>([])
@@ -448,24 +454,67 @@ export default function HRPointsPage() {
     { key: 'rules', label: 'Point Rules', icon: Star },
   ] as const
 
+  const balanceColumns: DataTableColumn<any>[] = [
+    { key: 'employee', header: 'Employee', cell: (b) => <UserCell name={b.company_employees?.users?.full_name || '-'} /> },
+    { key: 'period', header: 'Period', cell: (b) => <span className="text-[12px] text-muted-foreground">{b.period_month}/{b.period_year}</span> },
+    { key: 'closing', header: 'Closing points', align: 'right', cell: (b) => <span className={`font-mono text-[12px] font-semibold tabular-nums ${employeeStatusById.get(b.employee_id) === 'terminated' ? 'text-danger' : 'text-foreground'}`}>{b.closing_balance}</span> },
+    { key: 'redeemable', header: 'Redeemable (pts)', align: 'right', cell: (b) => <span className="font-mono text-[12px] tabular-nums text-info">{b.redeemable_points ?? b.closing_balance}</span> },
+    { key: 'monetary', header: 'Monetary value', align: 'right', cell: (b) => <MoneyCell value={Number(b.redeemable_amount_ugx || 0)} currency="UGX" tone={Number(b.redeemable_amount_ugx || 0) < 0 ? 'negative' : 'positive'} /> },
+    {
+      key: 'status',
+      header: 'Status',
+      cell: (b) => {
+        const status = employeeStatusById.get(b.employee_id) || 'active'
+        if (status === 'terminated') {
+          return (
+            <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px] text-danger hover:bg-danger-soft" onClick={() => viewTerminationLetter(b.employee_id)} disabled={letterLoadingEmployeeId === b.employee_id}>
+              <AlertTriangle className="mr-1 h-3 w-3" />
+              {letterLoadingEmployeeId === b.employee_id ? 'Preparing...' : 'Terminated'}
+            </Button>
+          )
+        }
+        if (status === 'suspended') return <StatusBadge status="suspended" />
+        if (status === 'pending_invitation') return <StatusBadge status="pending" label="Pending" />
+        return <StatusBadge status="active" />
+      },
+    },
+  ]
+
+  const transactionColumns: DataTableColumn<any>[] = [
+    { key: 'employee', header: 'Employee', cell: (t) => <UserCell name={t.company_employees?.users?.full_name || '-'} /> },
+    { key: 'type', header: 'Type', cell: (t) => <span className="text-[12px]">{t.action_type === 'gain' ? 'Gain' : 'Loss'}</span> },
+    { key: 'points', header: 'Points', align: 'right', cell: (t) => <span className={`font-mono text-[12px] font-semibold tabular-nums ${t.action_type === 'gain' ? 'text-success' : 'text-danger'}`}>{t.action_type === 'gain' ? '+' : '-'}{t.points}</span> },
+    { key: 'rule', header: 'Rule / Reason', cell: (t) => <span className="text-[12px] text-muted-foreground">{t.point_rules?.indicator || t.reason || '-'}</span> },
+    { key: 'date', header: 'Date', cell: (t) => <DateCell value={t.recorded_date} /> },
+  ]
+
+  const ruleColumns: DataTableColumn<any>[] = [
+    { key: 'category', header: 'Category', cell: (r) => <span className="text-[12px] text-muted-foreground">{r.category}</span> },
+    { key: 'indicator', header: 'Indicator', cell: (r) => <span className="font-medium text-foreground">{r.indicator}</span> },
+    { key: 'type', header: 'Type', cell: (r) => <span className="text-[12px]">{r.action_type === 'gain' ? 'Gain' : 'Loss'}</span> },
+    { key: 'points', header: 'Points', align: 'right', cell: (r) => <span className={`font-mono text-[12px] font-semibold tabular-nums ${r.action_type === 'gain' ? 'text-success' : 'text-danger'}`}>{r.action_type === 'gain' ? '+' : '-'}{(r.category === 'Account Refill' && r.indicator === 'Points Redemption') || (r.category === 'Merit' && r.indicator === 'Merit Points') ? 'Dynamic' : r.point_value}</span> },
+  ]
+
+
   return (
-    <div className="p-6 lg:p-8 max-w-[1400px] mx-auto animate-fade-in">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight mb-1">HR Points System</h1>
-          <p className="text-sm text-muted-foreground">Rule-driven points, monthly balances, monetization, and automated termination workflow</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" className="text-muted-foreground" onClick={exportPoints}>
-            <Download className="w-4 h-4 mr-1.5" />
-            Export
-          </Button>
-          <Button size="sm" className="bg-primary hover:bg-primary/90" onClick={() => setShowAwardForm(!showAwardForm)}>
-            <Plus className="w-4 h-4 mr-1.5" />
-            Record Points by Rule
-          </Button>
-        </div>
-      </div>
+    <div className="mx-auto max-w-[1400px] p-5 sm:p-6 lg:p-8">
+      <PageHeader
+        eyebrow="HR"
+        title="HR Points"
+        meta={<><span>{employeesTrackedCount} employees tracked</span><span className="h-1 w-1 rounded-full bg-faint" /><span>{rules.length} active rules</span></>}
+        actions={
+          <>
+            <Button variant="outline" size="sm" className="h-9" onClick={exportPoints}>
+              <Download className="mr-1.5 h-4 w-4" />
+              Export
+            </Button>
+            <Button size="sm" className="h-9" onClick={() => setShowAwardForm(true)}>
+              <Plus className="mr-1.5 h-4 w-4" />
+              Record points
+            </Button>
+          </>
+        }
+      />
 
       {message && (
         <div
@@ -501,161 +550,97 @@ export default function HRPointsPage() {
         ))}
       </div>
 
-      {showAwardForm && (
-        <Card className="border border-primary/20 bg-primary/[0.04] p-6 mb-6">
-          <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
-            <Award className="w-4 h-4 text-blue-600" />
-            Record Points
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">Employee *</label>
-              <select
-                className="form-select bg-card"
-                value={awardForm.employeeId}
-                onChange={(e) => setAwardForm({ ...awardForm, employeeId: e.target.value })}
-              >
-                <option value="">Select employee...</option>
-                {awardableEmployees.map((emp: any) => (
-                  <option key={emp.id} value={emp.id}>
-                    {emp.users?.full_name || 'Unnamed'}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">Rule *</label>
-              <select
-                className="form-select bg-card"
-                value={awardForm.ruleId}
-                onChange={(e) => setAwardForm({ ...awardForm, ruleId: e.target.value })}
-              >
-                <option value="">Select rule...</option>
-                {rules.map((r: any) => (
-                  <option key={r.id} value={r.id}>
-                    {r.category} - {r.indicator} ({r.action_type === 'gain' ? '+' : '-'}
-                    {(r.category === 'Account Refill' && r.indicator === 'Points Redemption') || (r.category === 'Merit' && r.indicator === 'Merit Points') ? 'Dynamic' : r.point_value})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {isDynamicRule && (
-              <>
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1.5">Number of Points *</label>
-                  <Input
-                    type="number"
-                    min="0.01"
-                    max="100"
-                    step="0.01"
-                    placeholder="Points to add (max 100)"
-                    value={awardForm.refillPoints}
-                    onChange={(e) => setAwardForm({ ...awardForm, refillPoints: e.target.value })}
-                    className="bg-card"
-                  />
-                </div>
-                {isAccountRefillRule && (
-                  <div>
-                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">Consider Monetary value?</label>
-                    <select
-                      className="form-select bg-card"
-                      value={awardForm.considerMonetaryValue}
-                      onChange={(e) => setAwardForm({ ...awardForm, considerMonetaryValue: e.target.value as 'yes' | 'no' })}
-                    >
-                      <option value="no">No</option>
-                      <option value="yes">Yes</option>
-                    </select>
-                  </div>
-                )}
-                {isAccountRefillRule && awardForm.considerMonetaryValue === 'yes' && refillPointsValue > 0 && (
-                  <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800">
-                    <p className="font-semibold">Monetary adjustment: -UGX {accountRefillCost.toLocaleString()}</p>
-                  </div>
-                )}
-                {isMeritRule && refillPointsValue > 0 && (
-                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-                    <p className="font-semibold">Monetary value: +UGX {meritValue.toLocaleString()}</p>
-                  </div>
-                )}
-              </>
-            )}
-
-            <div className="md:col-span-3">
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">Reason (optional)</label>
-              <Input
-                placeholder="Optional note/context for this event..."
-                value={awardForm.reason}
-                onChange={(e) => setAwardForm({ ...awardForm, reason: e.target.value })}
-                className="bg-card"
-              />
-            </div>
-          </div>
-          <div className="flex items-center gap-3 mt-5">
-            <Button size="sm" className="bg-primary hover:bg-primary/90" onClick={handleRecordPoints}>
-              <Award className="w-4 h-4 mr-1.5" />
-              Apply Rule
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setShowAwardForm(false)}>
-              Cancel
-            </Button>
-          </div>
-        </Card>
-      )}
-
-      {showRuleForm && (
-        <Card className="border border-amber-200 bg-amber-50/30 p-6 mb-6">
-          <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
-            <Star className="w-4 h-4 text-amber-600" />
-            Create Point Rule
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Input
-              placeholder="Category *"
-              value={ruleForm.category}
-              onChange={(e) => setRuleForm({ ...ruleForm, category: e.target.value })}
-              className="bg-card"
-            />
-            <Input
-              placeholder="Indicator *"
-              value={ruleForm.indicator}
-              onChange={(e) => setRuleForm({ ...ruleForm, indicator: e.target.value })}
-              className="bg-card"
-            />
-            <select
-              className="form-select bg-card"
-              value={ruleForm.actionType}
-              onChange={(e) => setRuleForm({ ...ruleForm, actionType: e.target.value as 'gain' | 'loss' })}
-            >
-              <option value="gain">Point Gain (+)</option>
-              <option value="loss">Point Loss (-)</option>
+      <FormDialog
+        open={showAwardForm}
+        onOpenChange={setShowAwardForm}
+        title="Record points"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setShowAwardForm(false)}>Cancel</Button>
+            <Button onClick={handleRecordPoints}><Award className="mr-1.5 h-4 w-4" />Apply rule</Button>
+          </>
+        }
+      >
+        <FormGrid columns={2}>
+          <Field label="Employee">
+            <select className="form-select" value={awardForm.employeeId} onChange={(e) => setAwardForm({ ...awardForm, employeeId: e.target.value })}>
+              <option value="">Select employee</option>
+              {awardableEmployees.map((emp: any) => <option key={emp.id} value={emp.id}>{emp.users?.full_name || 'Unnamed'}</option>)}
             </select>
-            <Input
-              type="number"
-              placeholder="Point value *"
-              value={ruleForm.pointValue}
-              onChange={(e) => setRuleForm({ ...ruleForm, pointValue: e.target.value })}
-              className="bg-card"
-            />
-            <Input
-              placeholder="Description (optional)"
-              value={ruleForm.description}
-              onChange={(e) => setRuleForm({ ...ruleForm, description: e.target.value })}
-              className="bg-card md:col-span-2"
-            />
-          </div>
-          <div className="flex items-center gap-3 mt-5">
-            <Button size="sm" className="bg-amber-600 hover:bg-amber-700" onClick={handleCreateRule}>
-              <Plus className="w-4 h-4 mr-1.5" />
-              Save Rule
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setShowRuleForm(false)}>
-              Cancel
-            </Button>
-          </div>
-        </Card>
-      )}
+          </Field>
+          <Field label="Rule">
+            <select className="form-select" value={awardForm.ruleId} onChange={(e) => setAwardForm({ ...awardForm, ruleId: e.target.value })}>
+              <option value="">Select rule</option>
+              {rules.map((r: any) => (
+                <option key={r.id} value={r.id}>
+                  {r.category} - {r.indicator} ({r.action_type === 'gain' ? '+' : '-'}{(r.category === 'Account Refill' && r.indicator === 'Points Redemption') || (r.category === 'Merit' && r.indicator === 'Merit Points') ? 'Dynamic' : r.point_value})
+                </option>
+              ))}
+            </select>
+          </Field>
+          {isDynamicRule && (
+            <>
+              <Field label="Number of points">
+                <Input type="number" min="0.01" max="100" step="0.01" placeholder="Points to add (max 100)" value={awardForm.refillPoints} onChange={(e) => setAwardForm({ ...awardForm, refillPoints: e.target.value })} />
+              </Field>
+              {isAccountRefillRule && (
+                <Field label="Consider monetary value">
+                  <select className="form-select" value={awardForm.considerMonetaryValue} onChange={(e) => setAwardForm({ ...awardForm, considerMonetaryValue: e.target.value as 'yes' | 'no' })}>
+                    <option value="no">No</option>
+                    <option value="yes">Yes</option>
+                  </select>
+                </Field>
+              )}
+              {isAccountRefillRule && awardForm.considerMonetaryValue === 'yes' && refillPointsValue > 0 && (
+                <div className="rounded-lg border border-info/20 bg-info-soft px-3 py-2 text-xs text-info sm:col-span-2">
+                  <p className="font-semibold">Monetary adjustment: -UGX {accountRefillCost.toLocaleString()}</p>
+                </div>
+              )}
+              {isMeritRule && refillPointsValue > 0 && (
+                <div className="rounded-lg border border-success/20 bg-success-soft px-3 py-2 text-xs text-success sm:col-span-2">
+                  <p className="font-semibold">Monetary value: +UGX {meritValue.toLocaleString()}</p>
+                </div>
+              )}
+            </>
+          )}
+          <Field label="Reason" className="sm:col-span-2">
+            <Input placeholder="Optional note" value={awardForm.reason} onChange={(e) => setAwardForm({ ...awardForm, reason: e.target.value })} />
+          </Field>
+        </FormGrid>
+      </FormDialog>
+
+      <FormDialog
+        open={showRuleForm}
+        onOpenChange={setShowRuleForm}
+        title="Create point rule"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setShowRuleForm(false)}>Cancel</Button>
+            <Button onClick={handleCreateRule}><Plus className="mr-1.5 h-4 w-4" />Save rule</Button>
+          </>
+        }
+      >
+        <FormGrid columns={2}>
+          <Field label="Category">
+            <Input placeholder="Category" value={ruleForm.category} onChange={(e) => setRuleForm({ ...ruleForm, category: e.target.value })} />
+          </Field>
+          <Field label="Indicator">
+            <Input placeholder="Indicator" value={ruleForm.indicator} onChange={(e) => setRuleForm({ ...ruleForm, indicator: e.target.value })} />
+          </Field>
+          <Field label="Type">
+            <select className="form-select" value={ruleForm.actionType} onChange={(e) => setRuleForm({ ...ruleForm, actionType: e.target.value as 'gain' | 'loss' })}>
+              <option value="gain">Point gain (+)</option>
+              <option value="loss">Point loss (-)</option>
+            </select>
+          </Field>
+          <Field label="Point value">
+            <Input type="number" placeholder="Point value" value={ruleForm.pointValue} onChange={(e) => setRuleForm({ ...ruleForm, pointValue: e.target.value })} />
+          </Field>
+          <Field label="Description" className="sm:col-span-2">
+            <Input placeholder="Optional description" value={ruleForm.description} onChange={(e) => setRuleForm({ ...ruleForm, description: e.target.value })} />
+          </Field>
+        </FormGrid>
+      </FormDialog>
 
       <div className="flex items-center gap-1 mb-4 border-b border-border">
         {tabs.map((tab) => (
@@ -673,181 +658,66 @@ export default function HRPointsPage() {
       </div>
 
       {activeTab === 'balances' && (
-        <Card className="border border-border/50 bg-card overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="premium-table">
-              <thead>
-                <tr className="border-b border-border/30 bg-muted/30">
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Employee</th>
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Period</th>
-                  <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Closing Points</th>
-                  <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Redeemable (pts)</th>
-                  <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Monetary Value (UGX)</th>
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={6} className="px-5 py-12 text-center text-sm text-muted-foreground/60">
-                      Loading...
-                    </td>
-                  </tr>
-                ) : visibleBalances.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-5 py-12 text-center text-sm text-muted-foreground/60">
-                      No point balances yet.
-                    </td>
-                  </tr>
-                ) : (
-                  visibleBalances.map((b: any) => {
-                    const status = employeeStatusById.get(b.employee_id) || 'active'
-                    const isTerminated = status === 'terminated'
-                    const isSuspended = status === 'suspended'
-                    const isPending = status === 'pending_invitation'
-
-                    return (
-                      <tr key={b.id} className={isTerminated ? 'bg-rose-50/40' : 'hover:bg-muted/30'}>
-                        <td className="font-medium text-foreground">{b.company_employees?.users?.full_name || '-'}</td>
-                        <td className="text-muted-foreground">
-                          {b.period_month}/{b.period_year}
-                        </td>
-                        <td className={`px-5 py-3 text-sm font-bold text-right font-mono ${isTerminated ? 'text-rose-700' : 'text-foreground'}`}>
-                          {b.closing_balance}
-                        </td>
-                        <td className="px-5 py-3 text-sm text-right font-mono text-blue-700">{b.redeemable_points ?? b.closing_balance}</td>
-                        <td className={`px-5 py-3 text-sm text-right font-mono ${Number(b.redeemable_amount_ugx || 0) < 0 ? 'text-red-600' : 'text-emerald-700'}`}>
-                          {(Number(b.redeemable_amount_ugx || 0)).toLocaleString()}
-                        </td>
-                        <td className="px-5 py-3 text-sm">
-                          {isTerminated ? (
-                            <button
-                              className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-rose-100 px-2 py-1 text-rose-700 text-xs font-semibold"
-                              onClick={() => viewTerminationLetter(b.employee_id)}
-                              disabled={letterLoadingEmployeeId === b.employee_id}
-                            >
-                              <AlertTriangle className="h-3 w-3" />
-                              {letterLoadingEmployeeId === b.employee_id ? 'Preparing...' : 'Terminated'}
-                            </button>
-                          ) : isSuspended ? (
-                            <span className="inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-amber-700 text-xs font-semibold">
-                              Suspended
-                            </span>
-                          ) : isPending ? (
-                            <span className="inline-flex items-center rounded-md border border-blue-300 bg-blue-50 px-2 py-1 text-blue-700 text-xs font-semibold">
-                              Pending
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1 text-emerald-700 text-xs font-semibold">
-                              Active
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    )
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        <DataTable
+          data={visibleBalances}
+          columns={balanceColumns}
+          getRowId={(b: any) => b.id}
+          loading={loading}
+          density="compact"
+          empty={{ title: 'No point balances yet', icon: <Target className="h-5 w-5 text-muted-foreground" /> }}
+          mobileCard={(b: any) => (
+            <div className="flex items-start justify-between gap-3">
+              <UserCell name={b.company_employees?.users?.full_name || '-'} secondary={`${b.period_month}/${b.period_year}`} />
+              <span className="font-mono text-[12px] font-semibold tabular-nums">{b.closing_balance}</span>
+            </div>
+          )}
+        />
       )}
 
       {activeTab === 'transactions' && (
-        <Card className="border border-border/50 bg-card overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="premium-table">
-              <thead>
-                <tr className="border-b border-border/30 bg-muted/30">
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Employee</th>
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Type</th>
-                  <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Points</th>
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Rule / Reason</th>
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Date</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={5} className="px-5 py-12 text-center text-sm text-muted-foreground/60">
-                      Loading...
-                    </td>
-                  </tr>
-                ) : transactions.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-5 py-12 text-center text-sm text-muted-foreground/60">
-                      No transactions yet.
-                    </td>
-                  </tr>
-                ) : (
-                  transactions.map((t: any) => (
-                    <tr key={t.id} className="group">
-                      <td className="font-medium text-foreground">{t.company_employees?.users?.full_name || '-'}</td>
-                      <td className="px-5 py-3 text-sm">{t.action_type === 'gain' ? 'Gain' : 'Loss'}</td>
-                      <td className={`px-5 py-3 text-sm font-bold text-right font-mono ${t.action_type === 'gain' ? 'text-emerald-600' : 'text-red-500'}`}>
-                        {t.action_type === 'gain' ? '+' : '-'}
-                        {t.points}
-                      </td>
-                      <td className="text-muted-foreground">{t.point_rules?.indicator || t.reason || '-'}</td>
-                      <td className="px-5 py-3 text-xs text-muted-foreground/60">{new Date(t.recorded_date).toLocaleDateString()}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        <DataTable
+          data={transactions}
+          columns={transactionColumns}
+          getRowId={(t: any) => t.id}
+          loading={loading}
+          density="compact"
+          empty={{ title: 'No transactions yet', icon: <TrendingUp className="h-5 w-5 text-muted-foreground" /> }}
+          mobileCard={(t: any) => (
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <UserCell name={t.company_employees?.users?.full_name || '-'} secondary={t.point_rules?.indicator || t.reason || '-'} />
+              </div>
+              <span className={`font-mono text-[12px] font-semibold tabular-nums ${t.action_type === 'gain' ? 'text-success' : 'text-danger'}`}>{t.action_type === 'gain' ? '+' : '-'}{t.points}</span>
+            </div>
+          )}
+        />
       )}
 
       {activeTab === 'rules' && (
-        <Card className="border border-border/50 bg-card overflow-hidden">
-          <div className="px-5 py-3 border-b border-border/30 flex items-center justify-between bg-muted/50/40">
-            <p className="text-xs text-muted-foreground">Rule value decides gain/loss automatically while recording points.</p>
-            <Button size="sm" variant="outline" onClick={() => setShowRuleForm(!showRuleForm)}>
-              <Plus className="w-4 h-4 mr-1.5" />
-              Add Rule
-            </Button>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="premium-table">
-              <thead>
-                <tr className="border-b border-border/30 bg-muted/30">
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Category</th>
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Indicator</th>
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Type</th>
-                  <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Points</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={4} className="px-5 py-12 text-center text-sm text-muted-foreground/60">
-                      Loading...
-                    </td>
-                  </tr>
-                ) : rules.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="px-5 py-12 text-center text-sm text-muted-foreground/60">
-                      No point rules configured.
-                    </td>
-                  </tr>
-                ) : (
-                  rules.map((r: any) => (
-                    <tr key={r.id} className="group">
-                      <td className="px-5 py-3 text-xs font-medium px-2">{r.category}</td>
-                      <td className="font-medium text-foreground">{r.indicator}</td>
-                      <td className="px-5 py-3 text-sm">{r.action_type === 'gain' ? 'Gain' : 'Loss'}</td>
-                      <td className={`px-5 py-3 text-sm font-bold text-right font-mono ${r.action_type === 'gain' ? 'text-emerald-600' : 'text-red-500'}`}>
-                        {r.action_type === 'gain' ? '+' : '-'}
-                        {(r.category === 'Account Refill' && r.indicator === 'Points Redemption') || (r.category === 'Merit' && r.indicator === 'Merit Points') ? 'Dynamic' : r.point_value}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        <DataTable
+          data={rules}
+          columns={ruleColumns}
+          getRowId={(r: any) => r.id}
+          loading={loading}
+          density="compact"
+          empty={{ title: 'No point rules configured', icon: <Star className="h-5 w-5 text-muted-foreground" />, action: <Button size="sm" onClick={() => setShowRuleForm(true)}>Add rule</Button> }}
+          toolbar={
+            <div className="flex items-center justify-end">
+              <Button size="sm" variant="outline" onClick={() => setShowRuleForm(true)}>
+                <Plus className="mr-1.5 h-4 w-4" />Add rule
+              </Button>
+            </div>
+          }
+          mobileCard={(r: any) => (
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-medium text-foreground">{r.indicator}</p>
+                <p className="text-[11px] text-muted-foreground">{r.category} · {r.action_type === 'gain' ? 'Gain' : 'Loss'}</p>
+              </div>
+              <span className={`font-mono text-[12px] font-semibold tabular-nums ${r.action_type === 'gain' ? 'text-success' : 'text-danger'}`}>{r.action_type === 'gain' ? '+' : '-'}{(r.category === 'Account Refill' && r.indicator === 'Points Redemption') || (r.category === 'Merit' && r.indicator === 'Merit Points') ? 'Dynamic' : r.point_value}</span>
+            </div>
+          )}
+        />
       )}
 
     </div>

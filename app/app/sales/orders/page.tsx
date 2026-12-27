@@ -7,7 +7,13 @@ import { supabase } from '@/lib/supabase'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Search, Landmark, TrendingUp, Banknote } from 'lucide-react'
+import { Search, Landmark, Banknote } from 'lucide-react'
+import { PageHeader } from '@/components/product/page-header'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { SearchInput } from '@/components/product/search-input'
+import { FilterBar } from '@/components/product/filter-bar'
+import { StatusBadge } from '@/components/product/status-badge'
+import { MoneyCell, DateCell } from '@/components/product/cells'
 import { logEcosystemEvent, allocateToFund } from '@/lib/ecosystem'
 import PaymentModal from '@/components/payment-modal'
 import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
@@ -95,15 +101,49 @@ export default function SalesOrdersPage() {
     await loadData()
   }
 
+  const actions = (o: any) => {
+    if (o.status === 'paid' || o.status === 'cancelled') return null
+    return (
+      <div className="flex items-center justify-end gap-1">
+        <Button variant="ghost" size="sm" className="h-7 text-[11px] text-success" onClick={() => setPayOrder(o)}>
+          <Banknote className="h-3.5 w-3.5" /> Collect
+        </Button>
+        <select className="form-select w-auto py-1 text-xs" defaultValue="" onChange={(e) => { if (e.target.value) updateStatus(o.id, e.target.value, Number(o.total_amount || 0)); e.target.value = '' }}>
+          <option value="" disabled>More...</option>
+          {o.status === 'draft' && <option value="pending">→ Pending</option>}
+          <option value="paid">→ Mark Paid (manual)</option>
+          <option value="cancelled">→ Cancel</option>
+        </select>
+      </div>
+    )
+  }
+
+  const columns: DataTableColumn<any>[] = [
+    { key: 'order', header: 'Order', cell: (o) => <span className="font-mono text-[12px] text-muted-foreground">{o.order_number}</span> },
+    { key: 'customer', header: 'Customer', cell: (o) => <span className="font-medium text-foreground">{o.customer_name}</span> },
+    { key: 'date', header: 'Date', cell: (o) => <DateCell value={o.order_date} /> },
+    { key: 'total', header: 'Total', align: 'right', cell: (o) => <MoneyCell value={o.total_amount} /> },
+    {
+      key: 'status',
+      header: 'Status',
+      cell: (o) => (
+        <span className="inline-flex items-center gap-1.5">
+          <StatusBadge status={o.status} />
+          {o.status === 'paid' ? <span className="inline-flex items-center gap-0.5 text-[9px] text-success"><Landmark className="h-2.5 w-2.5" />Fund</span> : null}
+        </span>
+      ),
+    },
+    { key: 'actions', header: '', align: 'right', width: '170px', cell: (o) => <div className="flex justify-end">{actions(o)}</div> },
+  ]
+
   return (
     <div className="p-6 lg:p-8 max-w-[1300px] mx-auto animate-fade-in space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Sales Orders</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Create and manage sales orders</p>
-        </div>
-        <Button onClick={() => setDialogOpen(true)}>New order</Button>
-      </div>
+      <PageHeader
+        eyebrow="Sales"
+        title="Sales Orders"
+        meta={<><span>{orders.length} orders</span><span className="h-1 w-1 rounded-full bg-faint" /><span>{filtered.length} shown</span></>}
+        actions={<Button size="sm" className="h-9" onClick={() => setDialogOpen(true)}>New order</Button>}
+      />
 
       {fundAllocMsg && (
         <Card className="p-3 border-emerald-200 bg-emerald-50/80">
@@ -114,57 +154,34 @@ export default function SalesOrdersPage() {
         </Card>
       )}
 
-      <Card className="p-3">
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
-            <Input className="pl-10" placeholder="Search order or customer..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
+      <DataTable
+        data={filtered}
+        columns={columns}
+        getRowId={(order: any) => order.id}
+        density="compact"
+        empty={{ title: 'No sales orders found', description: 'Create your first sales order to get started.', icon: <Search className="h-5 w-5 text-muted-foreground" />, action: <Button size="sm" onClick={() => setDialogOpen(true)}>New order</Button> }}
+        toolbar={
+          <FilterBar actions={<span className="text-[11px] text-muted-foreground">{filtered.length} of {orders.length}</span>}>
+            <SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search order or customer" className="w-full sm:w-64" />
+            <select className="form-select w-auto" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} aria-label="Filter by status">
+              <option value="">All Status</option><option value="draft">Draft</option><option value="pending">Pending</option><option value="paid">Paid</option><option value="cancelled">Cancelled</option>
+            </select>
+          </FilterBar>
+        }
+        mobileCard={(order: any) => (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-mono text-[12px] font-medium">{order.order_number}</p>
+              <p className="truncate text-[11px] text-muted-foreground">{order.customer_name}</p>
+              <div className="mt-1.5"><StatusBadge status={order.status} /></div>
+            </div>
+            <div className="flex flex-col items-end gap-1">
+              <MoneyCell value={order.total_amount} />
+              <div className="flex gap-0.5">{actions(order)}</div>
+            </div>
           </div>
-          <select className="form-select w-auto" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
-            <option value="">All Status</option><option value="draft">Draft</option><option value="pending">Pending</option><option value="paid">Paid</option><option value="cancelled">Cancelled</option>
-          </select>
-        </div>
-      </Card>
-
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="premium-table">
-            <thead><tr><th>Order</th><th>Customer</th><th>Date</th><th className="text-right">Total</th><th>Status</th><th>Actions</th></tr></thead>
-            <tbody>
-              {filtered.length === 0 ? (
-                <tr><td colSpan={5} className="!py-16 text-center">
-                  <div className="w-14 h-14 rounded-2xl bg-muted/40 flex items-center justify-center mx-auto mb-4"><Search className="w-6 h-6 text-muted-foreground/25" /></div>
-                  <p className="text-sm text-muted-foreground font-medium">No sales orders found</p>
-                </td></tr>
-              ) : filtered.map((o: any) => (
-                <tr key={o.id} className="group">
-                  <td className="font-mono text-xs text-muted-foreground">{o.order_number}</td>
-                  <td className="font-medium text-foreground">{o.customer_name}</td>
-                  <td className="text-xs text-muted-foreground whitespace-nowrap">{o.order_date}</td>
-                  <td className="text-right font-mono font-bold tabular-nums text-foreground">{Number(o.total_amount || 0).toLocaleString()}</td>
-                  <td>
-                    <span className={`badge ${o.status === 'paid' ? 'badge-success' : o.status === 'cancelled' ? 'badge-danger' : o.status === 'pending' ? 'badge-warning' : 'badge-neutral'}`}>{o.status}</span>
-                    {o.status === 'paid' && <span className="ml-1.5 inline-flex items-center gap-0.5 text-[9px] text-emerald-600"><Landmark className="w-2.5 h-2.5" />Fund</span>}
-                  </td>
-                  <td>
-                    {o.status !== 'paid' && o.status !== 'cancelled' && (
-                      <div className="flex gap-1">
-                        <button onClick={() => setPayOrder(o)} className="text-[10px] font-medium px-2 py-1 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors flex items-center gap-1"><Banknote className="w-3 h-3" />Collect</button>
-                        <select className="form-select text-xs py-1 w-auto" defaultValue="" onChange={(e) => { if (e.target.value) updateStatus(o.id, e.target.value, Number(o.total_amount || 0)); e.target.value = '' }}>
-                          <option value="" disabled>More...</option>
-                          {o.status === 'draft' && <option value="pending">→ Pending</option>}
-                          <option value="paid">→ Mark Paid (manual)</option>
-                          <option value="cancelled">→ Cancel</option>
-                        </select>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+        )}
+      />
       {payOrder && companyId && (
         <PaymentModal
           open={!!payOrder}

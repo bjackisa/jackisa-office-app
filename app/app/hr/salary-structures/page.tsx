@@ -3,11 +3,15 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { getSessionContext } from '@/lib/company-context'
-import { cn } from '@/lib/utils'
-import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Wallet, Plus, Search, Pencil, Trash2 } from 'lucide-react'
+import { PageHeader } from '@/components/product/page-header'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { SearchInput } from '@/components/product/search-input'
+import { FilterBar } from '@/components/product/filter-bar'
+import { StatusBadge } from '@/components/product/status-badge'
+import { DateCell, MoneyCell, UserCell } from '@/components/product/cells'
+import { Wallet, Plus, Pencil, Trash2 } from 'lucide-react'
 import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
 import { Field } from '@/components/finance/primitives'
 
@@ -89,6 +93,9 @@ export default function SalaryStructuresPage() {
   const filtered = structures.filter((row:any)=>!searchQuery || row.company_employees?.users?.full_name?.toLowerCase().includes(searchQuery.toLowerCase()))
 
   const total = (row: any) => Number(row.basic_salary || 0) + Number(row.housing_allowance || 0) + Number(row.transport_allowance || 0) + Number(row.medical_allowance || 0)
+  const allowances = (row: any) => Number(row.housing_allowance || 0) + Number(row.transport_allowance || 0) + Number(row.medical_allowance || 0)
+
+  const openNew = () => { setEditing(null); setDialogOpen(true) }
 
   const openEdit = (row: any) => {
     setEditing(row.id)
@@ -109,21 +116,61 @@ export default function SalaryStructuresPage() {
     await loadData()
   }
 
-  return (
-    <div className="p-6 lg:p-8 max-w-[1200px] mx-auto space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Salary Structures</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Create and maintain employee salary structures</p>
+  const columns: DataTableColumn<any>[] = [
+    { key: 'employee', header: 'Employee', cell: (row) => <UserCell name={row.company_employees?.users?.full_name || 'Unknown'} /> },
+    { key: 'basic', header: 'Basic', align: 'right', cell: (row) => <MoneyCell value={row.basic_salary} /> },
+    { key: 'allowances', header: 'Allowances', align: 'right', cell: (row) => <MoneyCell value={allowances(row)} /> },
+    { key: 'total', header: 'Total', align: 'right', cell: (row) => <MoneyCell value={total(row)} /> },
+    { key: 'nssf', header: 'NSSF', align: 'center', cell: (row) => <StatusBadge status={row.company_employees?.nssf_exempt ? 'active' : 'inactive'} label={row.company_employees?.nssf_exempt ? 'Exempt' : 'No'} /> },
+    { key: 'paye', header: 'PAYE', align: 'center', cell: (row) => <StatusBadge status={row.company_employees?.paye_exempt ? 'active' : 'inactive'} label={row.company_employees?.paye_exempt ? 'Exempt' : 'No'} /> },
+    { key: 'effective', header: 'Effective', cell: (row) => <DateCell value={row.effective_from} /> },
+    {
+      key: 'actions',
+      header: '',
+      align: 'right',
+      width: '80px',
+      cell: (row) => (
+        <div className="flex items-center justify-end gap-0.5">
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEdit(row)} title="Edit"><Pencil className="h-3.5 w-3.5" /></Button>
+          <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-danger" onClick={() => deleteStructure(row.id)} title="Delete"><Trash2 className="h-3.5 w-3.5" /></Button>
         </div>
-        <Button onClick={() => { setEditing(null); setDialogOpen(true) }}><Plus className="w-4 h-4 mr-2" />New structure</Button>
-      </div>
+      ),
+    },
+  ]
+
+  return (
+    <div className="mx-auto max-w-[1200px] p-5 sm:p-6 lg:p-8">
+      <PageHeader
+        eyebrow="HR"
+        title="Salary Structures"
+        meta={<><span>{structures.length} structures</span><span className="h-1 w-1 rounded-full bg-faint" /><span>{employees.length} employees</span></>}
+        actions={<Button size="sm" className="h-9" onClick={openNew}><Plus className="mr-1.5 h-3.5 w-3.5" /> New structure</Button>}
+      />
+
+      <DataTable
+        data={filtered}
+        columns={columns}
+        getRowId={(row: any) => row.id}
+        loading={loading}
+        density="compact"
+        empty={{ title: 'No salary structures', description: 'Create a salary structure to get started.', icon: <Wallet className="h-5 w-5 text-muted-foreground" />, action: <Button size="sm" onClick={openNew}>New structure</Button> }}
+        toolbar={
+          <FilterBar actions={<span className="text-[11px] text-muted-foreground">{filtered.length} of {structures.length}</span>}>
+            <SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search employee" className="w-full sm:w-64" />
+          </FilterBar>
+        }
+        mobileCard={(row: any) => (
+          <div className="flex items-start justify-between gap-3">
+            <UserCell name={row.company_employees?.users?.full_name || 'Unknown'} secondary={row.effective_from} />
+            <MoneyCell value={total(row)} />
+          </div>
+        )}
+      />
 
       <FormDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         title={editing ? 'Edit salary structure' : 'New salary structure'}
-        description="Saving a new structure closes the employee's current one and starts the new structure on the effective date."
         wide
         footer={
           <>
@@ -164,66 +211,6 @@ export default function SalaryStructuresPage() {
           </FormGrid>
         </FormSection>
       </FormDialog>
-
-      <Card className="p-3">
-        <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
-          <Input className="pl-10" placeholder="Search employee..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
-        </div>
-      </Card>
-
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="premium-table">
-            <thead><tr><th>Employee</th><th className="text-right">Basic</th><th className="text-right">Allowances</th><th className="text-right">Total</th><th className="text-center">NSSF</th><th className="text-center">PAYE</th><th>Effective</th><th className="text-right">Actions</th></tr></thead>
-            <tbody>
-              {loading ? <tr><td colSpan={8} className="!py-12 text-center text-muted-foreground/60">Loading...</td></tr> : filtered.length === 0 ? <tr><td colSpan={8} className="!py-12 text-center text-muted-foreground/60">No salary structures found.</td></tr> : filtered.map((row: any) => (
-                <tr key={row.id} className="group">
-                  <td className="font-medium text-foreground">{row.company_employees?.users?.full_name || 'Unknown'}</td>
-                  <td className="text-right font-mono tabular-nums">{Number(row.basic_salary || 0).toLocaleString()}</td>
-                  <td className="text-right font-mono tabular-nums text-muted-foreground">{(Number(row.housing_allowance || 0) + Number(row.transport_allowance || 0) + Number(row.medical_allowance || 0)).toLocaleString()}</td>
-                  <td className="text-right font-mono font-bold tabular-nums text-foreground">{total(row).toLocaleString()}</td>
-                  <td className="text-center">
-                    <span className={cn(
-                      'inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-semibold',
-                      row.company_employees?.nssf_exempt ? 'bg-emerald-50 text-emerald-700' : 'bg-muted/50 text-muted-foreground'
-                    )}>
-                      {row.company_employees?.nssf_exempt ? 'Exempt' : 'No'}
-                    </span>
-                  </td>
-                  <td className="text-center">
-                    <span className={cn(
-                      'inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-semibold',
-                      row.company_employees?.paye_exempt ? 'bg-emerald-50 text-emerald-700' : 'bg-muted/50 text-muted-foreground'
-                    )}>
-                      {row.company_employees?.paye_exempt ? 'Exempt' : 'No'}
-                    </span>
-                  </td>
-                  <td className="text-xs text-muted-foreground">{row.effective_from}</td>
-                  <td className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <button
-                        onClick={() => openEdit(row)}
-                        className="p-1.5 rounded-lg text-primary/70 hover:text-primary hover:bg-primary/10 transition-colors"
-                        title="Edit"
-                      >
-                        <Pencil className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => deleteStructure(row.id)}
-                        className="p-1.5 rounded-lg text-muted-foreground/40 hover:text-red-500 hover:bg-red-50 transition-colors"
-                        title="Delete"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
     </div>
   )
 }

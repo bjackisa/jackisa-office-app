@@ -3,13 +3,17 @@
 import { useEffect, useState } from 'react'
 import { getSessionContext } from '@/lib/company-context'
 import { supabase } from '@/lib/supabase'
-import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
 import { Field } from '@/components/finance/primitives'
 import { Search } from 'lucide-react'
+import { PageHeader } from '@/components/product/page-header'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { SearchInput } from '@/components/product/search-input'
+import { FilterBar } from '@/components/product/filter-bar'
+import { DateCell } from '@/components/product/cells'
 
 export default function LegalPage() {
   const [companyId, setCompanyId] = useState<string | null>(null)
@@ -37,60 +41,42 @@ export default function LegalPage() {
     await loadData()
   }
 
+  const columns: DataTableColumn<any>[] = [
+    { key: 'name', header: 'Name', cell: (d) => <span className="font-medium text-foreground">{d.name}</span> },
+    { key: 'type', header: 'Type', cell: (d) => <span className="text-[12px] text-muted-foreground">{d.document_type}</span> },
+    { key: 'updated', header: 'Updated', cell: (d) => <DateCell value={d.created_at} /> },
+  ]
+
   return (
     <div className="p-6 lg:p-8 max-w-[1200px] mx-auto animate-fade-in space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Legal Documents</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Manage legal document templates</p>
-        </div>
-        <Button onClick={() => setDialogOpen(true)}>New template</Button>
-      </div>
+      <PageHeader
+        eyebrow="Legal"
+        title="Legal Documents"
+        meta={<><span>{docs.length} templates</span><span className="h-1 w-1 rounded-full bg-faint" /><span>{filtered.length} shown</span></>}
+        actions={<Button size="sm" className="h-9" onClick={() => setDialogOpen(true)}>New template</Button>}
+      />
 
-      <Card className="p-3">
-        <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
-          <Input className="pl-10" placeholder="Search template or type..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
-        </div>
-      </Card>
-
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="premium-table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Type</th>
-                <th>Updated</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={3} className="!py-16 text-center">
-                    <div className="w-14 h-14 rounded-2xl bg-muted/40 flex items-center justify-center mx-auto mb-4">
-                      <Search className="w-6 h-6 text-muted-foreground/25" />
-                    </div>
-                    <p className="text-sm text-muted-foreground font-medium">No templates found</p>
-                    <p className="text-xs text-muted-foreground/40 mt-1">Add a template above to get started</p>
-                  </td>
-                </tr>
-              ) : filtered.map((d: any) => (
-                <tr key={d.id} className="group">
-                  <td className="font-medium text-foreground">{d.name}</td>
-                  <td className="text-muted-foreground">{d.document_type}</td>
-                  <td className="text-xs text-muted-foreground/50">{new Date(d.created_at).toLocaleString()}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {filtered.length > 0 && (
-          <div className="px-5 py-3 border-t border-border/20 bg-muted/10">
-            <p className="text-xs text-muted-foreground/50">Showing <span className="font-semibold text-foreground">{filtered.length}</span> templates</p>
+      <DataTable
+        data={filtered}
+        columns={columns}
+        getRowId={(d: any) => d.id}
+        density="compact"
+        empty={{ title: 'No templates found', description: 'Add a template to get started.', icon: <Search className="h-5 w-5 text-muted-foreground" />, action: <Button size="sm" onClick={() => setDialogOpen(true)}>New template</Button> }}
+        toolbar={
+          <FilterBar actions={<span className="text-[11px] text-muted-foreground">{filtered.length} of {docs.length}</span>}>
+            <SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search template or type" className="w-full sm:w-64" />
+          </FilterBar>
+        }
+        mobileCard={(d: any) => (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-[12px] font-medium">{d.name}</p>
+              <p className="truncate text-[11px] text-muted-foreground">{d.document_type}</p>
+            </div>
+            <DateCell value={d.created_at} />
           </div>
         )}
-      </Card>
+      />
 
       <FormDialog
         open={dialogOpen}

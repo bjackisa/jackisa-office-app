@@ -9,6 +9,10 @@ import { Input } from '@/components/ui/input'
 import { Search } from 'lucide-react'
 import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
 import { Field } from '@/components/finance/primitives'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { SearchInput } from '@/components/product/search-input'
+import { FilterBar } from '@/components/product/filter-bar'
+import { DateCell } from '@/components/product/cells'
 
 export default function BookkeepingPage() {
   const [companyId, setCompanyId] = useState<string | null>(null)
@@ -99,6 +103,33 @@ export default function BookkeepingPage() {
     return { debit, credit }
   }, [entries])
 
+  const columns: DataTableColumn<any>[] = [
+    { key: 'date', header: 'Date', cell: (entry) => <DateCell value={entry.entry_date} /> },
+    { key: 'description', header: 'Description', cell: (entry) => <span className="text-[12px] font-medium text-foreground">{entry.description}</span> },
+    { key: 'reference', header: 'Reference', cell: (entry) => <span className="text-[12px] text-muted-foreground">{entry.reference_number || '—'}</span> },
+    {
+      key: 'journal',
+      header: 'Journal lines',
+      cell: (entry) =>
+        (entry.journal_entries || []).length === 0 ? (
+          <span className="text-[12px] text-muted-foreground">—</span>
+        ) : (
+          <div className="space-y-1.5">
+            {(entry.journal_entries || []).map((journal: any) => (
+              <div key={journal.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/30 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+                <span className="font-medium text-foreground">{journal.accounting_accounts?.account_code}</span>
+                <span>{journal.accounting_accounts?.account_name}</span>
+                <span className="text-faint">|</span>
+                <span className="font-mono tabular-nums text-success">Dr {Number(journal.debit || 0).toLocaleString()}</span>
+                <span className="text-faint">|</span>
+                <span className="font-mono tabular-nums text-info">Cr {Number(journal.credit || 0).toLocaleString()}</span>
+              </div>
+            ))}
+          </div>
+        ),
+    },
+  ]
+
   return (
     <div className="p-6 lg:p-8 max-w-[1300px] mx-auto animate-fade-in space-y-6">
       <div className="flex items-center justify-between gap-4">
@@ -166,67 +197,36 @@ export default function BookkeepingPage() {
         </FormSection>
       </FormDialog>
 
-      <Card className="p-3">
-        <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40"/>
-          <Input className="pl-10" placeholder="Search description or reference..." value={searchQuery} onChange={(e)=>setSearchQuery(e.target.value)} />
-        </div>
-      </Card>
-
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="premium-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Description</th>
-                <th>Reference</th>
-                <th>Journal Lines</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="!py-16 text-center">
-                    <div className="w-14 h-14 rounded-2xl bg-muted/40 flex items-center justify-center mx-auto mb-4">
-                      <Search className="w-6 h-6 text-muted-foreground/25" />
-                    </div>
-                    <p className="text-sm text-muted-foreground font-medium">No entries recorded</p>
-                    <p className="text-xs text-muted-foreground/40 mt-1">Create your first journal entry above</p>
-                  </td>
-                </tr>
-              ) : filtered.map((entry) => (
-                <tr key={entry.id} className="align-top">
-                  <td className="text-muted-foreground text-xs whitespace-nowrap">{entry.entry_date}</td>
-                  <td className="font-medium text-foreground">{entry.description}</td>
-                  <td className="text-muted-foreground">{entry.reference_number || '-'}</td>
-                  <td>
-                    {(entry.journal_entries || []).length === 0 ? '-' : (
-                      <div className="space-y-1.5">
-                        {(entry.journal_entries || []).map((journal: any) => (
-                          <div key={journal.id} className="text-xs text-muted-foreground bg-muted/30 rounded-lg px-2.5 py-1.5 flex items-center gap-2 flex-wrap">
-                            <span className="font-medium text-foreground">{journal.accounting_accounts?.account_code}</span>
-                            <span>{journal.accounting_accounts?.account_name}</span>
-                            <span className="text-muted-foreground/30">|</span>
-                            <span className="text-emerald-600 font-mono tabular-nums">Dr {Number(journal.debit || 0).toLocaleString()}</span>
-                            <span className="text-muted-foreground/30">|</span>
-                            <span className="text-blue-600 font-mono tabular-nums">Cr {Number(journal.credit || 0).toLocaleString()}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </td>
-                </tr>
+      <DataTable
+        data={filtered}
+        columns={columns}
+        getRowId={(entry: any) => entry.id}
+        density="compact"
+        empty={{ title: 'No entries recorded', description: 'Create your first journal entry', icon: <Search className="h-5 w-5 text-muted-foreground" /> }}
+        toolbar={
+          <FilterBar actions={<span className="text-[11px] text-muted-foreground">{filtered.length} of {entries.length}</span>}>
+            <SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search description or reference" className="w-full sm:w-64" />
+          </FilterBar>
+        }
+        mobileCard={(entry: any) => (
+          <div className="space-y-1">
+            <div className="flex items-start justify-between gap-3">
+              <p className="text-[12px] font-medium">{entry.description}</p>
+              <DateCell value={entry.entry_date} />
+            </div>
+            <p className="text-[11px] text-muted-foreground">{entry.reference_number || '—'}</p>
+            <div className="space-y-1 pt-1">
+              {(entry.journal_entries || []).map((journal: any) => (
+                <div key={journal.id} className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                  <span className="font-medium text-foreground">{journal.accounting_accounts?.account_code}</span>
+                  <span className="font-mono tabular-nums text-success">Dr {Number(journal.debit || 0).toLocaleString()}</span>
+                  <span className="font-mono tabular-nums text-info">Cr {Number(journal.credit || 0).toLocaleString()}</span>
+                </div>
               ))}
-            </tbody>
-          </table>
-        </div>
-        {filtered.length > 0 && (
-          <div className="px-5 py-3 border-t border-border/20 bg-muted/10">
-            <p className="text-xs text-muted-foreground/50">Showing <span className="font-semibold text-foreground">{filtered.length}</span> entries</p>
+            </div>
           </div>
         )}
-      </Card>
+      />
     </div>
   )
 }

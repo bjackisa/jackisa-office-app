@@ -6,9 +6,15 @@ import { supabase } from '@/lib/supabase'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Search, Landmark, Zap } from 'lucide-react'
+import { Zap } from 'lucide-react'
 import { logEcosystemEvent } from '@/lib/ecosystem'
 import { apiJson } from '@/lib/api'
+import { PageHeader } from '@/components/product/page-header'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { SearchInput } from '@/components/product/search-input'
+import { FilterBar } from '@/components/product/filter-bar'
+import { StatusBadge } from '@/components/product/status-badge'
+import { DateCell, UserCell } from '@/components/product/cells'
 import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
 import { Field } from '@/components/finance/primitives'
 
@@ -134,18 +140,56 @@ export default function LeavePage() {
     })
   }, [requests, searchQuery, statusFilter])
 
-  return (
-    <div className="p-6 lg:p-8 max-w-[1300px] mx-auto animate-fade-in space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Leave Management</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Track and manage employee time-off requests</p>
+  const columns: DataTableColumn<any>[] = [
+    { key: 'employee', header: 'Employee', cell: (r) => <UserCell name={r.company_employees?.users?.full_name || 'Unknown'} /> },
+    { key: 'type', header: 'Leave type', cell: (r) => <span className="text-[12px] text-muted-foreground">{r.leave_types?.name || '-'}</span> },
+    {
+      key: 'period',
+      header: 'Period',
+      cell: (r) => (
+        <span className="inline-flex items-center gap-1 text-[12px] text-muted-foreground">
+          <DateCell value={r.start_date} />
+          <span className="text-faint">→</span>
+          <DateCell value={r.end_date} />
+        </span>
+      ),
+    },
+    { key: 'days', header: 'Days', align: 'right', cell: (r) => <span className="font-mono text-[12px] font-medium tabular-nums">{r.days_count}</span> },
+    {
+      key: 'status',
+      header: 'Status',
+      cell: (r) => (
+        <div className="flex items-center gap-1">
+          <StatusBadge status={r.status} />
+          {r.status === 'approved' && <span className="inline-flex items-center gap-0.5 text-[9px] text-info"><Zap className="h-2.5 w-2.5" />Eco</span>}
         </div>
-        <Button onClick={() => setDialogOpen(true)}>New request</Button>
-      </div>
+      ),
+    },
+    {
+      key: 'actions',
+      header: '',
+      align: 'right',
+      width: '120px',
+      cell: (r) => r.status === 'pending' ? (
+        <div className="flex items-center justify-end gap-1">
+          <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px] text-success hover:bg-success-soft" onClick={() => updateLeaveStatus(r.id, 'approved', r.employee_id, r.days_count)}>Approve</Button>
+          <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px] text-danger hover:bg-danger-soft" onClick={() => updateLeaveStatus(r.id, 'rejected', r.employee_id, r.days_count)}>Reject</Button>
+        </div>
+      ) : null,
+    },
+  ]
+
+  return (
+    <div className="mx-auto max-w-[1300px] p-5 sm:p-6 lg:p-8">
+      <PageHeader
+        eyebrow="HR"
+        title="Leave"
+        meta={<><span>{requests.length} requests</span><span className="h-1 w-1 rounded-full bg-faint" /><span>{requests.filter((r) => r.status === 'pending').length} pending</span></>}
+        actions={<Button size="sm" className="h-9" onClick={() => setDialogOpen(true)}>New request</Button>}
+      />
 
       {ecosystemMsg && (
-        <Card className="p-3 border-blue-200 bg-blue-50/80">
+        <Card className="mb-6 p-3 border-blue-200 bg-blue-50/80">
           <div className="flex items-center gap-2.5">
             <div className="p-1.5 rounded-lg bg-blue-100"><Zap className="w-3.5 h-3.5 text-blue-600" /></div>
             <p className="text-xs font-medium text-blue-700">{ecosystemMsg}</p>
@@ -153,90 +197,38 @@ export default function LeavePage() {
         </Card>
       )}
 
-      <Card className="p-3">
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40"/>
-            <Input className="pl-10" placeholder="Search by employee, type or reason..." value={searchQuery} onChange={e=>setSearchQuery(e.target.value)}/>
-          </div>
-          <select className="form-select" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}>
-            <option value="">All statuses</option>
-            <option value="pending">Pending</option>
-            <option value="approved">Approved</option>
-            <option value="rejected">Rejected</option>
-          </select>
-        </div>
-      </Card>
-
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="premium-table">
-            <thead>
-              <tr>
-                <th>Employee</th>
-                <th>Leave Type</th>
-                <th>Period</th>
-                <th className="text-right">Days</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="!py-16 text-center">
-                    <div className="w-14 h-14 rounded-2xl bg-muted/40 flex items-center justify-center mx-auto mb-4">
-                      <Search className="w-6 h-6 text-muted-foreground/25" />
-                    </div>
-                    <p className="text-sm text-muted-foreground font-medium">No leave requests</p>
-                    <p className="text-xs text-muted-foreground/40 mt-1">Submit a request above to get started</p>
-                  </td>
-                </tr>
-              ) : filtered.map((r:any) => (
-                <tr key={r.id}>
-                  <td className="font-medium text-foreground">{r.company_employees?.users?.full_name || 'Unknown'}</td>
-                  <td className="text-muted-foreground">{r.leave_types?.name || '-'}</td>
-                  <td>
-                    <span className="text-xs text-muted-foreground">{r.start_date}</span>
-                    <span className="text-xs text-muted-foreground/30 mx-1">→</span>
-                    <span className="text-xs text-muted-foreground">{r.end_date}</span>
-                  </td>
-                  <td className="text-right font-semibold tabular-nums">{r.days_count}</td>
-                  <td>
-                    <span className={`badge ${
-                      r.status === 'approved' ? 'badge-success' :
-                      r.status === 'rejected' ? 'badge-danger' :
-                      r.status === 'pending' ? 'badge-warning' : 'badge-neutral'
-                    }`}>
-                      {r.status}
-                    </span>
-                    {r.status === 'approved' && <span className="ml-1 inline-flex items-center gap-0.5 text-[9px] text-blue-600"><Zap className="w-2.5 h-2.5" />Eco</span>}
-                  </td>
-                  <td>
-                    {r.status === 'pending' && (
-                      <div className="flex gap-1">
-                        <button onClick={() => updateLeaveStatus(r.id, 'approved', r.employee_id, r.days_count)} className="text-[10px] font-medium px-2 py-1 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors">Approve</button>
-                        <button onClick={() => updateLeaveStatus(r.id, 'rejected', r.employee_id, r.days_count)} className="text-[10px] font-medium px-2 py-1 rounded bg-red-50 text-red-600 hover:bg-red-100 transition-colors">Reject</button>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {filtered.length > 0 && (
-          <div className="px-5 py-3 border-t border-border/20 bg-muted/10">
-            <p className="text-xs text-muted-foreground/50">Showing <span className="font-semibold text-foreground">{filtered.length}</span> requests</p>
+      <DataTable
+        data={filtered}
+        columns={columns}
+        getRowId={(r: any) => r.id}
+        density="compact"
+        empty={{ title: 'No leave requests', description: 'Submit a request to get started.', icon: <Zap className="h-5 w-5 text-muted-foreground" />, action: <Button size="sm" onClick={() => setDialogOpen(true)}>New request</Button> }}
+        toolbar={
+          <FilterBar actions={<span className="text-[11px] text-muted-foreground">{filtered.length} of {requests.length}</span>}>
+            <SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search employee, type or reason" className="w-full sm:w-64" />
+            <select className="form-select w-auto" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)} aria-label="Filter by status">
+              <option value="">All statuses</option>
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </FilterBar>
+        }
+        mobileCard={(r: any) => (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <UserCell name={r.company_employees?.users?.full_name || 'Unknown'} secondary={r.leave_types?.name || '-'} />
+              <p className="mt-1 text-[11px] text-muted-foreground">{r.start_date} → {r.end_date} · {r.days_count}d</p>
+            </div>
+            <StatusBadge status={r.status} />
           </div>
         )}
-      </Card>
+      />
 
       <FormDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         title="New leave request"
-        description="Requests start as pending and notify the company admins."
         footer={
           <>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>

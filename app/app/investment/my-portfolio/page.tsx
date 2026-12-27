@@ -7,6 +7,8 @@ import { ensureFundMemberPosition } from '@/lib/investment-membership'
 import { getEffectiveFundNav } from '@/lib/investment-metrics'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { MoneyCell, DateCell } from '@/components/product/cells'
 import {
   Wallet,
   TrendingUp,
@@ -98,6 +100,25 @@ export default function MyPortfolioPage() {
   const returnPct = totalInvested > 0 ? (profitLoss / totalInvested) * 100 : 0
   const fundReturnPct = fund.trailing_annual_return ? fund.trailing_annual_return * 100 : 0
   const sig = signal ? signalConfig[signal.signal] || signalConfig.hold : null
+
+  const columns: DataTableColumn<any>[] = [
+    { key: 'date', header: 'Date', cell: (c) => <DateCell value={c.created_at} /> },
+    { key: 'gross', header: 'Gross', align: 'right', cell: (c) => <MoneyCell value={c.gross_amount || 0} currency={fund.currency} /> },
+    { key: 'fees', header: 'Fees', align: 'right', cell: (c) => <MoneyCell value={Number(c.jackisa_fee || 0) + Number(c.mgmt_fee || 0)} currency={fund.currency} /> },
+    { key: 'net', header: 'Net invested', align: 'right', cell: (c) => <MoneyCell value={c.net_amount || 0} currency={fund.currency} /> },
+    { key: 'units', header: 'Units bought', align: 'right', cell: (c) => <span className="font-mono text-[12px] tabular-nums text-muted-foreground">{Number(c.units_transacted || 0).toFixed(4)}</span> },
+    { key: 'nav', header: 'NAV at buy', align: 'right', cell: (c) => <span className="font-mono text-[12px] tabular-nums text-muted-foreground">{Number(c.nav_at_transaction || 0).toFixed(4)}</span> },
+    {
+      key: 'current',
+      header: 'Current value',
+      align: 'right',
+      cell: (c) => {
+        const currentVal = (c.units_transacted || 0) * nav
+        const pnl = currentVal - (c.net_amount || 0)
+        return <MoneyCell value={currentVal} currency={fund.currency} tone={pnl >= 0 ? 'positive' : 'negative'} />
+      },
+    },
+  ]
 
   return (
     <div className="p-6 lg:p-8 max-w-[1200px] mx-auto animate-fade-in space-y-6">
@@ -248,51 +269,34 @@ export default function MyPortfolioPage() {
       )}
 
       {/* Contribution History */}
-      <Card className="overflow-hidden">
-        <div className="px-5 py-3 border-b border-border/30 bg-muted/20">
-          <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-            <ArrowUpCircle className="w-4 h-4 text-primary" />Contribution History
-          </h3>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="premium-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th className="text-right">Gross</th>
-                <th className="text-right">Fees</th>
-                <th className="text-right">Net Invested</th>
-                <th className="text-right">Units Bought</th>
-                <th className="text-right">NAV at Buy</th>
-                <th className="text-right">Current Value</th>
-              </tr>
-            </thead>
-            <tbody>
-              {contributions.length === 0 ? (
-                <tr><td colSpan={7} className="!py-12 text-center text-muted-foreground/60">No contributions yet.</td></tr>
-              ) : (
-                contributions.map((c: any) => {
-                  const currentVal = (c.units_transacted || 0) * nav
-                  const pnl = currentVal - (c.net_amount || 0)
-                  return (
-                    <tr key={c.id} className="group">
-                      <td className="text-xs text-muted-foreground">{new Date(c.created_at).toLocaleDateString()}</td>
-                      <td className="text-right font-mono tabular-nums">{fund.currency} {Number(c.gross_amount || 0).toLocaleString()}</td>
-                      <td className="text-right font-mono tabular-nums text-red-500 text-xs">{fund.currency} {(Number(c.jackisa_fee || 0) + Number(c.mgmt_fee || 0)).toLocaleString()}</td>
-                      <td className="text-right font-mono tabular-nums font-medium">{fund.currency} {Number(c.net_amount || 0).toLocaleString()}</td>
-                      <td className="text-right font-mono tabular-nums text-muted-foreground">{Number(c.units_transacted || 0).toFixed(4)}</td>
-                      <td className="text-right font-mono tabular-nums text-muted-foreground text-xs">{Number(c.nav_at_transaction || 0).toFixed(4)}</td>
-                      <td className={`text-right font-mono tabular-nums font-bold ${pnl >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
-                        {fund.currency} {currentVal.toLocaleString(undefined, { maximumFractionDigits: 0 })}
-                      </td>
-                    </tr>
-                  )
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+      <div className="space-y-3">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <ArrowUpCircle className="h-4 w-4 text-primary" />Contribution History
+        </h3>
+        <DataTable
+          data={contributions}
+          columns={columns}
+          getRowId={(c: any) => c.id}
+          density="compact"
+          empty={{ title: 'No contributions yet', icon: <ArrowUpCircle className="h-5 w-5 text-muted-foreground" /> }}
+          mobileCard={(c: any) => {
+            const currentVal = (c.units_transacted || 0) * nav
+            const pnl = currentVal - (c.net_amount || 0)
+            return (
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <DateCell value={c.created_at} />
+                  <p className="text-[11px] text-muted-foreground">{Number(c.units_transacted || 0).toFixed(4)} units</p>
+                </div>
+                <div className="text-right">
+                  <MoneyCell value={currentVal} currency={fund.currency} tone={pnl >= 0 ? 'positive' : 'negative'} />
+                  <p className="text-[10px] text-muted-foreground">Net {Number(c.net_amount || 0).toLocaleString()}</p>
+                </div>
+              </div>
+            )
+          }}
+        />
+      </div>
     </div>
   )
 }

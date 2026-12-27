@@ -3,13 +3,18 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { getSessionContext } from '@/lib/company-context'
-import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
-  UserPlus, Mail, Clock, CheckCircle, XCircle, Send,
-  Users, MoreHorizontal, Copy, RefreshCw, Trash2, Shield,
+  UserPlus, Mail, Clock, CheckCircle, Send,
+  Users, RefreshCw, Trash2, Shield,
 } from 'lucide-react'
+import { PageHeader } from '@/components/product/page-header'
+import { MetricCard } from '@/components/product/metric-card'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { FilterBar } from '@/components/product/filter-bar'
+import { StatusBadge } from '@/components/product/status-badge'
+import { UserCell, DateCell } from '@/components/product/cells'
 import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
 import { Field } from '@/components/finance/primitives'
 
@@ -148,35 +153,49 @@ export default function TeamManagementPage() {
     loadData()
   }
 
-  const getStatusBadge = (status: string) => {
-    const map: Record<string, { bg: string; icon: any; label: string }> = {
-      pending: { bg: 'bg-amber-50 text-amber-700 border-amber-200', icon: Clock, label: 'Pending' },
-      accepted: { bg: 'bg-emerald-50 text-emerald-700 border-emerald-200', icon: CheckCircle, label: 'Accepted' },
-      expired: { bg: 'bg-muted text-muted-foreground border-border', icon: XCircle, label: 'Expired' },
-      revoked: { bg: 'bg-red-50 text-red-600 border-red-200', icon: XCircle, label: 'Revoked' },
-    }
-    return map[status] || map.pending
-  }
+  const statusKey = (status: string) => status === 'accepted' ? 'success' : status === 'revoked' ? 'blocked' : status === 'expired' ? 'inactive' : status
+  const statusLabel = (status: string) => status.charAt(0).toUpperCase() + status.slice(1)
 
   const pendingCount = invitations.filter(i => i.status === 'pending').length
   const acceptedCount = invitations.filter(i => i.status === 'accepted').length
 
+  const columns: DataTableColumn<Invitation>[] = [
+    { key: 'invitee', header: 'Invitee', cell: (inv) => <UserCell name={inv.full_name} secondary={inv.email} /> },
+    {
+      key: 'role',
+      header: 'Role',
+      cell: (inv) => (
+        <span className="inline-flex items-center gap-1.5 text-[12px] text-muted-foreground">
+          <Shield className="h-3 w-3 text-faint" />
+          {inv.company_roles?.name || '-'}
+        </span>
+      ),
+    },
+    { key: 'department', header: 'Department', cell: (inv) => <span className="text-[12px] text-muted-foreground">{inv.department || '-'}</span> },
+    { key: 'status', header: 'Status', cell: (inv) => <StatusBadge status={statusKey(inv.status)} label={statusLabel(inv.status)} /> },
+    { key: 'sent', header: 'Sent', cell: (inv) => <DateCell value={inv.created_at} /> },
+    {
+      key: 'actions',
+      header: '',
+      align: 'right',
+      width: '70px',
+      cell: (inv) => inv.status === 'pending' ? (
+        <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-danger" onClick={() => revokeInvitation(inv.id)} title="Revoke invitation">
+          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
+      ) : null,
+    },
+  ]
+
   return (
     <div className="p-6 lg:p-8 max-w-[1400px] mx-auto animate-fade-in">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Team Management</h1>
-          <p className="text-sm text-muted-foreground">Invite and manage team members for your workspace</p>
-        </div>
-        <Button
-          size="sm"
-          onClick={() => setShowInviteForm(true)}
-        >
-          <UserPlus className="w-4 h-4 mr-1.5" />
-          Invite Member
-        </Button>
-      </div>
+      <PageHeader
+        eyebrow="Settings"
+        title="Team Management"
+        meta={<><span>{invitations.length} invitations</span><span className="h-1 w-1 rounded-full bg-faint" /><span>{pendingCount} pending</span></>}
+        actions={<Button size="sm" className="h-9" onClick={() => setShowInviteForm(true)}><UserPlus className="mr-1.5 h-3.5 w-3.5" /> Invite Member</Button>}
+      />
 
       {/* Message */}
       {message && (
@@ -187,18 +206,10 @@ export default function TeamManagementPage() {
         </div>
       )}
 
-      {/* Stats */}
-      <div className="grid grid-cols-3 gap-4 mb-6 stagger-children">
-        {[
-          { label: 'Total Invitations', value: invitations.length, gradient: 'from-blue-500 to-blue-600' },
-          { label: 'Pending', value: pendingCount, gradient: 'from-amber-500 to-orange-500' },
-          { label: 'Accepted', value: acceptedCount, gradient: 'from-emerald-500 to-green-600' },
-        ].map(stat => (
-          <Card key={stat.label} className="stat-card p-4">
-            <p className="text-[11px] text-muted-foreground font-medium mb-1">{stat.label}</p>
-            <p className="text-2xl font-bold text-foreground tracking-tight">{stat.value}</p>
-          </Card>
-        ))}
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
+        <MetricCard label="Total Invitations" value={invitations.length} icon={Users} />
+        <MetricCard label="Pending" value={pendingCount} icon={Clock} tone="warning" />
+        <MetricCard label="Accepted" value={acceptedCount} icon={CheckCircle} tone="success" />
       </div>
 
       <FormDialog
@@ -263,90 +274,38 @@ export default function TeamManagementPage() {
         </FormSection>
       </FormDialog>
 
-      {/* Invitations Table */}
-      <Card className="border border-border/50 bg-card overflow-hidden">
-        <div className="px-5 py-4 border-b border-border/30 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-foreground">Invitations</h3>
-          <button onClick={loadData} className="p-1.5 rounded-md text-muted-foreground/60 hover:text-muted-foreground hover:bg-muted transition-colors">
-            <RefreshCw className="w-4 h-4" />
-          </button>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="premium-table">
-            <thead>
-              <tr>
-                <th>Invitee</th>
-                <th>Role</th>
-                <th>Department</th>
-                <th>Status</th>
-                <th>Sent</th>
-                <th className="text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr><td colSpan={6} className="!py-16 text-center">
-                  <div className="flex flex-col items-center gap-3">
-                    <div className="w-8 h-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
-                    <p className="text-sm text-muted-foreground">Loading team data...</p>
-                  </div>
-                </td></tr>
-              ) : invitations.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-5 py-12 text-center">
-                    <Mail className="w-8 h-8 text-muted-foreground/30 mx-auto mb-3" />
-                    <p className="text-sm text-muted-foreground/60 font-medium">No invitations yet</p>
-                    <p className="text-xs text-muted-foreground/40 mt-1">Click &quot;Invite Member&quot; to get started</p>
-                  </td>
-                </tr>
-              ) : (
-                invitations.map((inv) => {
-                  const badge = getStatusBadge(inv.status)
-                  const StatusIcon = badge.icon
-                  return (
-                    <tr key={inv.id} className="group">
-                      <td>
-                        <p className="text-sm font-medium text-foreground">{inv.full_name}</p>
-                        <p className="text-[11px] text-muted-foreground/50">{inv.email}</p>
-                      </td>
-                      <td>
-                        <div className="flex items-center gap-1.5">
-                          <Shield className="w-3 h-3 text-muted-foreground/40" />
-                          <span className="text-muted-foreground">{inv.company_roles?.name || '-'}</span>
-                        </div>
-                      </td>
-                      <td className="text-muted-foreground">{inv.department || '-'}</td>
-                      <td>
-                        <span className={`badge ${
-                          inv.status === 'accepted' ? 'badge-success' :
-                          inv.status === 'pending' ? 'badge-warning' :
-                          inv.status === 'revoked' ? 'badge-danger' : 'badge-neutral'
-                        }`}>
-                          {badge.label}
-                        </span>
-                      </td>
-                      <td className="text-xs text-muted-foreground/50">
-                        {new Date(inv.created_at).toLocaleDateString()}
-                      </td>
-                      <td className="text-right">
-                        {inv.status === 'pending' && (
-                          <button
-                            onClick={() => revokeInvitation(inv.id)}
-                            className="p-1.5 rounded-md text-muted-foreground/60 hover:text-red-500 hover:bg-red-50 transition-colors opacity-0 group-hover:opacity-100"
-                            title="Revoke invitation"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  )
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+      <DataTable
+        data={invitations}
+        columns={columns}
+        getRowId={(inv: Invitation) => inv.id}
+        loading={loading}
+        density="compact"
+        empty={{ title: 'No invitations yet', description: 'Invite your first teammate to get started.', icon: <Mail className="h-5 w-5 text-muted-foreground" />, action: <Button size="sm" onClick={() => setShowInviteForm(true)}>Invite Member</Button> }}
+        toolbar={
+          <FilterBar actions={
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={loadData} aria-label="Refresh"><RefreshCw className="h-3.5 w-3.5" /></Button>
+          }>
+            <h3 className="text-[13px] font-semibold text-foreground">Invitations</h3>
+          </FilterBar>
+        }
+        mobileCard={(inv: Invitation) => (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-[12px] font-medium">{inv.full_name}</p>
+              <p className="truncate text-[11px] text-muted-foreground">{inv.email}</p>
+              <div className="mt-1.5"><StatusBadge status={statusKey(inv.status)} label={statusLabel(inv.status)} /></div>
+            </div>
+            <div className="flex flex-col items-end gap-1">
+              <DateCell value={inv.created_at} />
+              {inv.status === 'pending' ? (
+                <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-danger" onClick={() => revokeInvitation(inv.id)} title="Revoke invitation">
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        )}
+      />
     </div>
   )
 }

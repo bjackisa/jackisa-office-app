@@ -8,7 +8,9 @@ import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { User } from 'lucide-react'
+import { User, BookOpen } from 'lucide-react'
+import { PageHeader } from '@/components/product/page-header'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
 import { FormDialog, FormGrid, FormSection } from '@/components/product/form-dialog'
 import { Field } from '@/components/finance/primitives'
 
@@ -129,15 +131,22 @@ export default function CourseworkPage() {
     }
   }), [grades, students, days, modules])
 
+  const columns: DataTableColumn<any>[] = [
+    { key: 'student', header: 'Student', cell: (row) => <span className="font-medium text-foreground">{row.studentName}</span> },
+    { key: 'studentId', header: 'Student number', cell: (row) => <span className="font-mono text-[11px] text-muted-foreground">{row.studentId}</span> },
+    { key: 'coursework', header: 'Coursework', cell: (row) => <span className="text-[12px] text-foreground">{row.courseworkName}</span> },
+    { key: 'module', header: 'Module', cell: (row) => <span className="text-[12px] text-muted-foreground">{row.moduleName}</span> },
+    { key: 'marks', header: 'Marks (20)', align: 'center', cell: (row) => <span className="font-semibold tabular-nums">{row.marks}</span> },
+  ]
+
   return (
-    <div className="p-6 lg:p-8 max-w-[1200px] mx-auto animate-fade-in space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Coursework</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Record and manage coursework marks</p>
-        </div>
-        <Button onClick={() => setDialogOpen(true)}>Add mark</Button>
-      </div>
+    <div className="mx-auto max-w-[1200px] p-5 sm:p-6 lg:p-8">
+      <PageHeader
+        eyebrow="Education"
+        title="Coursework"
+        meta={<><span>{courseworkRows.length} marks</span></>}
+        actions={<Button size="sm" className="h-9" onClick={() => setDialogOpen(true)}>Add mark</Button>}
+      />
 
       <Tabs defaultValue="coursework" className="space-y-4">
         <TabsList>
@@ -146,44 +155,33 @@ export default function CourseworkPage() {
         </TabsList>
 
         <TabsContent value="coursework">
-          <Card className="overflow-hidden">
-            <div className="overflow-x-auto">
-            <table className="premium-table">
-              <thead>
-                <tr>
-                  <th>Student</th>
-                  <th>Student Number</th>
-                  <th>Coursework</th>
-                  <th>Module</th>
-                  <th className="text-center">Marks (20)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {courseworkRows.map((row) => (
-                  <tr key={row.id} >
-                    <td>{row.studentName}</td>
-                    <td className="font-mono text-xs text-muted-foreground">{row.studentId}</td>
-                    <td>{row.courseworkName}</td>
-                    <td>{row.moduleName}</td>
-                    <td className="text-center font-bold tabular-nums">{row.marks}</td>
-                  </tr>
-                ))}
-                {courseworkRows.length === 0 && <tr><td className="!py-12 text-center text-muted-foreground/60" colSpan={5}>No coursework recorded yet.</td></tr>}
-              </tbody>
-            </table>
-            </div>
-          </Card>
+          <DataTable
+            data={courseworkRows}
+            columns={columns}
+            getRowId={(row: any) => row.id}
+            density="compact"
+            empty={{ title: 'No coursework recorded', description: 'Add a mark to get started.', icon: <BookOpen className="h-5 w-5 text-muted-foreground" />, action: <Button size="sm" onClick={() => setDialogOpen(true)}>Add mark</Button> }}
+            mobileCard={(row: any) => (
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-medium text-foreground">{row.studentName}</p>
+                  <p className="text-[11px] text-muted-foreground">{row.courseworkName} · {row.moduleName}</p>
+                </div>
+                <span className="font-semibold tabular-nums">{row.marks}</span>
+              </div>
+            )}
+          />
         </TabsContent>
 
         <TabsContent value="qualified">
-          <Card className="p-4 space-y-3">
+          <Card className="space-y-3 p-4">
             {qualifiedStudents.length === 0 && <p className="text-sm text-muted-foreground">No qualified students yet.</p>}
             {qualifiedStudents.map((student: any) => (
-              <div key={student.id} className="flex items-center gap-3 border rounded-lg px-3 py-2">
-                <User className="w-4 h-4 text-muted-foreground" />
+              <div key={student.id} className="flex items-center gap-3 rounded-lg border px-3 py-2">
+                <User className="h-4 w-4 text-muted-foreground" />
                 <div>
                   <p className="font-medium">{student.full_name}</p>
-                  <p className="text-xs text-muted-foreground font-mono">{student.student_id}</p>
+                  <p className="font-mono text-xs text-muted-foreground">{student.student_id}</p>
                 </div>
               </div>
             ))}
@@ -195,7 +193,6 @@ export default function CourseworkPage() {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         title="Add coursework mark"
-        description="Marks are out of 20. Re-saving the same module and day updates the existing mark."
         footer={
           <>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
