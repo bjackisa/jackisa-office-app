@@ -37,6 +37,7 @@ export default function PayrollPage() {
   const [employees, setEmployees] = useState<any[]>([])
   const [structures, setStructures] = useState<Record<string, number>>({})
   const [expenseMap, setExpenseMap] = useState<Record<string, { paid: number; balance: number; status: string }>>({})
+  const [payslipMap, setPayslipMap] = useState<Record<string, { pointsAdj: number }>>({})
   const [loading, setLoading] = useState(true)
   const [companyId, setCompanyId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
@@ -105,6 +106,19 @@ export default function PayrollPage() {
         expMap[empId] = { paid, balance, status: String((e as any).status || '') }
       }
       setExpenseMap(expMap)
+
+      // Points adjustment recorded on this period's payslips (added to / deducted
+      // from the salary).
+      const { data: slips } = await supabase
+        .from('payroll_records')
+        .select('employee_id, points_adjustment_ugx')
+        .eq('company_id', context.companyId)
+        .eq('payroll_period_start', periodStart)
+      const slipMap: Record<string, { pointsAdj: number }> = {}
+      for (const s of slips || []) {
+        slipMap[(s as any).employee_id] = { pointsAdj: Number((s as any).points_adjustment_ugx || 0) }
+      }
+      setPayslipMap(slipMap)
     } catch (err) {
       console.error('Failed to load payroll data:', err)
     } finally {
@@ -126,8 +140,10 @@ export default function PayrollPage() {
     })
     const exp = expenseMap[emp.id]
     const paid = exp ? exp.paid : 0
-    const balance = exp ? exp.balance : net
-    return { ...emp, gross, nssf, paye, net, nssfExempt, payeExempt, paid, balance }
+    const pointsAdj = payslipMap[emp.id]?.pointsAdj || 0
+    const netPay = Math.max(Math.round(net + pointsAdj), 0)
+    const balance = exp ? exp.balance : netPay
+    return { ...emp, gross, nssf, paye, net, nssfExempt, payeExempt, paid, balance, pointsAdj, netPay }
   })
 
   const totals = payrollData.reduce(
@@ -138,8 +154,9 @@ export default function PayrollPage() {
       net: acc.net + e.net,
       paid: acc.paid + e.paid,
       balance: acc.balance + e.balance,
+      pointsAdj: acc.pointsAdj + e.pointsAdj,
     }),
-    { gross: 0, nssf: 0, paye: 0, net: 0, paid: 0, balance: 0 }
+    { gross: 0, nssf: 0, paye: 0, net: 0, paid: 0, balance: 0, pointsAdj: 0 }
   )
 
   const formatUGX = (n: number) => `UGX ${n.toLocaleString('en-US', { minimumFractionDigits: 0 })}`
@@ -345,6 +362,7 @@ export default function PayrollPage() {
                 <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Gross Salary</th>
                 <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">NSSF</th>
                 <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">PAYE</th>
+                <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Points</th>
                 <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Net Pay</th>
                 <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Paid</th>
                 <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Balance</th>
@@ -354,10 +372,10 @@ export default function PayrollPage() {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={9} className="px-5 py-12 text-center text-sm text-muted-foreground/60">Loading payroll data...</td></tr>
+                <tr><td colSpan={10} className="px-5 py-12 text-center text-sm text-muted-foreground/60">Loading payroll data...</td></tr>
               ) : filteredPayrollData.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-5 py-12 text-center">
+                  <td colSpan={10} className="px-5 py-12 text-center">
                     <Users className="w-8 h-8 text-muted-foreground/30 mx-auto mb-3" />
                     <p className="text-sm text-muted-foreground/60 font-medium">No employees with salary data</p>
                     <p className="text-xs text-muted-foreground/40 mt-1">Add employees and set their salaries to generate payroll</p>
@@ -404,11 +422,12 @@ export default function PayrollPage() {
                         ) : null}
                       </div>
                     </td>
-                    <td className="px-5 py-3 text-sm font-bold text-emerald-600 text-right font-mono">{formatUGX(emp.net)}</td>
+                    <td className={`px-5 py-3 text-sm text-right font-mono ${emp.pointsAdj < 0 ? 'text-red-500' : emp.pointsAdj > 0 ? 'text-emerald-600' : 'text-muted-foreground'}`}>{emp.pointsAdj ? `${emp.pointsAdj > 0 ? '+' : ''}${formatUGX(emp.pointsAdj)}` : '—'}</td>
+                    <td className="px-5 py-3 text-sm font-bold text-emerald-600 text-right font-mono">{formatUGX(emp.netPay)}</td>
                     <td className="px-5 py-3 text-sm text-foreground text-right font-mono">{formatUGX(emp.paid)}</td>
                     <td className="px-5 py-3 text-sm font-semibold text-amber-600 text-right font-mono">{formatUGX(emp.balance)}</td>
                     <td className="px-5 py-3 text-right">
-                      {emp.balance > 0.005 ? (
+                      {emp.netPay > 0.005 ? (
                         <button onClick={() => setPayEmployee(emp)} className="text-[10px] font-medium px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors">Pay</button>
                       ) : (
                         <span className="text-[10px] font-medium text-muted-foreground">Paid</span>
@@ -448,7 +467,8 @@ export default function PayrollPage() {
                   <td className="px-5 py-3 text-sm font-bold text-foreground text-right font-mono">{formatUGX(totals.gross)}</td>
                   <td className="px-5 py-3 text-sm font-bold text-amber-600 text-right font-mono">-{formatUGX(totals.nssf)}</td>
                   <td className="px-5 py-3 text-sm font-bold text-red-500 text-right font-mono">-{formatUGX(totals.paye)}</td>
-                  <td className="px-5 py-3 text-sm font-bold text-emerald-600 text-right font-mono">{formatUGX(totals.net)}</td>
+                  <td className="px-5 py-3 text-sm font-bold text-foreground text-right font-mono">{totals.pointsAdj ? `${totals.pointsAdj > 0 ? '+' : ''}${formatUGX(totals.pointsAdj)}` : '—'}</td>
+                  <td className="px-5 py-3 text-sm font-bold text-emerald-600 text-right font-mono">{formatUGX(Math.max(totals.net + totals.pointsAdj, 0))}</td>
                   <td className="px-5 py-3 text-sm font-bold text-foreground text-right font-mono">{formatUGX(totals.paid)}</td>
                   <td className="px-5 py-3 text-sm font-bold text-amber-600 text-right font-mono">{formatUGX(totals.balance)}</td>
                   <td></td>
@@ -525,7 +545,7 @@ export default function PayrollPage() {
           module="payroll"
           moduleReferenceId={payEmployee.id}
           moduleReferenceType="company_employees"
-          amount={payEmployee.balance}
+          amount={payEmployee.netPay}
           amountEditable
           recipientPhone={payEmployee.users?.phone || undefined}
           title={`Pay Salary, ${payEmployee.users?.full_name || 'Employee'}`}

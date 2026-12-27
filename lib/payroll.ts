@@ -91,6 +91,9 @@ export async function createPayrollRun(params: {
     .eq('company_id', companyId)
     .eq('status', 'active')
 
+  const periodMonth = Number(periodStart.slice(5, 7))
+  const periodYear = Number(periodStart.slice(0, 4))
+
   const slips: any[] = []
   for (const emp of employees || []) {
     // Salary structure is the source of truth; fall back to the legacy salary
@@ -104,6 +107,20 @@ export async function createPayrollRun(params: {
       paye: (emp as any).paye_exempt ? 0 : undefined,
     })
     const employerNssf = round(gross * NSSF_EMPLOYER_RATE)
+
+    // Settle this month's point balance: a negative value raises an invoice the
+    // employee owes, a positive value an expense the company owes; the balance
+    // resets to 30. The amount is added to / deducted from this payslip.
+    let pointsAdjustment = 0
+    const { data: settled } = await supabase.rpc('settle_point_balance', {
+      p_company_id: companyId,
+      p_employee_id: emp.id,
+      p_period_month: periodMonth,
+      p_period_year: periodYear,
+      p_user_id: userId,
+    })
+    if (settled && settled[0]) pointsAdjustment = round(Number(settled[0].settlement_amount_ugx || 0))
+
     slips.push({
       company_id: companyId,
       employee_id: emp.id,
@@ -114,7 +131,11 @@ export async function createPayrollRun(params: {
       employer_nssf_contribution: employerNssf,
       taxable_amount: round(gross - nssf),
       paye_tax: paye,
-      net_salary: net,
+      // A negative points value reduces the salary expense; a positive value is
+      // booked as a separate point expense at settlement, so it is not added to
+      // the salary expense here (the payslip's net pay still reflects it).
+      net_salary: Math.max(round(net + Math.min(pointsAdjustment, 0)), 0),
+      points_adjustment_ugx: pointsAdjustment,
       status: 'draft',
       currency: 'UGX',
     })

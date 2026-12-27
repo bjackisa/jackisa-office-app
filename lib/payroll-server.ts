@@ -60,10 +60,12 @@ export function monthBounds(offset = 0): { start: string; end: string } {
   return { start: ymd(start), end: ymd(end) }
 }
 
-async function nextDocNumber(db: DB, companyId: string, kind: 'expense' | 'debit_note'): Promise<string> {
+async function nextDocNumber(db: DB, companyId: string, kind: 'expense' | 'debit_note' | 'credit_note'): Promise<string> {
   const reg = kind === 'expense'
     ? { table: 'expenses', column: 'expense_number' }
-    : { table: 'debit_notes', column: 'debit_note_number' }
+    : kind === 'credit_note'
+      ? { table: 'credit_notes', column: 'credit_note_number' }
+      : { table: 'debit_notes', column: 'debit_note_number' }
   for (let attempt = 0; attempt < 10; attempt += 1) {
     const candidate = String(100000000 + Math.floor(Math.random() * 900000000))
     const { count } = await db.from(reg.table).select('id', { count: 'exact', head: true })
@@ -554,6 +556,69 @@ export async function settlePayrollPayment(params: {
         }
       }
     }
+  }
+
+  // Settle this month's point document: a positive value pays the point expense,
+  // a negative value was already withheld from the salary and settles the invoice.
+  try {
+    const month = Number(cur.start.slice(5, 7))
+    const year = Number(cur.start.slice(0, 4))
+    const { data: pb } = await db.from('point_balances')
+      .select('settlement_amount_ugx, settlement_invoice_id, settlement_expense_id')
+      .eq('company_id', companyId).eq('employee_id', employeeId)
+      .eq('period_month', month).eq('period_year', year).maybeSingle()
+    if (pb) {
+      if ((pb as any).settlement_expense_id && remaining > 0.005) {
+        const { data: pe } = await db.from('expenses')
+          .select('id, expense_number, amount, paid_amount, outstanding_amount, status, payee_name')
+          .eq('id', (pb as any).settlement_expense_id).maybeSingle()
+        if (pe) {
+          const peOut = Math.max(num((pe as any).amount) - num((pe as any).paid_amount), 0)
+          const apply = Math.min(remaining, peOut)
+          if (apply > 0.005) {
+            const ins = await insertDebitNote(db, {
+              companyId, expense: pe, amount: apply, paymentId, userId, employeeId,
+              advance: false, periodStart: cur.start, periodEnd: cur.end,
+            })
+            if (ins.ok) remaining = round(remaining - apply)
+          }
+        }
+      } else if ((pb as any).settlement_invoice_id) {
+        const { data: inv } = await db.from('invoices')
+          .select('id, total_amount, paid_amount, outstanding_amount, customer_name, invoice_number')
+          .eq('id', (pb as any).settlement_invoice_id).maybeSingle()
+        if (inv) {
+          const invOut = Math.max(num((inv as any).outstanding_amount ?? (num((inv as any).total_amount) - num((inv as any).paid_amount))), 0)
+          const want = Math.min(invOut, Math.abs(num((pb as any).settlement_amount_ugx)))
+          const already = paymentId
+            ? (await db.from('credit_notes').select('id').eq('company_id', companyId)
+                .eq('invoice_id', (inv as any).id).contains('metadata', { payment_id: paymentId }).limit(1)).data
+            : null
+          if (want > 0.005 && !(already && already.length)) {
+            const cnNumber = await nextDocNumber(db, companyId, 'credit_note')
+            await db.from('credit_notes').insert({
+              company_id: companyId,
+              credit_note_number: cnNumber,
+              receipt_number: cnNumber,
+              credit_date: ymd(new Date()),
+              invoice_id: (inv as any).id,
+              amount: want,
+              reason: 'Points balance settlement (salary deduction)',
+              created_by: userId,
+              status: 'approved',
+              currency: 'UGX',
+              payment_method: 'internal_transfer',
+              balance_after: round(invOut - want),
+              customer_name: (inv as any).customer_name || null,
+              invoice_number: (inv as any).invoice_number || null,
+              metadata: { source: 'points_settlement', payment_id: paymentId || null },
+            })
+          }
+        }
+      }
+    }
+  } catch (e) {
+    console.error('[payroll] point document settlement failed', e)
   }
 
   let isAdvance = false
