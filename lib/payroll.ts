@@ -108,6 +108,19 @@ export async function createPayrollRun(params: {
     })
     const employerNssf = round(gross * NSSF_EMPLOYER_RATE)
 
+    // If this period already has a salary expense, its amount is the salary that
+    // was evaluated when the period started; a later structure change only
+    // applies to the next period.
+    const { data: existingSalaryExpense } = await supabase
+      .from('expenses')
+      .select('amount')
+      .eq('company_id', companyId)
+      .eq('category', 'salaries')
+      .eq('payroll_employee_id', emp.id)
+      .eq('payroll_period_start', periodStart)
+      .maybeSingle()
+    const evaluatedNet = existingSalaryExpense ? Number((existingSalaryExpense as any).amount || net) : net
+
     // Settle this month's point balance: a negative value raises an invoice the
     // employee owes, a positive value an expense the company owes; the balance
     // resets to 30. The amount is added to / deducted from this payslip.
@@ -134,7 +147,7 @@ export async function createPayrollRun(params: {
       // A negative points value reduces the salary expense; a positive value is
       // booked as a separate point expense at settlement, so it is not added to
       // the salary expense here (the payslip's net pay still reflects it).
-      net_salary: Math.max(round(net + Math.min(pointsAdjustment, 0)), 0),
+      net_salary: Math.max(round(evaluatedNet + Math.min(pointsAdjustment, 0)), 0),
       points_adjustment_ugx: pointsAdjustment,
       status: 'draft',
       currency: 'UGX',

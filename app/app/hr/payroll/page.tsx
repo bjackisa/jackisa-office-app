@@ -16,6 +16,9 @@ import Link from 'next/link'
 import { logEcosystemEvent, autoContributeFromPayroll } from '@/lib/ecosystem'
 import { createPayrollRun, approvePayrollRun, calcPAYE } from '@/lib/payroll'
 import PaymentModal from '@/components/payment-modal'
+import { DataTable, type DataTableColumn } from '@/components/product/data-table'
+import { MoneyCell, UserCell } from '@/components/product/cells'
+import { StatusBadge } from '@/components/product/status-badge'
 
 const PAYE_BANDS = [
   { lower: 0, upper: 235000, rate: 0.00 },
@@ -36,7 +39,7 @@ const statusCfg: Record<string, { label: string; bg: string; text: string; borde
 export default function PayrollPage() {
   const [employees, setEmployees] = useState<any[]>([])
   const [structures, setStructures] = useState<Record<string, number>>({})
-  const [expenseMap, setExpenseMap] = useState<Record<string, { paid: number; balance: number; status: string }>>({})
+  const [expenseMap, setExpenseMap] = useState<Record<string, { paid: number; balance: number; status: string; amount: number; items: any[] }>>({})
   const [payslipMap, setPayslipMap] = useState<Record<string, { pointsAdj: number }>>({})
   const [loading, setLoading] = useState(true)
   const [companyId, setCompanyId] = useState<string | null>(null)
@@ -91,11 +94,11 @@ export default function PayrollPage() {
       const periodStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10)
       const { data: exps } = await supabase
         .from('expenses')
-        .select('payroll_employee_id, amount, paid_amount, outstanding_amount, status')
+        .select('payroll_employee_id, amount, paid_amount, outstanding_amount, status, items')
         .eq('company_id', context.companyId)
         .eq('category', 'salaries')
         .eq('payroll_period_start', periodStart)
-      const expMap: Record<string, { paid: number; balance: number; status: string }> = {}
+      const expMap: Record<string, { paid: number; balance: number; status: string; amount: number; items: any[] }> = {}
       for (const e of exps || []) {
         const empId = (e as any).payroll_employee_id
         if (!empId) continue
@@ -103,7 +106,7 @@ export default function PayrollPage() {
         const paid = Number((e as any).paid_amount || 0)
         const outstanding = (e as any).outstanding_amount
         const balance = outstanding != null ? Number(outstanding) : Math.max(amount - paid, 0)
-        expMap[empId] = { paid, balance, status: String((e as any).status || '') }
+        expMap[empId] = { paid, balance, status: String((e as any).status || ''), amount, items: Array.isArray((e as any).items) ? (e as any).items : [] }
       }
       setExpenseMap(expMap)
 
@@ -139,11 +142,29 @@ export default function PayrollPage() {
       paye: ov ? (ov.payeExempt ? 0 : ov.paye) : (payeExempt ? 0 : undefined),
     })
     const exp = expenseMap[emp.id]
+    // The current period's salary was fixed when its expense was raised (at the
+    // start of the month). A later salary change only applies to the next period,
+    // so if this period already has an expense, show that evaluated salary and
+    // its paid/balance instead of recomputing from the live structure.
+    let rowGross = gross
+    let rowNssf = nssf
+    let rowPaye = paye
+    let rowNet = net
+    if (exp) {
+      const items = exp.items || []
+      const grossItems = items.filter((i: any) => Number(i.amount) > 0 && !/net salary/i.test(String(i.name || '')))
+      const g = grossItems.reduce((s: number, i: any) => s + Number(i.amount || 0), 0)
+      rowGross = g > 0 ? g : Number(exp.amount)
+      rowNssf = items.filter((i: any) => /nssf/i.test(String(i.name || ''))).reduce((s: number, i: any) => s + Math.abs(Number(i.amount || 0)), 0)
+      rowPaye = items.filter((i: any) => /paye/i.test(String(i.name || ''))).reduce((s: number, i: any) => s + Math.abs(Number(i.amount || 0)), 0)
+      rowNet = Number(exp.amount)
+    }
     const paid = exp ? exp.paid : 0
     const pointsAdj = payslipMap[emp.id]?.pointsAdj || 0
-    const netPay = Math.max(Math.round(net + pointsAdj), 0)
+    const netPay = Math.max(Math.round(rowNet + pointsAdj), 0)
     const balance = exp ? exp.balance : netPay
-    return { ...emp, gross, nssf, paye, net, nssfExempt, payeExempt, paid, balance, pointsAdj, netPay }
+    const payStatus = exp ? exp.status : 'approved'
+    return { ...emp, gross: rowGross, nssf: rowNssf, paye: rowPaye, net: rowNet, nssfExempt, payeExempt, paid, balance, pointsAdj, netPay, payStatus }
   })
 
   const totals = payrollData.reduce(
@@ -160,6 +181,19 @@ export default function PayrollPage() {
   )
 
   const formatUGX = (n: number) => `UGX ${n.toLocaleString('en-US', { minimumFractionDigits: 0 })}`
+
+  const payrollColumns: DataTableColumn<any>[] = [
+    { key: 'employee', header: 'Employee', cell: (row: any) => <UserCell name={row.users?.full_name || 'Employee'} secondary={row.company_roles?.name || undefined} /> },
+    { key: 'gross', header: 'Gross', align: 'right', cell: (row: any) => <MoneyCell value={row.gross} /> },
+    { key: 'nssf', header: 'NSSF', align: 'right', cell: (row: any) => <span className="font-mono text-[12px] tabular-nums text-muted-foreground">{row.nssf ? `-${formatUGX(row.nssf)}` : '—'}</span> },
+    { key: 'paye', header: 'PAYE', align: 'right', cell: (row: any) => <span className="font-mono text-[12px] tabular-nums text-muted-foreground">{row.paye ? `-${formatUGX(row.paye)}` : '—'}</span> },
+    { key: 'points', header: 'Points', align: 'right', cell: (row: any) => <span className={`font-mono text-[12px] tabular-nums ${row.pointsAdj < 0 ? 'text-danger' : row.pointsAdj > 0 ? 'text-success' : 'text-muted-foreground'}`}>{row.pointsAdj ? `${row.pointsAdj > 0 ? '+' : ''}${formatUGX(row.pointsAdj)}` : '—'}</span> },
+    { key: 'net', header: 'Net Pay', align: 'right', cell: (row: any) => <MoneyCell value={row.netPay} /> },
+    { key: 'paid', header: 'Paid', align: 'right', cell: (row: any) => <MoneyCell value={row.paid} /> },
+    { key: 'balance', header: 'Balance', align: 'right', cell: (row: any) => <span className={`font-mono text-[12px] font-medium tabular-nums ${row.balance > 0 ? 'text-warning' : 'text-muted-foreground'}`}>{formatUGX(row.balance)}</span> },
+    { key: 'status', header: 'Status', align: 'right', cell: (row: any) => <StatusBadge status={row.payStatus} /> },
+    { key: 'pay', header: '', align: 'right', width: '96px', cell: (row: any) => row.netPay > 0.005 ? <button onClick={() => setPayEmployee(row)} className="text-[10px] font-medium px-2.5 py-1 rounded bg-success-soft text-success hover:bg-success/10">Pay</button> : <span className="text-[10px] text-muted-foreground">Paid</span> },
+  ]
 
   const processPayroll = async () => {
     if (!companyId || !userId || payrollData.length === 0) return
@@ -348,136 +382,29 @@ export default function PayrollPage() {
       </Card>
 
       {/* Payroll Table */}
-      <Card className="border border-border/50 bg-card overflow-hidden mb-6">
-        <div className="px-5 py-4 border-b border-border/30 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-foreground">Employee Payroll Breakdown</h3>
-          <span className="text-xs text-muted-foreground/60">{employees.length} employees</span>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="premium-table">
-            <thead>
-              <tr className="border-b border-border/30 bg-muted/30">
-                <th className="px-5 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Employee</th>
-                <th className="px-5 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Role</th>
-                <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Gross Salary</th>
-                <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">NSSF</th>
-                <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">PAYE</th>
-                <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Points</th>
-                <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Net Pay</th>
-                <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Paid</th>
-                <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Balance</th>
-                <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Pay</th>
-                <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider sm:hidden">Override</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr><td colSpan={10} className="px-5 py-12 text-center text-sm text-muted-foreground/60">Loading payroll data...</td></tr>
-              ) : filteredPayrollData.length === 0 ? (
-                <tr>
-                  <td colSpan={10} className="px-5 py-12 text-center">
-                    <Users className="w-8 h-8 text-muted-foreground/30 mx-auto mb-3" />
-                    <p className="text-sm text-muted-foreground/60 font-medium">No employees with salary data</p>
-                    <p className="text-xs text-muted-foreground/40 mt-1">Add employees and set their salaries to generate payroll</p>
-                  </td>
-                </tr>
-              ) : (
-                filteredPayrollData.map((emp) => (
-                  <tr key={emp.id} className="group">
-                    <td>
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-[10px] font-bold text-white">
-                          {(emp.users?.full_name || '?')[0].toUpperCase()}
-                        </div>
-                        <span className="text-sm font-medium text-foreground">{emp.users?.full_name || '-'}</span>
-                      </div>
-                    </td>
-                    <td className="text-muted-foreground">{emp.company_roles?.name || '-'}</td>
-                    <td className="px-5 py-3 text-sm text-foreground text-right font-mono font-medium">{formatUGX(emp.gross)}</td>
-                    <td className="px-5 py-3 text-right">
-                      <div className="flex items-end gap-1">
-                        <span className="text-amber-600 text-right font-mono">-{formatUGX(emp.nssf)}</span>
-                        {overrides[emp.id] ? (
-                          <button
-                            onClick={() => setOverrides((prev) => { const { [emp.id]: _, ...rest } = prev; return rest })}
-                            className="p-0.5 text-[9px] text-muted-foreground hover:text-foreground"
-                            title="Reset NSSF override"
-                          >
-                            <RotateCcw className="h-3 w-3" />
-                          </button>
-                        ) : null}
-                      </div>
-                    </td>
-                    <td className="px-5 py-3 text-right">
-                      <div className="flex items-end gap-1">
-                        <span className="text-red-500 text-right font-mono">-{formatUGX(emp.paye)}</span>
-                        {overrides[emp.id] ? (
-                          <button
-                            onClick={() => setOverrides((prev) => { const { [emp.id]: _, ...rest } = prev; return rest })}
-                            className="p-0.5 text-[9px] text-muted-foreground hover:text-foreground"
-                            title="Reset PAYE override"
-                          >
-                            <RotateCcw className="h-3 w-3" />
-                          </button>
-                        ) : null}
-                      </div>
-                    </td>
-                    <td className={`px-5 py-3 text-sm text-right font-mono ${emp.pointsAdj < 0 ? 'text-red-500' : emp.pointsAdj > 0 ? 'text-emerald-600' : 'text-muted-foreground'}`}>{emp.pointsAdj ? `${emp.pointsAdj > 0 ? '+' : ''}${formatUGX(emp.pointsAdj)}` : '—'}</td>
-                    <td className="px-5 py-3 text-sm font-bold text-emerald-600 text-right font-mono">{formatUGX(emp.netPay)}</td>
-                    <td className="px-5 py-3 text-sm text-foreground text-right font-mono">{formatUGX(emp.paid)}</td>
-                    <td className="px-5 py-3 text-sm font-semibold text-amber-600 text-right font-mono">{formatUGX(emp.balance)}</td>
-                    <td className="px-5 py-3 text-right">
-                      {emp.netPay > 0.005 ? (
-                        <button onClick={() => setPayEmployee(emp)} className="text-[10px] font-medium px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors">Pay</button>
-                      ) : (
-                        <span className="text-[10px] font-medium text-muted-foreground">Paid</span>
-                      )}
-                    </td>
-                    <td className="px-5 py-3 text-right sm:hidden">
-                      {!overrides[emp.id] ? (
-                        <button onClick={() => setOverrides((prev) => ({ ...prev, [emp.id]: { nssf: emp.nssf, paye: emp.paye, nssfExempt: false, payeExempt: false } }))} className="text-[9px] font-medium text-blue-600 hover:text-blue-700">Edit</button>
-                      ) : (
-                        <div className="flex flex-col gap-1.5 items-start">
-                          <div className="flex items-baseline gap-1">
-                            <Input type="number" className="h-6 w-20 text-[10px] text-right" value={overrides[emp.id].nssf} onChange={(e) => setOverrides((prev) => ({ ...prev, [emp.id]: { ...prev[emp.id], nssf: Number(e.target.value || 0) } }))} />
-                            <label className="text-[9px] text-muted-foreground cursor-pointer select-none flex items-center gap-1">
-                              <input type="checkbox" className="h-3 w-3 rounded border-line" checked={overrides[emp.id].nssfExempt} onChange={(e) => setOverrides((prev) => ({ ...prev, [emp.id]: { ...prev[emp.id], nssfExempt: e.target.checked } }))} />
-                              NSSF exempt
-                            </label>
-                          </div>
-                          <div className="flex items-baseline gap-1">
-                            <Input type="number" className="h-6 w-20 text-[10px] text-right" value={overrides[emp.id].paye} onChange={(e) => setOverrides((prev) => ({ ...prev, [emp.id]: { ...prev[emp.id], paye: Number(e.target.value || 0) } }))} />
-                            <label className="text-[9px] text-muted-foreground cursor-pointer select-none flex items-center gap-1">
-                              <input type="checkbox" className="h-3 w-3 rounded border-line" checked={overrides[emp.id].payeExempt} onChange={(e) => setOverrides((prev) => ({ ...prev, [emp.id]: { ...prev[emp.id], payeExempt: e.target.checked } }))} />
-                              PAYE exempt
-                            </label>
-                          </div>
-                          <button onClick={() => setOverrides((prev) => { const { [emp.id]: _, ...rest } = prev; return rest })} className="p-1 text-[9px] text-red-600 hover:text-red-700">Done</button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-            {payrollData.length > 0 && (
-              <tfoot>
-                <tr className="border-t-2 border-border bg-muted/50">
-                  <td className="px-5 py-3 text-sm font-semibold text-foreground" colSpan={2}>Totals</td>
-                  <td className="px-5 py-3 text-sm font-bold text-foreground text-right font-mono">{formatUGX(totals.gross)}</td>
-                  <td className="px-5 py-3 text-sm font-bold text-amber-600 text-right font-mono">-{formatUGX(totals.nssf)}</td>
-                  <td className="px-5 py-3 text-sm font-bold text-red-500 text-right font-mono">-{formatUGX(totals.paye)}</td>
-                  <td className="px-5 py-3 text-sm font-bold text-foreground text-right font-mono">{totals.pointsAdj ? `${totals.pointsAdj > 0 ? '+' : ''}${formatUGX(totals.pointsAdj)}` : '—'}</td>
-                  <td className="px-5 py-3 text-sm font-bold text-emerald-600 text-right font-mono">{formatUGX(Math.max(totals.net + totals.pointsAdj, 0))}</td>
-                  <td className="px-5 py-3 text-sm font-bold text-foreground text-right font-mono">{formatUGX(totals.paid)}</td>
-                  <td className="px-5 py-3 text-sm font-bold text-amber-600 text-right font-mono">{formatUGX(totals.balance)}</td>
-                  <td></td>
-                </tr>
-              </tfoot>
-            )}
-          </table>
-        </div>
-      </Card>
+      <div className="mb-6">
+        <DataTable
+          data={filteredPayrollData}
+          columns={payrollColumns}
+          getRowId={(row: any) => row.id}
+          loading={loading}
+          density="compact"
+          empty={{ title: 'No employees with salary data', description: 'Add employees and set their salaries to generate payroll.', icon: <Users className="h-5 w-5 text-muted-foreground" /> }}
+          toolbar={<span className="text-[11px] text-muted-foreground">{filteredPayrollData.length} of {employees.length} employees</span>}
+          mobileCard={(row: any) => (
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <UserCell name={row.users?.full_name || 'Employee'} secondary={row.company_roles?.name || undefined} />
+                <div className="mt-1.5"><StatusBadge status={row.payStatus} /></div>
+              </div>
+              <div className="flex flex-col items-end gap-1">
+                <MoneyCell value={row.netPay} />
+                {row.netPay > 0.005 ? <button onClick={() => setPayEmployee(row)} className="text-[10px] font-medium px-2.5 py-1 rounded bg-success-soft text-success">Pay</button> : <span className="text-[10px] text-muted-foreground">Paid</span>}
+              </div>
+            </div>
+          )}
+        />
+      </div>
 
       {/* Tax Bands Reference */}
       <Card className="border border-border/50 bg-card p-6">
