@@ -1,6 +1,5 @@
 import { cn } from '@/lib/utils'
 import { formatMoney, formatNumber } from '@/lib/format'
-import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
 
 type Point = { label: string; collected: number; spent: number }
 
@@ -17,32 +16,29 @@ function MiniStat({ label, value, hint, tone = 'default' }: { label: string; val
 export function MonthSummary({
   period,
   net,
+  receivables,
+  payables,
   collected,
   spent,
-  outstanding,
   overdue,
   openInvoices,
   clients,
-  employees,
-  delta,
   cashFlow,
   currency = 'UGX',
 }: {
   period: string
   net: number
+  receivables: number
+  payables: number
   collected: number
   spent: number
-  outstanding: number
   overdue: number
   openInvoices: number
   clients: number
-  employees: number
-  delta: number | null
   cashFlow: Point[]
   currency?: string
 }) {
   const max = Math.max(...cashFlow.flatMap((point) => [point.collected, point.spent]), 1)
-  const DeltaIcon = delta !== null && delta < 0 ? ArrowDownRight : ArrowUpRight
 
   return (
     <section className="relative overflow-hidden rounded-[1.75rem] border border-line/70 bg-surface text-foreground shadow-soft">
@@ -60,37 +56,30 @@ export function MonthSummary({
               <span className="mb-1 rounded-full border border-line/70 bg-surface-2 px-2.5 py-1 text-[10px] font-medium text-muted-foreground">Net position</span>
             </div>
             <p className="mt-3 max-w-md text-[13px] leading-6 text-muted-foreground">
-              All-time totals, reconciled to Invoices and Expenses.
+              Revenue invoiced minus expenses recognised, so what customers owe you and what you owe are both counted.
             </p>
           </div>
 
           <div className="mt-8 grid grid-cols-2 gap-3">
             <div className="rounded-2xl border border-line/70 bg-surface-2/60 p-4">
-              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Collected</p>
-              <p className="mt-2 text-xl font-semibold tracking-tight tabular-nums text-success">{formatMoney(collected, currency, true)}</p>
-              {delta === null ? (
-                <p className="mt-1 text-[10px] text-muted-foreground">To date</p>
-              ) : (
-                <p className={cn('mt-1 flex items-center gap-1 text-[10px]', delta >= 0 ? 'text-success' : 'text-danger')}>
-                  <DeltaIcon className="h-3 w-3" />
-                  {Math.abs(delta).toLocaleString('en-US', { maximumFractionDigits: 1 })}% vs last month
-                </p>
-              )}
+              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Receivable</p>
+              <p className="mt-2 text-xl font-semibold tracking-tight tabular-nums text-warning">{formatMoney(receivables, currency, true)}</p>
+              <p className="mt-1 text-[10px] text-muted-foreground">{openInvoices} open invoice{openInvoices === 1 ? '' : 's'} owed to you</p>
             </div>
             <div className="rounded-2xl border border-line/70 bg-surface-2/60 p-4">
-              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Spent</p>
-              <p className="mt-2 text-xl font-semibold tracking-tight tabular-nums text-foreground">{formatMoney(spent, currency, true)}</p>
-              <p className="mt-1 text-[10px] text-muted-foreground">Recorded expenses</p>
+              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Payable</p>
+              <p className="mt-2 text-xl font-semibold tracking-tight tabular-nums text-foreground">{formatMoney(payables, currency, true)}</p>
+              <p className="mt-1 text-[10px] text-muted-foreground">Unpaid expenses you owe</p>
             </div>
           </div>
         </div>
 
         <div className="flex flex-col justify-between gap-6">
           <div className="grid grid-cols-2 gap-3">
-            <MiniStat label="Outstanding" value={formatMoney(outstanding, currency, true)} hint={`${openInvoices} open invoices`} tone="amber" />
+            <MiniStat label="Collected" value={formatMoney(collected, currency, true)} hint="Received to date" />
+            <MiniStat label="Spent" value={formatMoney(spent, currency, true)} hint="Recognised expenses" />
             <MiniStat label="Overdue" value={formatMoney(overdue, currency, true)} hint={overdue ? 'Needs follow-up' : 'Nothing past due'} tone="rose" />
             <MiniStat label="Clients" value={formatNumber(clients)} hint="Customer records" />
-            <MiniStat label="Team" value={formatNumber(employees)} hint="Team members" />
           </div>
 
           <div>

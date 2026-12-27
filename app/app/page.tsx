@@ -142,14 +142,13 @@ export default function DashboardPage() {
       <MonthSummary
         period="All time"
         net={data.metrics.net}
+        receivables={data.metrics.receivables}
+        payables={data.metrics.payables}
         collected={data.metrics.collected}
         spent={data.metrics.expenses}
-        outstanding={data.metrics.outstanding}
         overdue={data.metrics.overdue}
         openInvoices={data.metrics.outstandingCount}
         clients={data.metrics.clients}
-        employees={data.metrics.employees}
-        delta={data.metrics.collectedDelta}
         cashFlow={data.cashFlow}
       />
 

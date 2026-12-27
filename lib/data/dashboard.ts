@@ -27,6 +27,8 @@ export type DashboardExpense = {
   id: string
   description: string
   amount: number
+  paid_amount?: number | null
+  outstanding_amount?: number | null
   expense_date: string
   category: string
   status: string
@@ -53,6 +55,9 @@ export type DashboardData = {
     expenses: number
     expensesDelta: number | null
     net: number
+    revenue: number
+    receivables: number
+    payables: number
     overdue: number
     overdueCount: number
     clients: number
@@ -90,7 +95,7 @@ export async function fetchDashboard({ companyId }: { companyId: string }): Prom
       .limit(2000),
     supabase
       .from('expenses')
-      .select('id, description, amount, expense_date, category, status')
+      .select('id, description, amount, paid_amount, outstanding_amount, expense_date, category, status')
       .eq('company_id', companyId)
       .order('expense_date', { ascending: false })
       .limit(2000),
@@ -125,11 +130,22 @@ export async function fetchDashboard({ companyId }: { companyId: string }): Prom
 
   const collectionPayments = payments.filter((p) => p.direction === 'collection' && p.status === 'success')
   const isCancelled = (status: string) => status === 'cancelled'
+  const isDraft = (status: string) => status === 'draft' || status === 'pending'
+
+  // Recognised documents only: a draft or cancelled invoice/expense is not yet
+  // (or no longer) part of the business position.
+  const recognisedInvoices = invoices.filter((i) => !isCancelled(i.status) && !isDraft(i.status))
+  const recognisedExpenses = expenses.filter((e) => !isCancelled(e.status) && !isDraft(e.status))
 
   // Same formulas as the Invoices and Expenses pages, so a dashboard figure
   // reconciles with the page a user opens to check it.
-  const collected = invoices.reduce((sum, invoice) => sum + Number(invoice.paid_amount || 0), 0)
-  const expenseTotal = expenses.filter((e) => !isCancelled(e.status)).reduce((sum, e) => sum + Number(e.amount || 0), 0)
+  const collected = recognisedInvoices.reduce((sum, invoice) => sum + Number(invoice.paid_amount || 0), 0)
+  const revenue = recognisedInvoices.reduce((sum, invoice) => sum + Number(invoice.total_amount || 0), 0)
+  const expenseTotal = recognisedExpenses.reduce((sum, e) => sum + Number(e.amount || 0), 0)
+  // What customers still owe us vs. what we still owe suppliers/employees.
+  const payables = recognisedExpenses
+    .filter((e) => ['approved', 'partially_paid'].includes(e.status))
+    .reduce((sum, e) => sum + Number(e.outstanding_amount ?? (Number(e.amount || 0) - Number(e.paid_amount || 0))), 0)
 
   const balance = (invoice: DashboardInvoice) =>
     Number(invoice.outstanding_amount ?? Number(invoice.total_amount || 0) - Number(invoice.paid_amount || 0))
@@ -213,7 +229,13 @@ export async function fetchDashboard({ companyId }: { companyId: string }): Prom
       outstandingCount: openInvoices.length,
       expenses: expenseTotal,
       expensesDelta: null,
-      net: collected - expenseTotal,
+      // Accrual position: revenue invoiced (incl. what customers still owe)
+      // minus expenses recognised (incl. what we still owe). Equals
+      // net cash + receivables − payables.
+      net: revenue - expenseTotal,
+      revenue,
+      receivables: outstanding,
+      payables,
       overdue,
       overdueCount: overdueInvoices.length,
       clients: customersRes.count || 0,
