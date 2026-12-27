@@ -1,10 +1,11 @@
 /**
  * Commission settlement → office documents.
  *
- * For every commission earned on the licence hub, create an invoice (the
- * commission billed to the merchant) and a credit note that pays that invoice
- * off, in the platform company, for accountability. The individual merchant
- * systems may also raise documents on the hub; this is the office's own record.
+ * For every commission earned on the licence hub, create in the platform
+ * company (Jackisa Technologies, the merchants' service provider):
+ *   * a client record for the merchant/owner (if missing),
+ *   * an invoice billed to that client for the commission (net + VAT),
+ *   * a credit note that pays the invoice off.
  *
  * Idempotent per settlement: an invoice whose note carries the settlement
  * reference is never created twice.
@@ -29,7 +30,6 @@ async function nextNumber(db: any, companyId: string, table: string, column: str
   throw new Error('Could not allocate a document number')
 }
 
-/** The platform company that earns the commission (Jackisa Technologies). */
 async function resolvePlatformCompany(db: any): Promise<{ id: string; userId: string | null } | null> {
   const { data } = await db
     .from('companies')
@@ -39,6 +39,40 @@ async function resolvePlatformCompany(db: any): Promise<{ id: string; userId: st
     .maybeSingle()
   if (!data) return null
   return { id: (data as any).id, userId: (data as any).owner_user_id || (data as any).created_by || null }
+}
+
+/** Ensure the merchant/owner exists as a client of the platform company. */
+async function upsertClient(db: any, companyId: string, merchant: any, userId: string | null): Promise<{ id: string; name: string } | null> {
+  if (!merchant) return null
+  const peer = String(merchant.peer || '')
+  const name = String(merchant.payout_name || merchant.display_name || peer || 'Client')
+  const companyName = String(merchant.display_name || name)
+
+  if (peer) {
+    const { data: existing } = await db.from('customers').select('id, name').eq('company_id', companyId).contains('metadata', { peer }).limit(1)
+    if (existing && existing.length) return { id: existing[0].id, name: existing[0].name || name }
+  }
+
+  const { data: created, error } = await db
+    .from('customers')
+    .insert({
+      company_id: companyId,
+      name,
+      role: 'customer',
+      is_company: true,
+      company_name: companyName,
+      email: merchant.payout_wallet_email || null,
+      phone: merchant.payout_msisdn || null,
+      created_by: userId,
+      metadata: { peer, merchant_id: merchant.id || null, source: 'commission_settlement' },
+    })
+    .select('id, name')
+    .single()
+  if (error || !created) {
+    console.error('[settlement-docs] client insert failed', error?.message)
+    return null
+  }
+  return { id: created.id, name: created.name || name }
 }
 
 export interface SettlementRow {
@@ -52,11 +86,12 @@ export interface SettlementRow {
   status?: string
 }
 
-/**
- * Create an invoice + paying credit note for each settlement commission, in the
- * given company. Returns how many were created vs. skipped.
- */
-export async function recordCommissionDocuments(companyId: string, settlements: SettlementRow[], userId: string | null) {
+export async function recordCommissionDocuments(
+  companyId: string,
+  settlements: SettlementRow[],
+  userId: string | null,
+  merchantByPeer: Record<string, any> = {}
+) {
   const db = adminClient()
   let created = 0
   let skipped = 0
@@ -71,7 +106,9 @@ export async function recordCommissionDocuments(companyId: string, settlements: 
     const ref = String(s.settlement_ref || s.id || '')
     if (!ref) continue
     const peer = String(s.peer || 'merchant')
-    const customer = String(s.display_name || s.peer || 'Merchant')
+    const merchant = merchantByPeer[peer] || null
+    const client = await upsertClient(db, companyId, merchant, userId)
+    const customer = String(client?.name || merchant?.display_name || s.display_name || s.peer || 'Merchant')
     const note = `Commission — ${peer} — ${ref}`
 
     const { data: existing } = await db
@@ -93,6 +130,7 @@ export async function recordCommissionDocuments(companyId: string, settlements: 
         invoice_number: invoiceNumber,
         invoice_date: today,
         due_date: today,
+        customer_id: client?.id || null,
         customer_name: customer,
         subtotal: net || amount,
         tax_amount: vat,
@@ -146,6 +184,7 @@ export async function recordCommissionDocuments(companyId: string, settlements: 
       currency: 'UGX',
       payment_method: 'internal_transfer',
       balance_after: 0,
+      customer_id: client?.id || null,
       customer_name: customer,
       invoice_number: invoiceNumber,
       metadata: { source: 'commission_settlement', settlement_ref: ref, peer, net: s.commission_net ?? null, vat: s.commission_vat ?? null },
@@ -160,7 +199,7 @@ export async function recordCommissionDocuments(companyId: string, settlements: 
   return { created, skipped }
 }
 
-/** Pull settlements from the hub and record their commission documents. */
+/** Pull settlements + merchants from the hub and record their commission documents. */
 export async function syncCommissionDocuments(): Promise<{ ok: boolean; companyId?: string; created?: number; skipped?: number; error?: string }> {
   const db = adminClient()
   const company = await resolvePlatformCompany(db)
@@ -171,6 +210,17 @@ export async function syncCommissionDocuments(): Promise<{ ok: boolean; companyI
     return { ok: false, error: res.errors?.error_text || 'Hub did not return settlements' }
   }
   const settlements: SettlementRow[] = (res.data as any)?.settlements || []
-  const result = await recordCommissionDocuments(company.id, settlements, company.userId)
+
+  const merchantByPeer: Record<string, any> = {}
+  try {
+    const mres = await lic.adminCall('/api/v1/admin/merchants', { action: 'list' })
+    for (const m of ((mres.data as any)?.merchants || [])) {
+      if (m?.peer) merchantByPeer[String(m.peer)] = m
+    }
+  } catch (e) {
+    console.error('[settlement-docs] merchant list failed', e)
+  }
+
+  const result = await recordCommissionDocuments(company.id, settlements, company.userId, merchantByPeer)
   return { ok: true, companyId: company.id, ...result }
 }
