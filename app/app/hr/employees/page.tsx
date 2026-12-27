@@ -284,11 +284,9 @@ export default function EmployeesPage() {
         phone_number: employeeForm.phoneNumber || null,
         status: 'active',
         joined_at: new Date().toISOString(),
+        nssf_exempt: Boolean(employeeForm.nssfExempt),
+        paye_exempt: Boolean(employeeForm.payeExempt),
       } as Record<string, any>
-
-      // Exemption columns may not exist until the migration is run.
-      if (employeeForm.nssfExempt) baseInsert.nssf_exempt = true
-      if (employeeForm.payeExempt) baseInsert.paye_exempt = true
 
       const { error } = await supabase.from('company_employees').insert(baseInsert)
 
@@ -354,10 +352,9 @@ export default function EmployeesPage() {
         salary: editForm.salary ? Number(editForm.salary) : null,
         phone_number: editForm.phone_number.trim() || null,
         updated_at: new Date().toISOString(),
+        nssf_exempt: Boolean(editForm.nssfExempt),
+        paye_exempt: Boolean(editForm.payeExempt),
       }
-      // Exemption columns may not exist until the migration is run.
-      if (editForm.nssfExempt) baseUpdate.nssf_exempt = true
-      if (editForm.payeExempt) baseUpdate.paye_exempt = true
 
       const { error: empErr } = await supabase
         .from('company_employees')

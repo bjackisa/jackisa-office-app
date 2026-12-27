@@ -136,13 +136,7 @@ export default function SalaryStructuresPage() {
           <FormGrid columns={2}>
             <Field label="Employee">
               <select className="form-select" value={form.employee_id} onChange={(e) => {
-                const emp = employees.find((e: any) => e.id === e.target.value)
-                setForm(prev => ({
-                  ...prev,
-                  employee_id: e.target.value,
-                  nssf_exempt: emp?.nssf_exempt || false,
-                  paye_exempt: emp?.paye_exempt || false,
-                }))
+                setForm(prev => ({ ...prev, employee_id: e.target.value }))
               }}>
                 <option value="">Select employee</option>
                 {employees.map((employee: any) => <option key={employee.id} value={employee.id}>{employee.users?.full_name || 'Unnamed'}</option>)}

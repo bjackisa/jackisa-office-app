@@ -1,19 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { verifyLicSignature } from '@/lib/lic/peer'
-import { adminClient, adminAvailable } from '@/lib/lic/peer'
-import { createSalaryExpense } from '@/lib/payroll'
+import { verifyLicSignature, adminClient, adminAvailable } from '@/lib/lic/peer'
+import { createSalaryExpense, monthBounds } from '@/lib/payroll-server'
 
 export const dynamic = 'force-dynamic'
 
 /**
- * POST /api/cron/payroll-monthly
+ * POST/GET /api/cron/payroll-monthly
  *
- * Start-of-month cron: turns every paid/partial payslip from the previous
- * month into a salary expense (with full earnings/deductions breakdown) so it
- * can later be settled by a debit-note voucher when the salary is paid.
+ * Start-of-month cron. For every active employee with a salary structure, it
+ * creates the current month's salary expense in Approved status (full earnings
+ * and deductions breakdown) and notifies the company's admins. Paying the
+ * employee later settles that expense with a Paid debit-note voucher.
  *
- * Called by Vercel Cron (or the licence hub's /api/v1/cron/run). Auth via
- * CRON_SECRET or a hub-signed request.
+ * Scheduled `0 0 1 * *` in vercel.json and also callable from the licence hub's
+ * /api/v1/cron/run. Auth via CRON_SECRET or a hub-signed request.
  */
 async function handle(req: NextRequest) {
   const raw = await req.text().catch(() => '')
@@ -29,63 +29,52 @@ async function handle(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Not configured' }, { status: 500 })
   }
 
-  // Determine the previous calendar month.
-  const now = new Date()
-  const prevMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-  const prevMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0)
-  const periodStart = prevMonthStart.toISOString().slice(0, 10)
-  const periodEnd = prevMonthEnd.toISOString().slice(0, 10)
-
+  const { start: periodStart, end: periodEnd } = monthBounds(0)
   const db = adminClient()
 
-  const { data: companiesList = [] } = await db.from('companies').select('id')
+  const { data: companies } = await db.from('companies').select('id, created_by, owner_user_id')
+  const companiesList = companies ?? []
 
   let created = 0
   let skipped = 0
   const errors: string[] = []
 
-  // Process companies sequentially to avoid overwhelming the hub with
-  // notifications.
   for (const company of companiesList) {
     const companyId = (company as any).id
-
-    const { data: records, error: recErr } = await db
-      .from('payroll_records')
-      .select('id, employee_id, company_id, gross_salary, nssf_contribution, taxable_amount, paye_tax, net_salary, status')
-      .eq('company_id', companyId)
-      .eq('payroll_period_start', periodStart)
-      .eq('payroll_period_end', periodEnd)
-      .in('status', ['paid', 'partial'])
-
-    if (recErr) {
-      errors.push(`${companyId}: ${recErr.message}`)
+    const userId = (company as any).owner_user_id || (company as any).created_by
+    if (!userId) {
+      errors.push(`${companyId}: no owner user to attribute the expense to`)
       continue
     }
 
-    for (const rec of records || []) {
+    const { data: employees, error: empErr } = await db
+      .from('company_employees')
+      .select('id')
+      .eq('company_id', companyId)
+      .eq('status', 'active')
+    if (empErr) {
+      errors.push(`${companyId}: ${empErr.message}`)
+      continue
+    }
+
+    for (const emp of employees || []) {
       try {
         const result = await createSalaryExpense({
           companyId,
-          employeeId: (rec as any).employee_id,
+          employeeId: (emp as any).id,
           periodStart,
           periodEnd,
-          userId: (company as any).created_by || '',
+          userId,
         })
         if (result.created) created += 1
         else skipped += 1
       } catch (err: any) {
-        errors.push(`${companyId}/${(rec as any).employee_id}: ${err?.message || err}`)
+        errors.push(`${companyId}/${(emp as any).id}: ${err?.message || err}`)
       }
     }
   }
 
-  return NextResponse.json({
-    ok: true,
-    period: { start: periodStart, end: periodEnd },
-    created,
-    skipped,
-    errors,
-  })
+  return NextResponse.json({ ok: true, period: { start: periodStart, end: periodEnd }, created, skipped, errors })
 }
 
 export async function POST(req: NextRequest) {

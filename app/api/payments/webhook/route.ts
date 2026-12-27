@@ -163,6 +163,25 @@ export async function POST(req: NextRequest) {
       } catch (notifyErr) {
         console.error('[payment.received] notify failed', notifyErr)
       }
+
+      // Settle payroll server-side so the salary expense, debit-note voucher and
+      // employee notification happen even if the payer's browser has closed.
+      // Idempotent per payment id (the client also calls /api/payroll/settle).
+      if (pmnt.module === 'payroll' && pmnt.direction === 'disbursement'
+        && pmnt.module_reference_type === 'company_employees' && pmnt.module_reference_id) {
+        try {
+          const { settlePayrollPayment } = await import('@/lib/payroll-server')
+          await settlePayrollPayment({
+            companyId: pmnt.company_id,
+            employeeId: pmnt.module_reference_id,
+            paymentId: pmnt.id,
+            amountPaid: Number(pmnt.gross_amount || pmnt.net_amount || 0),
+            userId: pmnt.initiated_by,
+          })
+        } catch (payrollErr) {
+          console.error('[payroll] webhook settlement failed', payrollErr)
+        }
+      }
     }
 
     return NextResponse.json({ ok: true })

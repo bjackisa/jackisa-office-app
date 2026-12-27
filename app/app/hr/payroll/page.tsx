@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { logEcosystemEvent, autoContributeFromPayroll } from '@/lib/ecosystem'
-import { createPayrollRun, approvePayrollRun, markPayslipPaidByEmployee, calcPAYE } from '@/lib/payroll'
+import { createPayrollRun, approvePayrollRun, calcPAYE } from '@/lib/payroll'
 import PaymentModal from '@/components/payment-modal'
 
 const PAYE_BANDS = [
@@ -465,13 +465,18 @@ export default function PayrollPage() {
           open={!!payEmployee}
           onClose={() => setPayEmployee(null)}
           onSuccess={async (paymentId?: string, _method?: string, amountPaid?: number) => {
-            if (companyId && userId) {
-              await markPayslipPaidByEmployee({
-                companyId,
-                employeeId: payEmployee.id,
-                paymentId,
-                amountPaid: amountPaid ?? payEmployee.net,
-                userId,
+            if (companyId) {
+              // Server-side settlement: books the Paid debit-note voucher against
+              // this period's salary expense and sends the employee their debit
+              // voucher by WhatsApp + email. Idempotent per payment id.
+              await apiJson('/api/payroll/settle', {
+                method: 'POST',
+                body: JSON.stringify({
+                  companyId,
+                  employeeId: payEmployee.id,
+                  paymentId,
+                  amountPaid: amountPaid ?? payEmployee.net,
+                }),
               })
             }
             setPayEmployee(null)
