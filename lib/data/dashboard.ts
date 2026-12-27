@@ -138,9 +138,14 @@ export async function fetchDashboard({ companyId }: { companyId: string }): Prom
   const recognisedExpenses = expenses.filter((e) => !isCancelled(e.status) && !isDraft(e.status))
 
   // Same formulas as the Invoices and Expenses pages, so a dashboard figure
-  // reconciles with the page a user opens to check it.
-  const collected = recognisedInvoices.reduce((sum, invoice) => sum + Number(invoice.paid_amount || 0), 0)
-  const revenue = recognisedInvoices.reduce((sum, invoice) => sum + Number(invoice.total_amount || 0), 0)
+  // reconciles with the page a user opens to check it. A standalone credit note
+  // (no invoice) is other income/receipt — e.g. a commission earned — and counts
+  // toward revenue and cash collected like any manually added revenue.
+  const standaloneCreditIncome = creditNotes
+    .filter((n) => !n.invoice_id)
+    .reduce((sum, n) => sum + Number(n.amount || 0), 0)
+  const collected = recognisedInvoices.reduce((sum, invoice) => sum + Number(invoice.paid_amount || 0), 0) + standaloneCreditIncome
+  const revenue = recognisedInvoices.reduce((sum, invoice) => sum + Number(invoice.total_amount || 0), 0) + standaloneCreditIncome
   const expenseTotal = recognisedExpenses.reduce((sum, e) => sum + Number(e.amount || 0), 0)
   // What customers still owe us vs. what we still owe suppliers/employees.
   const payables = recognisedExpenses
