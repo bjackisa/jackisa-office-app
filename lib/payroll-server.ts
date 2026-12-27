@@ -267,7 +267,7 @@ async function notifyCompanySalaryExpense(db: DB, companyId: string, ctx: Salary
       </table>
       <p>Expense no. ${expense.expense_number}. Pay the employee to generate the Paid debit-note voucher.</p>
     `
-    await notifyEvent({
+    const outcome = await notifyEvent({
       event: 'payroll.expense',
       companyId,
       dedupeKey: `payroll.expense:${companyId}:${ctx.payslipId || ctx.employeeName}:${periodStart}`,
@@ -292,15 +292,20 @@ async function notifyCompanySalaryExpense(db: DB, companyId: string, ctx: Salary
         note: 'This expense is ready to be settled by paying the employee (debit-note voucher).',
       },
     })
+    // Store the generated PDF URL on the expense, exactly like every other
+    // expense/debit note, so the app can link to the document.
+    if (outcome.documentUrl) {
+      await db.from('expenses').update({ document_url: outcome.documentUrl }).eq('id', expense.id)
+    }
   } catch (e) {
     console.error('[payroll] expense notification failed', e)
   }
 }
 
 /**
- * Insert a Paid debit-note voucher for an expense. Returns true only when the
- * row was actually created; a duplicate (same payment + expense) returns false
- * so the caller can avoid double-posting the ledger or re-notifying.
+ * Insert a debit-note voucher for an expense. Returns the new id only when the
+ * row was actually created; a duplicate (same payment + expense) returns
+ * { ok: false } so the caller can avoid double-posting the ledger or re-notifying.
  */
 async function insertDebitNote(db: DB, params: {
   companyId: string
@@ -312,13 +317,13 @@ async function insertDebitNote(db: DB, params: {
   advance: boolean
   periodStart: string
   periodEnd: string
-}): Promise<boolean> {
+}): Promise<{ ok: boolean; id: string | null }> {
   const { companyId, expense, paymentId, userId, employeeId, advance, periodStart, periodEnd } = params
   const amount = round(params.amount)
-  if (!(amount > 0) || !expense) return false
+  if (!(amount > 0) || !expense) return { ok: false, id: null }
 
   const number = await nextDocNumber(db, companyId, 'debit_note')
-  const { error } = await db.from('debit_notes').insert({
+  const { data: inserted, error } = await db.from('debit_notes').insert({
     company_id: companyId,
     debit_note_number: number,
     receipt_number: number,
@@ -348,15 +353,15 @@ async function insertDebitNote(db: DB, params: {
       advance,
       payment_id: paymentId || null,
     },
-  })
+  }).select('id').single()
 
   if (error) {
     const code = String((error as any).code || '')
-    if (code === '23505' || /duplicate key/i.test(error.message)) return false
+    if (code === '23505' || /duplicate key/i.test(error.message)) return { ok: false, id: null }
     console.error('[payroll] debit note insert failed', error.message)
-    return false
+    return { ok: false, id: null }
   }
-  return true
+  return { ok: true, id: (inserted as any)?.id || null }
 }
 
 /** Notify the employee (WhatsApp + email) with the debit voucher PDF and breakdown. */
@@ -365,10 +370,11 @@ async function notifyEmployeePaid(db: DB, params: {
   ctx: SalaryContext
   amountPaid: number
   paymentId?: string | null
+  debitNoteId?: string | null
   periodStart: string
   periodEnd: string
 }) {
-  const { companyId, ctx, amountPaid, paymentId, periodStart, periodEnd } = params
+  const { companyId, ctx, amountPaid, paymentId, debitNoteId, periodStart, periodEnd } = params
   const period = `${periodStart} to ${periodEnd}`
 
   const { data: company } = await db.from('companies').select('name').eq('id', companyId).maybeSingle()
@@ -391,7 +397,7 @@ async function notifyEmployeePaid(db: DB, params: {
       <p>The debit-note voucher is attached to this email and WhatsApp message.</p>
     `
 
-    await notifyEvent({
+    const outcome = await notifyEvent({
       event: 'payroll.paid',
       companyId,
       dedupeKey: `payroll.paid:${companyId}:${ctx.employeeName}:${periodStart}:${paymentId || 'manual'}`,
@@ -416,12 +422,16 @@ async function notifyEmployeePaid(db: DB, params: {
         tables: [{
           title: 'Salary Breakdown',
           columns: [{ label: 'Item' }, { label: 'Amount', align: 'right' }],
-          rows: [...rows, [{ text: 'Amount Paid', strong: true }, { text: `UGX ${amountPaid.toLocaleString()}`, strong: true }]],
+          rows,
         }],
         totals: [{ label: 'Amount Paid', value: `UGX ${amountPaid.toLocaleString()}`, strong: true }],
         note: 'This debit-note voucher confirms your salary payment.',
       },
     })
+    // Store the generated PDF URL on the debit note, like every other voucher.
+    if (outcome.documentUrl && debitNoteId) {
+      await db.from('debit_notes').update({ document_url: outcome.documentUrl }).eq('id', debitNoteId)
+    }
   } catch (e) {
     console.error('[payroll] employee notification failed', e)
   }
@@ -491,6 +501,7 @@ export async function settlePayrollPayment(params: {
 
   let paidCurrentPeriod = false
   let remaining = amount
+  let primaryDebitNoteId: string | null = null
 
   if (!alreadyPaidCurrent) {
     const expense = currentExpense
@@ -499,11 +510,12 @@ export async function settlePayrollPayment(params: {
     if (expense) {
       const outstanding = round(num(expense.amount) - num(expense.paid_amount))
       const applied = Math.min(remaining, Math.max(outstanding, 0))
-      const ok = await insertDebitNote(db, {
+      const ins = await insertDebitNote(db, {
         companyId, expense, amount: applied, paymentId, userId, employeeId,
         advance: false, periodStart: cur.start, periodEnd: cur.end,
       })
-      if (ok) {
+      if (ins.ok) {
+        primaryDebitNoteId = ins.id
         paidCurrentPeriod = true
         remaining = round(remaining - applied)
         if (ctx.hasPayslip && ctx.payslipId) {
@@ -534,16 +546,19 @@ export async function settlePayrollPayment(params: {
     const nextCtx = (await loadSalaryContext(db, companyId, employeeId, nxt.start, nxt.end)) || ctx
     const nextExpense = (await ensureSalaryExpense(db, companyId, employeeId, nxt.start, nxt.end, userId, nextCtx)).expense
     if (nextExpense) {
-      const ok = await insertDebitNote(db, {
+      const ins = await insertDebitNote(db, {
         companyId, expense: nextExpense, amount: remaining, paymentId, userId, employeeId,
         advance: true, periodStart: nxt.start, periodEnd: nxt.end,
       })
-      if (ok) isAdvance = true
+      if (ins.ok) {
+        isAdvance = true
+        if (!primaryDebitNoteId) primaryDebitNoteId = ins.id
+      }
     }
   }
 
   if (paidCurrentPeriod || isAdvance) {
-    await notifyEmployeePaid(db, { companyId, ctx, amountPaid: amount, paymentId, periodStart: cur.start, periodEnd: cur.end })
+    await notifyEmployeePaid(db, { companyId, ctx, amountPaid: amount, paymentId, debitNoteId: primaryDebitNoteId, periodStart: cur.start, periodEnd: cur.end })
   }
 
   return { ok: true, paidCurrentPeriod, isAdvance }
