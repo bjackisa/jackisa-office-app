@@ -322,6 +322,9 @@ async function insertDebitNote(db: DB, params: {
   const amount = round(params.amount)
   if (!(amount > 0) || !expense) return { ok: false, id: null }
 
+  // Balance left on the expense after this payment, like every other voucher.
+  const balanceAfter = round(Math.max(num(expense.amount) - num(expense.paid_amount) - amount, 0))
+
   const number = await nextDocNumber(db, companyId, 'debit_note')
   const { data: inserted, error } = await db.from('debit_notes').insert({
     company_id: companyId,
@@ -339,7 +342,7 @@ async function insertDebitNote(db: DB, params: {
     status: 'approved',
     currency: 'UGX',
     payment_method: 'bank_transfer',
-    balance_after: 0,
+    balance_after: balanceAfter,
     expense_id: expense.id,
     expense_number: expense.expense_number || null,
     payee_name: expense.payee_name || 'Payroll',
@@ -371,10 +374,14 @@ async function notifyEmployeePaid(db: DB, params: {
   amountPaid: number
   paymentId?: string | null
   debitNoteId?: string | null
+  expenseTotal?: number
+  balanceAfter?: number
   periodStart: string
   periodEnd: string
 }) {
   const { companyId, ctx, amountPaid, paymentId, debitNoteId, periodStart, periodEnd } = params
+  const expenseTotal = round(params.expenseTotal ?? ctx.net)
+  const balanceAfter = round(params.balanceAfter ?? Math.max(expenseTotal - amountPaid, 0))
   const period = `${periodStart} to ${periodEnd}`
 
   const { data: company } = await db.from('companies').select('name').eq('id', companyId).maybeSingle()
@@ -424,7 +431,11 @@ async function notifyEmployeePaid(db: DB, params: {
           columns: [{ label: 'Item' }, { label: 'Amount', align: 'right' }],
           rows,
         }],
-        totals: [{ label: 'Amount Paid', value: `UGX ${amountPaid.toLocaleString()}`, strong: true }],
+        totals: [
+          { label: 'Expense total', value: `UGX ${expenseTotal.toLocaleString()}` },
+          { label: 'Amount paid', value: `UGX ${amountPaid.toLocaleString()}`, strong: true },
+          { label: 'Balance', value: `UGX ${balanceAfter.toLocaleString()}` },
+        ],
         note: 'This debit-note voucher confirms your salary payment.',
       },
     })
@@ -492,18 +503,21 @@ export async function settlePayrollPayment(params: {
 
   const currentExpense = await findSalaryExpense(db, companyId, employeeId, cur.start)
 
-  // "Current period is paid once": if a previous payment already settled it,
-  // this payment is an advance for the next period.
+  // A partially paid current period still has a balance to pay off; only once
+  // it is fully paid does a further payment become an advance for next period.
   const paidByThisPayment = Boolean(paymentId) && ctx.payslipPaymentId === paymentId
-  const alreadyPaidCurrent =
-    (ctx.hasPayslip && !!ctx.payslipStatus && ctx.payslipStatus !== 'draft' && !paidByThisPayment) ||
-    (currentExpense && num(currentExpense.paid_amount) > 0.005)
+  const currentFullyPaid =
+    (currentExpense != null && num(currentExpense.amount) > 0
+      && num(currentExpense.paid_amount) >= num(currentExpense.amount) - 0.005) ||
+    (ctx.hasPayslip && ctx.payslipStatus === 'paid' && !paidByThisPayment)
 
   let paidCurrentPeriod = false
   let remaining = amount
   let primaryDebitNoteId: string | null = null
+  let settledExpenseTotal = 0
+  let settledBalanceAfter = 0
 
-  if (!alreadyPaidCurrent) {
+  if (!currentFullyPaid) {
     const expense = currentExpense
       || (await ensureSalaryExpense(db, companyId, employeeId, cur.start, cur.end, userId, ctx)).expense
 
@@ -516,6 +530,8 @@ export async function settlePayrollPayment(params: {
       })
       if (ins.ok) {
         primaryDebitNoteId = ins.id
+        settledExpenseTotal = num(expense.amount)
+        settledBalanceAfter = round(Math.max(num(expense.amount) - num(expense.paid_amount) - applied, 0))
         paidCurrentPeriod = true
         remaining = round(remaining - applied)
         if (ctx.hasPayslip && ctx.payslipId) {
@@ -552,13 +568,21 @@ export async function settlePayrollPayment(params: {
       })
       if (ins.ok) {
         isAdvance = true
-        if (!primaryDebitNoteId) primaryDebitNoteId = ins.id
+        if (!primaryDebitNoteId) {
+          primaryDebitNoteId = ins.id
+          settledExpenseTotal = num(nextExpense.amount)
+          settledBalanceAfter = round(Math.max(num(nextExpense.amount) - num(nextExpense.paid_amount) - remaining, 0))
+        }
       }
     }
   }
 
   if (paidCurrentPeriod || isAdvance) {
-    await notifyEmployeePaid(db, { companyId, ctx, amountPaid: amount, paymentId, debitNoteId: primaryDebitNoteId, periodStart: cur.start, periodEnd: cur.end })
+    await notifyEmployeePaid(db, {
+      companyId, ctx, amountPaid: amount, paymentId, debitNoteId: primaryDebitNoteId,
+      expenseTotal: settledExpenseTotal || undefined, balanceAfter: settledBalanceAfter,
+      periodStart: cur.start, periodEnd: cur.end,
+    })
   }
 
   return { ok: true, paidCurrentPeriod, isAdvance }

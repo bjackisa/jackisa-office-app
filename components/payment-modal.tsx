@@ -46,6 +46,7 @@ export default function PaymentModal({
   const [phone, setPhone] = useState(recipientPhone || '')
   const [cashTendered, setCashTendered] = useState('')
   const [editableAmount, setEditableAmount] = useState(amount)
+  const [payFull, setPayFull] = useState(false)
   const [paymentId, setPaymentId] = useState<string | null>(null)
   const [statusMsg, setStatusMsg] = useState('')
   const [pollCount, setPollCount] = useState(0)
@@ -57,12 +58,13 @@ export default function PaymentModal({
       setMethod('jackisa_pay')
       setPhone(recipientPhone || '')
       setCashTendered('')
-      setEditableAmount(amount)
+      setEditableAmount(amountEditable ? 0 : amount)
+      setPayFull(false)
       setPaymentId(null)
       setStatusMsg('')
       setPollCount(0)
     }
-  }, [open, amount, recipientPhone])
+  }, [open, amount, amountEditable, recipientPhone])
 
   // Poll for payment status
   useEffect(() => {
@@ -157,6 +159,7 @@ export default function PaymentModal({
   }
 
   const formatAmount = (n: number) => `${currency} ${n.toLocaleString()}`
+  const canPay = !amountEditable || editableAmount > 0
 
   if (!open) return null
 
@@ -197,19 +200,30 @@ export default function PaymentModal({
                   <Input
                     type="number"
                     value={editableAmount}
+                    disabled={payFull}
                     onChange={(e) => setEditableAmount(Number(e.target.value) || 0)}
                     className="text-sm font-mono"
                   />
-                  <p className="text-[10px] text-muted-foreground/50">
-                    Full salary: {formatAmount(amount)}
-                  </p>
+                  <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      className="h-3.5 w-3.5 rounded border-line"
+                      checked={payFull}
+                      onChange={(e) => {
+                        setPayFull(e.target.checked)
+                        if (e.target.checked) setEditableAmount(amount)
+                      }}
+                    />
+                    Pay full amount ({formatAmount(amount)})
+                  </label>
                 </div>
               )}
 
               {/* Mobile money via JPesa (the only inbound rail) */}
               <button
                 onClick={handleJackisaPay}
-                className="w-full flex items-center gap-4 p-4 rounded-xl border border-border/50 hover:border-primary/30 hover:bg-primary/[0.02] transition-all group"
+                disabled={!canPay}
+                className="w-full flex items-center gap-4 p-4 rounded-xl border border-border/50 hover:border-primary/30 hover:bg-primary/[0.02] transition-all group disabled:opacity-50 disabled:pointer-events-none"
               >
                 <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
                   <Smartphone className="w-5 h-5 text-white" />
@@ -227,7 +241,8 @@ export default function PaymentModal({
               {direction === 'disbursement' && (
                 <button
                   onClick={handleCash}
-                  className="w-full flex items-center gap-4 p-4 rounded-xl border border-border/50 hover:border-amber-300 hover:bg-amber-50/30 transition-all group"
+                  disabled={!canPay}
+                  className="w-full flex items-center gap-4 p-4 rounded-xl border border-border/50 hover:border-amber-300 hover:bg-amber-50/30 transition-all group disabled:opacity-50 disabled:pointer-events-none"
                 >
                   <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
                     <Banknote className="w-5 h-5 text-white" />

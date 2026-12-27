@@ -36,6 +36,7 @@ const statusCfg: Record<string, { label: string; bg: string; text: string; borde
 export default function PayrollPage() {
   const [employees, setEmployees] = useState<any[]>([])
   const [structures, setStructures] = useState<Record<string, number>>({})
+  const [expenseMap, setExpenseMap] = useState<Record<string, { paid: number; balance: number; status: string }>>({})
   const [loading, setLoading] = useState(true)
   const [companyId, setCompanyId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
@@ -82,6 +83,28 @@ export default function PayrollPage() {
           Number(s.transport_allowance || 0) + Number(s.medical_allowance || 0) + other
       }
       setStructures(map)
+
+      // Current-period salary expense per employee, so a partially paid salary
+      // shows the remaining balance and can be paid off from here.
+      const now = new Date()
+      const periodStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10)
+      const { data: exps } = await supabase
+        .from('expenses')
+        .select('payroll_employee_id, amount, paid_amount, outstanding_amount, status')
+        .eq('company_id', context.companyId)
+        .eq('category', 'salaries')
+        .eq('payroll_period_start', periodStart)
+      const expMap: Record<string, { paid: number; balance: number; status: string }> = {}
+      for (const e of exps || []) {
+        const empId = (e as any).payroll_employee_id
+        if (!empId) continue
+        const amount = Number((e as any).amount || 0)
+        const paid = Number((e as any).paid_amount || 0)
+        const outstanding = (e as any).outstanding_amount
+        const balance = outstanding != null ? Number(outstanding) : Math.max(amount - paid, 0)
+        expMap[empId] = { paid, balance, status: String((e as any).status || '') }
+      }
+      setExpenseMap(expMap)
     } catch (err) {
       console.error('Failed to load payroll data:', err)
     } finally {
@@ -101,7 +124,10 @@ export default function PayrollPage() {
       nssf: ov ? (ov.nssfExempt ? 0 : ov.nssf) : (nssfExempt ? 0 : undefined),
       paye: ov ? (ov.payeExempt ? 0 : ov.paye) : (payeExempt ? 0 : undefined),
     })
-    return { ...emp, gross, nssf, paye, net, nssfExempt, payeExempt }
+    const exp = expenseMap[emp.id]
+    const paid = exp ? exp.paid : 0
+    const balance = exp ? exp.balance : net
+    return { ...emp, gross, nssf, paye, net, nssfExempt, payeExempt, paid, balance }
   })
 
   const totals = payrollData.reduce(
@@ -110,8 +136,10 @@ export default function PayrollPage() {
       nssf: acc.nssf + e.nssf,
       paye: acc.paye + e.paye,
       net: acc.net + e.net,
+      paid: acc.paid + e.paid,
+      balance: acc.balance + e.balance,
     }),
-    { gross: 0, nssf: 0, paye: 0, net: 0 }
+    { gross: 0, nssf: 0, paye: 0, net: 0, paid: 0, balance: 0 }
   )
 
   const formatUGX = (n: number) => `UGX ${n.toLocaleString('en-US', { minimumFractionDigits: 0 })}`
@@ -318,16 +346,18 @@ export default function PayrollPage() {
                 <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">NSSF</th>
                 <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">PAYE</th>
                 <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Net Pay</th>
+                <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Paid</th>
+                <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Balance</th>
                 <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Pay</th>
                 <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider sm:hidden">Override</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={6} className="px-5 py-12 text-center text-sm text-muted-foreground/60">Loading payroll data...</td></tr>
+                <tr><td colSpan={9} className="px-5 py-12 text-center text-sm text-muted-foreground/60">Loading payroll data...</td></tr>
               ) : filteredPayrollData.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-12 text-center">
+                  <td colSpan={9} className="px-5 py-12 text-center">
                     <Users className="w-8 h-8 text-muted-foreground/30 mx-auto mb-3" />
                     <p className="text-sm text-muted-foreground/60 font-medium">No employees with salary data</p>
                     <p className="text-xs text-muted-foreground/40 mt-1">Add employees and set their salaries to generate payroll</p>
@@ -375,8 +405,14 @@ export default function PayrollPage() {
                       </div>
                     </td>
                     <td className="px-5 py-3 text-sm font-bold text-emerald-600 text-right font-mono">{formatUGX(emp.net)}</td>
+                    <td className="px-5 py-3 text-sm text-foreground text-right font-mono">{formatUGX(emp.paid)}</td>
+                    <td className="px-5 py-3 text-sm font-semibold text-amber-600 text-right font-mono">{formatUGX(emp.balance)}</td>
                     <td className="px-5 py-3 text-right">
-                      <button onClick={() => setPayEmployee(emp)} className="text-[10px] font-medium px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors">Pay</button>
+                      {emp.balance > 0.005 ? (
+                        <button onClick={() => setPayEmployee(emp)} className="text-[10px] font-medium px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors">Pay</button>
+                      ) : (
+                        <span className="text-[10px] font-medium text-muted-foreground">Paid</span>
+                      )}
                     </td>
                     <td className="px-5 py-3 text-right sm:hidden">
                       {!overrides[emp.id] ? (
@@ -413,6 +449,8 @@ export default function PayrollPage() {
                   <td className="px-5 py-3 text-sm font-bold text-amber-600 text-right font-mono">-{formatUGX(totals.nssf)}</td>
                   <td className="px-5 py-3 text-sm font-bold text-red-500 text-right font-mono">-{formatUGX(totals.paye)}</td>
                   <td className="px-5 py-3 text-sm font-bold text-emerald-600 text-right font-mono">{formatUGX(totals.net)}</td>
+                  <td className="px-5 py-3 text-sm font-bold text-foreground text-right font-mono">{formatUGX(totals.paid)}</td>
+                  <td className="px-5 py-3 text-sm font-bold text-amber-600 text-right font-mono">{formatUGX(totals.balance)}</td>
                   <td></td>
                 </tr>
               </tfoot>
@@ -487,7 +525,7 @@ export default function PayrollPage() {
           module="payroll"
           moduleReferenceId={payEmployee.id}
           moduleReferenceType="company_employees"
-          amount={payEmployee.net}
+          amount={payEmployee.balance}
           amountEditable
           recipientPhone={payEmployee.users?.phone || undefined}
           title={`Pay Salary, ${payEmployee.users?.full_name || 'Employee'}`}
