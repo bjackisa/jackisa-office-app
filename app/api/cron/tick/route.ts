@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { lic } from '@/lib/lic/client'
 import { verifyLicSignature } from '@/lib/lic/peer'
+import { syncCommissionDocuments } from '@/lib/settlement-documents'
 
 export const dynamic = 'force-dynamic'
 
@@ -33,7 +34,16 @@ async function handle(req: NextRequest) {
   if (res.api_status !== '200') {
     return NextResponse.json({ ok: false, error: res.errors?.error_text || 'Licence hub unavailable' }, { status: 502 })
   }
-  return NextResponse.json({ ok: true, ...res.data })
+  // Record commission earned on the hub as invoice + credit-note documents in
+  // the office (best-effort, idempotent).
+  let commission: any = null
+  try {
+    commission = await syncCommissionDocuments()
+  } catch (e: any) {
+    console.error('[cron/tick] commission documents failed', e?.message || e)
+  }
+
+  return NextResponse.json({ ok: true, ...res.data, commission })
 }
 
 function safeJson(raw: string): any {

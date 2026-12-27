@@ -9,7 +9,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { DataTable, type DataTableColumn } from '@/components/product/data-table'
 import { StatusBadge } from '@/components/product/status-badge'
 import { MoneyCell, DateCell } from '@/components/product/cells'
-import { Banknote, RefreshCw, TrendingUp, Wallet } from 'lucide-react'
+import { Banknote, FileText, RefreshCw, TrendingUp, Wallet } from 'lucide-react'
 
 type Settlement = {
   id: string
@@ -58,6 +58,7 @@ export default function SettlementsPage() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -73,6 +74,21 @@ export default function SettlementsPage() {
   }, [from, to])
 
   useEffect(() => { load() }, [load])
+
+  const generateDocuments = async () => {
+    setBusy('docs')
+    setError(null)
+    setNotice(null)
+    const { data: { session } } = await supabase.auth.getSession()
+    const res = await fetch('/api/accounting/commission-documents', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session?.access_token || ''}` },
+    })
+    const json = await res.json().catch(() => ({}))
+    if (!json.ok) setError(json.error || 'Could not generate documents')
+    else setNotice(`${json.created ?? 0} document${json.created === 1 ? '' : 's'} created, ${json.skipped ?? 0} already on file.`)
+    setBusy(null)
+  }
 
   const release = async (row: Settlement) => {
     setBusy(row.id)
@@ -125,10 +141,19 @@ export default function SettlementsPage() {
             <Banknote className="w-6 h-6 text-primary" /> Commission Settlements
           </h1>
         </div>
-        <Button variant="outline" size="sm" onClick={load} disabled={loading}>
-          <RefreshCw className="w-4 h-4 mr-2" /> Refresh
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={generateDocuments} disabled={busy !== null}>
+            <FileText className="w-4 h-4 mr-2" /> Generate documents
+          </Button>
+          <Button variant="outline" size="sm" onClick={load} disabled={loading}>
+            <RefreshCw className="w-4 h-4 mr-2" /> Refresh
+          </Button>
+        </div>
       </div>
+
+      {notice ? (
+        <div className="mb-4 rounded-lg border border-success/20 bg-success-soft px-3 py-2 text-[12px] text-success">{notice}</div>
+      ) : null}
 
       <div className="grid grid-cols-1 md:grid-cols-5 gap-3 mb-5">
         <Card className="p-4">
