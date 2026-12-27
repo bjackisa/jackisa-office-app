@@ -5,8 +5,8 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: '*',
-        allow: '/',
-        disallow: ['/app/', '/api/', '/auth/callback', '/preview'],
+        allow: ['/', '/app/'],
+        disallow: ['/api/', '/auth/callback', '/preview', '/app/admin/'],
       },
     ],
     sitemap: 'https://office.jackisa.com/sitemap.xml',

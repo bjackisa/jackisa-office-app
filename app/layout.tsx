@@ -4,7 +4,7 @@ import { Fraunces, Manrope, Schibsted_Grotesk } from 'next/font/google'
 import './globals.css'
 import { Providers } from '@/components/providers'
 import { JsonLd } from '@/components/marketing/json-ld'
-import { organizationSchema, websiteSchema } from '@/lib/seo'
+import { organizationSchema, websiteSchema, softwareApplicationSchema } from '@/lib/seo'
 
 const manrope = Manrope({
   subsets: ['latin'],
@@ -109,7 +109,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning className={`${manrope.variable} ${schibsted.variable} ${fraunces.variable} segoe-font`}>
       <body className="font-sans antialiased bg-background text-foreground">
-        <JsonLd data={[organizationSchema, websiteSchema]} />
+        <JsonLd data={[organizationSchema, websiteSchema, softwareApplicationSchema]} />
         <Providers>{children}</Providers>
       </body>
     </html>

@@ -46,6 +46,18 @@ export const softwareApplicationSchema = {
   operatingSystem: 'Web',
   url: SITE_URL,
   description: 'The business operating system for finance, people, payments and control.',
+  featureList: [
+    'Dashboard and workspace overview',
+    'Accounting: invoices, credit notes, debit notes, expenses, bookkeeping, chart of accounts',
+    'VAT management and URA e-Filing (income tax and PAYE returns)',
+    'Clients, suppliers, products and services, domains',
+    'HR and payroll: employees, salary structures, payroll runs, attendance, leave, performance, HR points',
+    'Sales: orders, commissions, Jumia',
+    'Education: students, modules, coursework, exams, grades, schedules',
+    'Investment: portfolio, assets, clubs, buy and sell, revenue share, liabilities, beneficiaries, projections, reports',
+    'Payments, dividends, affiliate, helpdesk, CMS, legal documents',
+    'Company settings, roles, team, billing, subscription and license',
+  ],
   offers: {
     '@type': 'Offer',
     price: '25000',

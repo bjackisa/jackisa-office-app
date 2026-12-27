@@ -67,10 +67,81 @@ const pages: SitemapPage[] = [
   { path: '/legal/terms', priority: 0.4, changeFrequency: 'yearly' },
 ]
 
+// Logged-in workspace pages, so search engines can map the full product. The
+// two redirect-only pages (PAYE, income tax) and the super-admin console are
+// excluded.
+const appRoutes = [
+  '/app',
+  '/app/accounting',
+  '/app/accounting/bookkeeping',
+  '/app/accounting/chart-of-accounts',
+  '/app/accounting/commission-settlements',
+  '/app/accounting/credit-notes',
+  '/app/accounting/debit-notes',
+  '/app/accounting/expenses',
+  '/app/accounting/invoices',
+  '/app/accounting/ura',
+  '/app/accounting/vat',
+  '/app/affiliate',
+  '/app/catalog',
+  '/app/clients',
+  '/app/cms',
+  '/app/dividends',
+  '/app/domains',
+  '/app/education',
+  '/app/education/coursework',
+  '/app/education/exams',
+  '/app/education/grades',
+  '/app/education/modules',
+  '/app/education/schedules',
+  '/app/education/students',
+  '/app/helpdesk',
+  '/app/hr',
+  '/app/hr/attendance',
+  '/app/hr/employees',
+  '/app/hr/interview',
+  '/app/hr/leave',
+  '/app/hr/payroll',
+  '/app/hr/performance',
+  '/app/hr/points',
+  '/app/hr/salary-structures',
+  '/app/investment',
+  '/app/investment/assets',
+  '/app/investment/beneficiaries',
+  '/app/investment/buy',
+  '/app/investment/clubs',
+  '/app/investment/liabilities',
+  '/app/investment/my-portfolio',
+  '/app/investment/projections',
+  '/app/investment/reports',
+  '/app/investment/revenue-share',
+  '/app/investment/sell',
+  '/app/legal',
+  '/app/payments',
+  '/app/sales',
+  '/app/sales/commission',
+  '/app/sales/commissions',
+  '/app/sales/jumia',
+  '/app/sales/orders',
+  '/app/settings/billing',
+  '/app/settings/company',
+  '/app/settings/license',
+  '/app/settings/roles',
+  '/app/settings/subscription',
+  '/app/settings/team',
+  '/app/suppliers',
+]
+
+const appPages: SitemapPage[] = appRoutes.map((path) => ({
+  path,
+  priority: path === '/app' ? 0.6 : 0.5,
+  changeFrequency: 'monthly',
+}))
+
 export default function sitemap(): MetadataRoute.Sitemap {
   const lastModified = new Date()
 
-  return pages.map((page) => ({
+  return [...pages, ...appPages].map((page) => ({
     url: `${BASE}${page.path}`,
     lastModified,
     changeFrequency: page.changeFrequency,
