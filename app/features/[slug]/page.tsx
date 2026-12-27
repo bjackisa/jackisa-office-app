@@ -15,8 +15,9 @@ export function generateStaticParams() {
   return FEATURES.map((feature) => ({ slug: feature.slug }))
 }
 
-export function generateMetadata({ params }: { params: { slug: string } }): Metadata {
-  const feature = featureBySlug(params.slug)
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params
+  const feature = featureBySlug(slug)
   if (!feature) return {}
   return marketingMetadata({
     title: feature.name,
@@ -26,8 +27,9 @@ export function generateMetadata({ params }: { params: { slug: string } }): Meta
   })
 }
 
-export default function FeaturePage({ params }: { params: { slug: string } }) {
-  const feature = featureBySlug(params.slug)
+export default async function FeaturePage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params
+  const feature = featureBySlug(slug)
   if (!feature) notFound()
 
   const related = feature.related
