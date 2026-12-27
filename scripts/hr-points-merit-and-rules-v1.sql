@@ -1,15 +1,16 @@
 -- ============================================================================
--- HR points — redeemable monetary value fix (v1)
+-- HR points — revert redeemable value, add Merit points, migrate Jolis rules
 -- ----------------------------------------------------------------------------
--- The Account Refill rule, when "consider monetary value" is chosen, used to
--- subtract the refill cost from `point_balances.redeemable_amount_ugx`. That
--- made an employee who was *awarded* points show a negative monetary value
--- (e.g. 70 points -> -150,000 instead of +70,000).
---
--- The monetary value of a point balance is the worth of its redeemable points
--- (calculate_point_redemption), which is always >= 0. The refill cost is still
--- recorded on `point_transactions.monetary_adjustment_ugx` for audit, but it no
--- longer distorts the redeemable value.
+-- 1. Restores the ORIGINAL behaviour: the redeemable monetary value of a point
+--    balance is the running sum of each event's monetary adjustment, so an
+--    Account Refill "with monetary value" is a NEGATIVE amount (points cost
+--    money), while a normal award is a positive worth.
+-- 2. Adds a Merit points rule: it gives points AND their monetary value as a
+--    positive amount (mirror of points redemption, but we give value).
+-- 3. Copies Jolis Academy's point rules into Jackisa Technologies, excluding
+--    the most radical termination/penalty rules (Contract Termination,
+--    Negligence Level 3 and Level 4).
+-- 4. Restores any redeemable_amount_ugx that was recomputed to point-worth.
 --
 -- Idempotent. Safe to re-run.
 -- ============================================================================
@@ -46,6 +47,7 @@ DECLARE
   v_is_terminated BOOLEAN := FALSE;
   v_termination_letter_id UUID;
   v_is_account_refill BOOLEAN := FALSE;
+  v_is_merit BOOLEAN := FALSE;
 BEGIN
   SELECT * INTO v_rule
   FROM point_rules
@@ -58,14 +60,18 @@ BEGIN
   END IF;
 
   v_is_account_refill := v_rule.category = 'Account Refill' AND v_rule.indicator = 'Points Redemption';
-  v_event_points := CASE WHEN v_is_account_refill THEN COALESCE(p_points_override, 0) ELSE v_rule.point_value END;
+  v_is_merit := v_rule.category = 'Merit' AND v_rule.indicator = 'Merit Points';
+  v_event_points := CASE
+    WHEN v_is_account_refill OR v_is_merit THEN COALESCE(p_points_override, v_rule.point_value)
+    ELSE v_rule.point_value
+  END;
 
   IF v_event_points <= 0 THEN
     RAISE EXCEPTION 'Point value must be greater than zero';
   END IF;
 
-  IF v_is_account_refill AND v_event_points > 100 THEN
-    RAISE EXCEPTION 'Account Refill cannot exceed 100 points';
+  IF (v_is_account_refill OR v_is_merit) AND v_event_points > 100 THEN
+    RAISE EXCEPTION 'Points cannot exceed 100 per entry';
   END IF;
 
   IF v_rule.action_type = 'gain' THEN
@@ -100,7 +106,11 @@ BEGIN
   v_new_closing := LEAST(100, v_old_closing + v_points_gained - v_points_lost);
 
   IF v_is_account_refill AND p_consider_monetary_value THEN
+    -- Points redemption: the employee pays for the points (negative value).
     v_monetary_adjustment := -calculate_account_refill_cost(v_event_points);
+  ELSIF v_is_merit THEN
+    -- Merit: we give the points together with their monetary value (positive).
+    v_monetary_adjustment := calculate_account_refill_cost(v_event_points);
   ELSIF NOT v_is_account_refill THEN
     v_monetary_adjustment := calculate_point_redemption(v_new_closing) - calculate_point_redemption(v_old_closing);
   END IF;
@@ -153,7 +163,7 @@ BEGIN
     v_points_lost,
     v_new_closing,
     GREATEST(v_new_closing - 30, 0),
-    calculate_point_redemption(v_new_closing),
+    v_monetary_adjustment,
     v_new_closing <= 0,
     NOW()
   )
@@ -163,7 +173,7 @@ BEGIN
     points_lost = point_balances.points_lost + EXCLUDED.points_lost,
     closing_balance = LEAST(100, point_balances.closing_balance + EXCLUDED.points_gained - EXCLUDED.points_lost),
     redeemable_points = GREATEST(LEAST(100, point_balances.closing_balance + EXCLUDED.points_gained - EXCLUDED.points_lost) - 30, 0),
-    redeemable_amount_ugx = calculate_point_redemption(LEAST(100, GREATEST(0, point_balances.closing_balance + EXCLUDED.points_gained - EXCLUDED.points_lost))),
+    redeemable_amount_ugx = point_balances.redeemable_amount_ugx + v_monetary_adjustment,
     is_termination_flagged = LEAST(100, point_balances.closing_balance + EXCLUDED.points_gained - EXCLUDED.points_lost) <= 0,
     updated_at = NOW()
   RETURNING * INTO v_balance;
@@ -219,11 +229,55 @@ BEGIN
 END;
 $function$;
 
--- Recompute the redeemable value of every existing balance to the worth of its
--- redeemable points (always >= 0).
-UPDATE point_balances
-SET redeemable_amount_ugx = calculate_point_redemption(closing_balance),
+-- Restore the running-sum monetary value where it had been recomputed to the
+-- point worth (only rows that actually carried a non-zero adjustment).
+UPDATE point_balances pb
+SET redeemable_amount_ugx = s.total_adj,
     updated_at = NOW()
-WHERE redeemable_amount_ugx IS DISTINCT FROM calculate_point_redemption(closing_balance);
+FROM (
+  SELECT company_id,
+         employee_id,
+         EXTRACT(MONTH FROM recorded_date)::INTEGER AS period_month,
+         EXTRACT(YEAR FROM recorded_date)::INTEGER AS period_year,
+         COALESCE(SUM(monetary_adjustment_ugx), 0) AS total_adj
+  FROM point_transactions
+  GROUP BY company_id, employee_id, EXTRACT(MONTH FROM recorded_date), EXTRACT(YEAR FROM recorded_date)
+) s
+WHERE pb.company_id = s.company_id
+  AND pb.employee_id = s.employee_id
+  AND pb.period_month = s.period_month
+  AND pb.period_year = s.period_year
+  AND s.total_adj <> 0
+  AND pb.redeemable_amount_ugx IS DISTINCT FROM s.total_adj;
+
+-- Migrate Jolis Academy rules into Jackisa Technologies, skipping the most
+-- radical termination/penalty rules (leave those to Jolis).
+INSERT INTO point_rules (company_id, category, indicator, description, point_value, action_type, is_active, sort_order)
+SELECT '005fda99-49f0-4037-8a76-7bed8a417661',
+       src.category, src.indicator, src.description, src.point_value, src.action_type,
+       COALESCE(src.is_active, TRUE), COALESCE(src.sort_order, 0)
+FROM point_rules src
+WHERE src.company_id = '96d34668-85bb-43bf-b517-1e1166782fcd'
+  AND NOT (src.category = 'Contract' AND src.indicator = 'Contract Termination')
+  AND NOT (src.category = 'Negligence' AND src.indicator LIKE 'Level 3%')
+  AND NOT (src.category = 'Negligence' AND src.indicator LIKE 'Level 4%')
+  AND NOT EXISTS (
+    SELECT 1 FROM point_rules dst
+    WHERE dst.company_id = '005fda99-49f0-4037-8a76-7bed8a417661'
+      AND dst.category = src.category
+      AND dst.indicator = src.indicator
+  );
+
+-- Merit points: gives points together with their monetary value (positive).
+INSERT INTO point_rules (company_id, category, indicator, description, point_value, action_type, is_active, sort_order)
+SELECT '005fda99-49f0-4037-8a76-7bed8a417661',
+       'Merit', 'Merit Points',
+       'Merit award: gives the entered points and their monetary value.',
+       0, 'gain', TRUE, 950
+WHERE NOT EXISTS (
+  SELECT 1 FROM point_rules
+  WHERE company_id = '005fda99-49f0-4037-8a76-7bed8a417661'
+    AND category = 'Merit' AND indicator = 'Merit Points'
+);
 
 COMMIT;

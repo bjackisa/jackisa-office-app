@@ -147,7 +147,6 @@ export default function DashboardPage() {
         collected={data.metrics.collected}
         spent={data.metrics.expenses}
         overdue={data.metrics.overdue}
-        openInvoices={data.metrics.outstandingCount}
         clients={data.metrics.clients}
         cashFlow={data.cashFlow}
       />

@@ -95,6 +95,9 @@ export default function HRPointsPage() {
 
   const selectedRule = useMemo(() => rules.find((r: any) => r.id === awardForm.ruleId), [rules, awardForm.ruleId])
   const isAccountRefillRule = selectedRule?.category === 'Account Refill' && selectedRule?.indicator === 'Points Redemption'
+  const isMeritRule = selectedRule?.category === 'Merit' && selectedRule?.indicator === 'Merit Points'
+  // Both rules take the number of points at entry time instead of a fixed value.
+  const isDynamicRule = isAccountRefillRule || isMeritRule
 
   const calculateAccountRefillCost = (points: number) => {
     const firstTierPoints = Math.min(points, 50)
@@ -106,6 +109,7 @@ export default function HRPointsPage() {
   const accountRefillCost = isAccountRefillRule && awardForm.considerMonetaryValue === 'yes'
     ? calculateAccountRefillCost(refillPointsValue)
     : 0
+  const meritValue = isMeritRule ? calculateAccountRefillCost(refillPointsValue) : 0
 
   const visibleBalances = useMemo(() => {
     const now = new Date()
@@ -191,8 +195,8 @@ export default function HRPointsPage() {
       return
     }
 
-    if (isAccountRefillRule && (!Number.isFinite(refillPointsValue) || refillPointsValue <= 0 || refillPointsValue > 100)) {
-      setMessage({ type: 'error', text: 'Please enter more than 0 and no more than 100 points for Account Refill.' })
+    if (isDynamicRule && (!Number.isFinite(refillPointsValue) || refillPointsValue <= 0 || refillPointsValue > 100)) {
+      setMessage({ type: 'error', text: 'Please enter more than 0 and no more than 100 points.' })
       return
     }
 
@@ -209,7 +213,7 @@ export default function HRPointsPage() {
         p_reason: awardForm.reason || null,
         p_recorded_by: session.user.id,
         p_recorded_date: new Date().toISOString().slice(0, 10),
-        p_points_override: isAccountRefillRule ? refillPointsValue : null,
+        p_points_override: isDynamicRule ? refillPointsValue : null,
         p_consider_monetary_value: isAccountRefillRule && awardForm.considerMonetaryValue === 'yes',
       })
 
@@ -242,7 +246,7 @@ export default function HRPointsPage() {
       const employee = employees.find((e: any) => e.id === awardForm.employeeId)
       const userId = employee?.user_id as string | undefined
       const actionType = selectedRule?.action_type === 'loss' ? 'loss' : 'gain'
-      const points = isAccountRefillRule
+      const points = isDynamicRule
         ? refillPointsValue
         : Math.abs(Number(selectedRule?.point_value || 0))
       if (!points) return
@@ -531,13 +535,13 @@ export default function HRPointsPage() {
                 {rules.map((r: any) => (
                   <option key={r.id} value={r.id}>
                     {r.category} - {r.indicator} ({r.action_type === 'gain' ? '+' : '-'}
-                    {r.category === 'Account Refill' && r.indicator === 'Points Redemption' ? 'Dynamic' : r.point_value})
+                    {(r.category === 'Account Refill' && r.indicator === 'Points Redemption') || (r.category === 'Merit' && r.indicator === 'Merit Points') ? 'Dynamic' : r.point_value})
                   </option>
                 ))}
               </select>
             </div>
 
-            {isAccountRefillRule && (
+            {isDynamicRule && (
               <>
                 <div>
                   <label className="block text-xs font-medium text-muted-foreground mb-1.5">Number of Points *</label>
@@ -552,24 +556,29 @@ export default function HRPointsPage() {
                     className="bg-card"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1.5">Consider Monetary value?</label>
-                  <select
-                    className="form-select bg-card"
-                    value={awardForm.considerMonetaryValue}
-                    onChange={(e) => setAwardForm({ ...awardForm, considerMonetaryValue: e.target.value as 'yes' | 'no' })}
-                  >
-                    <option value="no">No</option>
-                    <option value="yes">Yes</option>
-                  </select>
-                </div>
-                <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800">
-                  <p className="font-semibold">Account Refill adds the entered points as a gain, up to 100 points per refill.</p>
-                  <p>When monetary value is considered, the first 50 points cost UGX 1,000 each and points 51 to 100 cost UGX 5,000 each.</p>
-                  {awardForm.considerMonetaryValue === 'yes' && refillPointsValue > 0 && (
-                    <p className="mt-1 font-semibold">Monetary adjustment: -UGX {accountRefillCost.toLocaleString()}</p>
-                  )}
-                </div>
+                {isAccountRefillRule && (
+                  <div>
+                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">Consider Monetary value?</label>
+                    <select
+                      className="form-select bg-card"
+                      value={awardForm.considerMonetaryValue}
+                      onChange={(e) => setAwardForm({ ...awardForm, considerMonetaryValue: e.target.value as 'yes' | 'no' })}
+                    >
+                      <option value="no">No</option>
+                      <option value="yes">Yes</option>
+                    </select>
+                  </div>
+                )}
+                {isAccountRefillRule && awardForm.considerMonetaryValue === 'yes' && refillPointsValue > 0 && (
+                  <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800">
+                    <p className="font-semibold">Monetary adjustment: -UGX {accountRefillCost.toLocaleString()}</p>
+                  </div>
+                )}
+                {isMeritRule && refillPointsValue > 0 && (
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                    <p className="font-semibold">Monetary value: +UGX {meritValue.toLocaleString()}</p>
+                  </div>
+                )}
               </>
             )}
 
@@ -830,7 +839,7 @@ export default function HRPointsPage() {
                       <td className="px-5 py-3 text-sm">{r.action_type === 'gain' ? 'Gain' : 'Loss'}</td>
                       <td className={`px-5 py-3 text-sm font-bold text-right font-mono ${r.action_type === 'gain' ? 'text-emerald-600' : 'text-red-500'}`}>
                         {r.action_type === 'gain' ? '+' : '-'}
-                        {r.category === 'Account Refill' && r.indicator === 'Points Redemption' ? 'Dynamic' : r.point_value}
+                        {(r.category === 'Account Refill' && r.indicator === 'Points Redemption') || (r.category === 'Merit' && r.indicator === 'Merit Points') ? 'Dynamic' : r.point_value}
                       </td>
                     </tr>
                   ))

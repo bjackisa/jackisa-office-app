@@ -148,7 +148,7 @@ BEGIN
     v_points_lost,
     LEAST(100, 30 + v_points_gained - v_points_lost),
     GREATEST(LEAST(100, 30 + v_points_gained - v_points_lost) - 30, 0),
-    calculate_point_redemption(LEAST(100, 30 + v_points_gained - v_points_lost)),
+    v_monetary_adjustment,
     LEAST(100, 30 + v_points_gained - v_points_lost) <= 0,
     NOW()
   )
@@ -158,7 +158,7 @@ BEGIN
     points_lost = point_balances.points_lost + EXCLUDED.points_lost,
     closing_balance = LEAST(100, point_balances.closing_balance + EXCLUDED.points_gained - EXCLUDED.points_lost),
     redeemable_points = GREATEST(LEAST(100, point_balances.closing_balance + EXCLUDED.points_gained - EXCLUDED.points_lost) - 30, 0),
-    redeemable_amount_ugx = calculate_point_redemption(LEAST(100, point_balances.closing_balance + EXCLUDED.points_gained - EXCLUDED.points_lost)),
+    redeemable_amount_ugx = point_balances.redeemable_amount_ugx + v_monetary_adjustment,
     is_termination_flagged = LEAST(100, point_balances.closing_balance + EXCLUDED.points_gained - EXCLUDED.points_lost) <= 0,
     updated_at = NOW()
   RETURNING * INTO v_balance;
